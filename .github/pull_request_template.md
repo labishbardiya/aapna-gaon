@@ -2,8 +2,20 @@ Closes #<!-- Replace this comment with the issue number. -->
 
 ## What changed and why?
 
-## How to verify
+<!-- Describe the cause, the fix and any related PRs that affect merge order. -->
 
-List the steps, expected results and checks you ran. Note anything still untested.
+## How to reproduce and verify
 
-<!-- For UI changes, include the device and language. Use redacted screenshots or fictional data. Never trigger real blood alerts for testing. -->
+<!-- Give repeatable steps and the before and after results. For UI changes include device, OS, app version and language. Use fictional data and redact screenshots. Never trigger real blood alerts. -->
+
+## Acceptance criteria
+
+<!-- Copy each criterion from the issue. Add one row per criterion. -->
+
+| Criterion | Result | Test or evidence |
+| --- | --- | --- |
+| | Pass / Fail / Untested | |
+
+## Checks and limitations
+
+<!-- List commands and results, any skipped checks and what the reviewer should verify. See CONTRIBUTING.md. -->
