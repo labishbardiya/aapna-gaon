@@ -1,0 +1,491 @@
+part of 'main.dart';
+
+const groups = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
+String boardLabel(String kind) => switch (kind) {
+  'lost' => t('Lost', 'खोया'),
+  'found' => t('Found', 'मिला'),
+  'need' => t('Request blood', 'खून की ज़रूरत'),
+  'donor' => t('Become a donor', 'रक्तदाता बनें'),
+  _ => t('All', 'सभी'),
+};
+
+class Board extends StatefulWidget {
+  final String section;
+  final bool admin;
+  final VoidCallback back;
+  const Board(this.section, this.admin, this.back, {super.key});
+  @override
+  State<Board> createState() => _Board();
+}
+
+class _Board extends State<Board> {
+  bool get blood => widget.section == 'blood';
+  List items = [], counts = [], legacy = [];
+  String filter = 'all';
+  bool busy = false, more = false;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load([bool append = false]) async {
+    setState(() => busy = true);
+    try {
+      final data = await api.call(widget.admin ? 'boardAdmin' : 'board', {
+        'section': widget.section,
+        'offset': append ? items.length : 0,
+      });
+      final old = blood || append
+          ? legacy
+          : (await api.call('village', {'kind': 'lost'}))['items'];
+      if (mounted)
+        setState(() {
+          items = [if (append) ...items, ...data['items']];
+          counts = data['counts'];
+          more = data['items'].length == 30;
+          legacy = old;
+        });
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> change(RowData x, bool publish) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          publish
+              ? t('Approve this entry?', 'मंज़ूरी दें?')
+              : t('Remove entry and contact?', 'जानकारी और संपर्क हटाएँ?'),
+        ),
+        content: Text(
+          publish
+              ? (blood
+                    ? t(
+                        'Verify consent before contacting or connecting anyone.',
+                        'संपर्क से पहले अनुमति की पुष्टि करें।',
+                      )
+                    : t(
+                        'Check the description, place and photo for personal details.',
+                        'विवरण, जगह और फ़ोटो में निजी जानकारी जाँचें।',
+                      ))
+              : t('This cannot be undone.', 'इसे वापस नहीं ला सकेंगे।'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t('Cancel', 'रद्द करें')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t('Confirm', 'पुष्टि करें')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await api.call(widget.admin ? 'moderateEntry' : 'withdrawEntry', {
+        'id': x['id'],
+        'state': publish ? 'active' : 'closed',
+      });
+      if (mounted) load();
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
+  Future<void> add(String k) async {
+    final done = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => EntryForm(k)),
+    );
+    if (mounted && done == true) {
+      message(
+        context,
+        k == 'need'
+            ? t(
+                'Published in the village feed',
+                'गाँव की फ़ीड में प्रकाशित किया गया',
+              )
+            : t('Sent for review', 'समीक्षा के लिए भेजा गया'),
+      );
+      load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = blood ? ['need', 'donor'] : ['lost', 'found'];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            BackButton(onPressed: widget.back),
+            Expanded(
+              child: Text(
+                blood
+                    ? t('Blood donors', 'रक्तदाता')
+                    : t('Lost & found', 'खोया पाया'),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: busy ? null : () => load(),
+              icon: const Icon(Icons.refresh),
+              tooltip: t('Refresh', 'फिर देखें'),
+            ),
+          ],
+        ),
+        if (blood)
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final g in groups)
+                Chip(
+                  label: Text(
+                    '$g  ·  ${counts.where((x) => x["name"] == g).firstOrNull?["total"] ?? 0}',
+                  ),
+                ),
+            ],
+          ),
+        Text(
+          blood
+              ? t(
+                  'Blood requests appear immediately. Register as a donor so the Panchayat can contact you.',
+                  'खून की ज़रूरत तुरंत दिखाई जाती है। मदद के लिए रक्तदाता बनें ताकि पंचायत आपसे संपर्क कर सके।',
+                )
+              : t(
+                  'Contact the Panchayat to claim an item. Only the admin sees contact numbers.',
+                  'वस्तु के लिए पंचायत से संपर्क करें। फ़ोन नंबर सिर्फ़ व्यवस्थापक देखेंगे।',
+                ),
+        ),
+        const SizedBox(height: 12),
+        if (!widget.admin)
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final c in choices)
+                FilledButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: Text(boardLabel(c)),
+                  onPressed: () => add(c),
+                ),
+            ],
+          ),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final c in ['all', ...choices])
+              ChoiceChip(
+                label: Text(boardLabel(c)),
+                selected: filter == c,
+                onSelected: (_) => setState(() => filter = c),
+              ),
+          ],
+        ),
+        if (busy) const LinearProgressIndicator(),
+        if (!busy && items.isEmpty && legacy.isEmpty)
+          Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
+        for (final x in items.where(
+          (x) => filter == 'all' || x['kind'] == filter,
+        ))
+          Card(
+            color: Colors.white,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${boardLabel(x["kind"])} · ${x["title"]}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    [
+                      if (x['place'] != '') x['place'],
+                      whenPosted(x['created']),
+                    ].join(' · '),
+                  ),
+                  if (x['detail'] != '') Text(x['detail']),
+                  if (x['state'] == 'pending')
+                    Text(t('Under review', 'समीक्षाधीन')),
+                  if (x['photo'] == true)
+                    BoardImage(x['id'], widget.admin, key: ValueKey(x['id'])),
+                  if (widget.admin) ...[
+                    Text(x['person']),
+                    TextButton.icon(
+                      icon: const Icon(Icons.phone),
+                      label: Text(x['phone']),
+                      onPressed: () async {
+                        try {
+                          await device.invokeMethod('dial', x['phone']);
+                        } catch (_) {
+                          if (context.mounted)
+                            message(
+                              context,
+                              t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
+                            );
+                        }
+                      },
+                    ),
+                  ],
+                  Wrap(
+                    children: [
+                      if (widget.admin && x['state'] == 'pending')
+                        TextButton(
+                          onPressed: () => change(x, true),
+                          child: Text(t('Approve', 'मंज़ूर करें')),
+                        ),
+                      if (widget.admin || x['mine'] == true)
+                        TextButton(
+                          onPressed: () => change(x, false),
+                          child: Text(t('Remove', 'हटाएँ')),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (more && !busy)
+          TextButton(
+            onPressed: () => load(true),
+            child: Text(t('More', 'और देखें')),
+          ),
+        if (filter == 'all')
+          for (final x in legacy)
+            ListTile(title: Text(x['title']), subtitle: Text(x['detail'])),
+      ],
+    );
+  }
+}
+
+class BoardImage extends StatefulWidget {
+  final String id;
+  final bool admin;
+  const BoardImage(this.id, this.admin, {super.key});
+  @override
+  State<BoardImage> createState() => _BoardImage();
+}
+
+class _BoardImage extends State<BoardImage> {
+  late final future = api.call(widget.admin ? 'inspectImage' : 'boardImage', {
+    'id': widget.id,
+  });
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: future,
+    builder: (_, s) => s.hasData
+        ? Image.memory(base64Decode(s.data!['image']), height: 180)
+        : Text(
+            s.hasError
+                ? t(
+                    'Photo pending or unavailable',
+                    'फ़ोटो समीक्षा में या अनुपलब्ध',
+                  )
+                : '…',
+          ),
+  );
+}
+
+class EntryForm extends StatefulWidget {
+  final String kind;
+  const EntryForm(this.kind, {super.key});
+  @override
+  State<EntryForm> createState() => _EntryForm();
+}
+
+class _EntryForm extends State<EntryForm> {
+  final form = GlobalKey<FormState>();
+  final data = <String, dynamic>{};
+  final note = TextEditingController();
+  bool consent = false, busy = false;
+  bool get blood => ['donor', 'need'].contains(widget.kind);
+  @override
+  void dispose() {
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> send() async {
+    if (!form.currentState!.validate() || !consent) return;
+    setState(() => busy = true);
+    try {
+      await api.call('submitEntry', {
+        'kind': widget.kind,
+        ...data,
+        'detail': note.text.trim(),
+        'consent': true,
+        if (widget.kind == 'need') 'publishGroup': true,
+      });
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        message(context, e);
+      }
+    }
+  }
+
+  Widget field(String name, String title, int size) => TextFormField(
+    decoration: InputDecoration(labelText: title),
+    maxLength: size,
+    keyboardType: name == 'phone' ? TextInputType.phone : null,
+    onChanged: (s) => data[name] = s.trim(),
+    validator: (v) =>
+        v == null ||
+            v.trim().isEmpty ||
+            name == 'phone' && !RegExp(r'^[0-9]{10}$').hasMatch(v.trim())
+        ? t('Check this field', 'जानकारी जाँचें')
+        : null,
+  );
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(boardLabel(widget.kind))),
+    body: SafeArea(
+      child: Form(
+        key: form,
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            Text(
+              t(
+                'Pilot only · Use fictional contact details.',
+                'परीक्षण के लिए केवल काल्पनिक जानकारी भरें।',
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (blood)
+              DropdownButtonFormField<String>(
+                decoration: InputDecoration(
+                  labelText: t('Blood group', 'ब्लड ग्रुप'),
+                ),
+                items: [
+                  for (final g in groups)
+                    DropdownMenuItem(value: g, child: Text(g)),
+                ],
+                onChanged: (v) => data['title'] = v,
+                validator: (v) =>
+                    v == null ? t('Choose a group', 'समूह चुनें') : null,
+              )
+            else
+              field('title', t('Item', 'क्या चीज़'), 100),
+            const SizedBox(height: 10),
+            field(
+              'place',
+              widget.kind == 'need'
+                  ? t('Where and when', 'कहाँ और कब')
+                  : t('Area', 'जगह'),
+              120,
+            ),
+            TextField(
+              controller: note,
+              maxLines: 3,
+              maxLength: 500,
+              decoration: InputDecoration(
+                labelText: t('Details', 'विवरण'),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.mic),
+                  tooltip: t('Dictate', 'बोलें'),
+                  onPressed: () async {
+                    try {
+                      final text = await device.invokeMethod<String>(
+                        'voice',
+                        hi ? 'hi-IN' : 'en-IN',
+                      );
+                      if (mounted && text != null)
+                        note.text = '${note.text} $text'.trim();
+                    } catch (_) {
+                      if (context.mounted)
+                        message(
+                          context,
+                          t('Voice unavailable', 'आवाज़ उपलब्ध नहीं'),
+                        );
+                    }
+                  },
+                ),
+              ),
+            ),
+            if (!blood) ...[
+              if (data['photo'] != null)
+                Image.memory(base64Decode(data['photo']), height: 120),
+              Wrap(
+                children: [
+                  for (final source in ['camera', 'photo'])
+                    TextButton(
+                      onPressed: () async {
+                        try {
+                          final photo = await pick(source);
+                          if (mounted && photo != null)
+                            setState(() => data['photo'] = photo);
+                        } catch (_) {
+                          if (context.mounted)
+                            message(
+                              context,
+                              t('Photo unavailable', 'फ़ोटो उपलब्ध नहीं'),
+                            );
+                        }
+                      },
+                      child: Text(
+                        source == 'camera'
+                            ? t('Camera', 'कैमरा')
+                            : t('Gallery', 'गैलरी'),
+                      ),
+                    ),
+                  if (data['photo'] != null)
+                    TextButton(
+                      onPressed: () => setState(() => data.remove('photo')),
+                      child: Text(t('Remove', 'हटाएँ')),
+                    ),
+                ],
+              ),
+            ],
+            field('person', t('Name · private', 'नाम · निजी'), 80),
+            field('phone', t('Mobile · private', 'मोबाइल · निजी'), 10),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: consent,
+              onChanged: (v) => setState(() => consent = v == true),
+              title: Text(
+                widget.kind == 'need'
+                    ? t(
+                        'Publish my blood group request and posting time immediately in the feed and alerts. Only the admin can see my contact and other details.',
+                        'खून का ग्रुप और समय तुरंत फ़ीड और सूचनाओं में दिखाएँ। मेरा संपर्क और बाकी विवरण केवल व्यवस्थापक देख सकेंगे।',
+                      )
+                    : blood
+                    ? t(
+                        'An admin may contact me. Ask me before sharing my number.',
+                        'व्यवस्थापक मुझे फ़ोन कर सकते हैं। मेरा नंबर साझा करने से पहले अनुमति लें।',
+                      )
+                    : t(
+                        'Publish item, area, details and photo after review. Only admins may contact me.',
+                        'समीक्षा के बाद चीज़, जगह, विवरण और फ़ोटो प्रकाशित करें। केवल व्यवस्थापक मुझसे संपर्क करें।',
+                      ),
+              ),
+            ),
+            FilledButton(
+              onPressed: busy || !consent ? null : send,
+              child: Text(
+                widget.kind == 'need'
+                    ? t('Publish now', 'अभी प्रकाशित करें')
+                    : t('Submit', 'भेजें'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

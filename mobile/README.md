@@ -1,0 +1,45 @@
+# Aapno Gaon mobile pilot
+
+One Flutter app for phones and tablets. The server uses Node 24, PostgreSQL and the root npm dependencies.
+
+## Test locally on Android
+
+The [published preview](https://github.com/labishbardiya/aapno-gaon/releases/latest) connects to the shared pilot. For isolated testing use a development build configured for `http://127.0.0.1:3280/v1` with loopback HTTP enabled. Keep release builds HTTPS-only. Use fictional records.
+
+To run manually from the repository root, install Node 24, PostgreSQL 17 client and server tools, OpenSSL and Android platform tools. Start a test emulator, then run
+
+```sh
+npm ci
+ANDROID_SERIAL=emulator-5594 APK="$PWD/../Aapno-Gaon-pilot.apk" bash mobile/pilot.sh
+```
+
+Replace the serial and APK path as needed. Without those environment variables the script starts just the loopback services. The script uses a private PostgreSQL socket under a temporary directory. Its data resets on exit. The app cache and drafts persist until you clear the app data. To run API regressions against a fresh disposable cluster use `bash mobile/pilot.sh test`.
+
+1. As a resident, open Report a problem. Choose Dhindha and Water. Type “Public tap water pressure is low”. The existing report appears after a short pause. Tap I have the same issue. The count rises once, and My issues shows the report.
+2. Submit a different problem with a landmark. Its ticket is private until an admin approves it. Save the ticket for reference. My issues relies on this installation, so a ticket alone cannot unlock private data.
+3. Open Village → Admin sign in. Use the temporary credentials printed in Terminal. Open a pending report and approve it. Start work, add a note and optionally a date. Resolve with a public note and a reviewed repair photo. A referral records the destination department locally. It does not dispatch a message to a government office.
+4. Sign out. The original device can confirm or reopen the resolution. Admins can merge a duplicate by entering an approved open target ticket in the same village and category. Tap the ticket in Details to select and copy it.
+5. Use Announcements for water and electricity updates. Schemes, localities, offices, events, contacts and facilities have separate lists. A facility QR contains only the public facility ID in an app link. For the school hand pump, scan the printed code with a compatible scanner and select the preview. Confirm the village and prefilled landmark, describe the fault, review similar issues and support or submit. Scanning does not create a complaint.
+6. Test the board using fictional data. Sign in to approve a pending lost-and-found post or donor registration. Check that another installation sees reviewed items and donor group totals only. Consented blood requests publish immediately. Check that only the group, time and request ID are public. Keep names and phone numbers private. A volunteer can withdraw their own entry. Contact is mediated manually and requires renewed permission before disclosing a number.
+7. The electoral slip screen searches five fictional examples on device. Try Deepa or दीपा, switch to family mode and test the labelled image export, share sheet and print preview. No real voter directory is included. A real deployment needs authorized data, access controls and an agreed data lifecycle. Never use a public directory as a source of production data.
+
+## Build for staging
+
+Use Flutter 3.50.3 with Dart 3.14.3, JDK 17 and the Flutter-compatible Android SDK. iOS requires macOS with full Xcode. The repository contains the Android and iOS host projects. The native bridges handle dictation, image selection, downsampling, private storage paths and QR links. Review signing credentials and bundle IDs before distribution. The Gradle release template uses a debug signing key for development.
+
+```sh
+cd mobile
+flutter pub get
+flutter build apk --target-platform android-arm64 --dart-define=API_URL=https://YOUR-STAGING-HOST/v1
+flutter build ios --no-codesign --dart-define=API_URL=https://YOUR-STAGING-HOST/v1
+```
+
+For a persistent environment, use an isolated PostgreSQL database, apply every file in `supabase/migrations` in order, configure active wards, and add the real Supabase administrator UID to `mysociety.staff_members` with `is_admin=true`. Set DATABASE_URL, a stable random RECEIPT_SECRET of at least 32 bytes, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY on the server only. Start `node mobile/server/main.mjs` from the repository root. Terminate TLS at a reverse proxy, restrict request sizes and apply edge abuse controls. Never run pilot-auth or the demo seed on staging or production. Preserve the secret across restarts and restores. Back up and restore-test the database before a pilot with real residents.
+
+## Boundaries to validate before launch
+
+- No resident sign-in or OTP. The installation secret is a private bearer credential stored in app-private files. The server stores a keyed hash. Reinstalling, clearing data or changing phones loses access. Shared devices share history. Counts measure installations plus the original report, not verified people. Test abuse controls and rate limits for shared networks. Never log request bodies, installation keys or authorization headers.
+- Descriptions go to the matching endpoint as residents type. Matches use approved open descriptions from the same village and category, with Hindi, English and Hinglish vocabulary. No private landmarks or photos are returned to other devices. Matching considers up to 500 recent candidates, manual feed search up to 3,000 recent issues. This needs field calibration. Text masking cannot replace review.
+- The first online connection loads villages. Drafts and the last public feed page work offline. Submission needs a connection and manual retry. Images are compressed and loaded on demand. In-app alerts check the first 30 My issues on launch, resume and once per minute while active. The hosted preview also supports [background alerts for blood requests and issue activity](hosted/README.md). Delivery is best effort. Speech recognition may use the device provider's network service.
+- Overview statistics use approved complaints. Admins can publish a safe landmark and an opted-in, reviewed photo. Callback details stay in the authenticated queue. Verify retention requirements before accepting anyone’s personal information.
+- Before wider deployment, verify real Supabase sign-in, signing, native voice and photos, tablet accessibility, iOS on hardware, revocation and retention, offline recovery, representative load and notification delivery. The local test APK was built using the Flutter AOT compiler and Android SDK tools. The standard Gradle and Xcode builds are separate verification steps.

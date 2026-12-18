@@ -1,0 +1,230 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { pilotAuth } from './pilot-auth.mjs';
+import { server, close } from './main.mjs';
+import { rank } from './match.mjs';
+
+test('Hindi and Hinglish match English without forcing a duplicate', () => {
+  const list = [
+    { description: 'Water pipeline broken near government school' },
+    { description: 'Dirty drain by temple' },
+  ];
+  for (const t of ['स्कूल के पास पानी की पाइप टूट गई है', 'school ke paas paani ki pipe tut gayi'])
+    assert.deepEqual(rank(t, list), [list[0]]);
+  assert.deepEqual(rank('Streetlight near market', list), []);
+});
+test('phone installation, admin, feed, merge, closure and village services', async (t) => {
+  const url = new URL(process.env.DATABASE_URL);
+  assert.ok(
+    ['localhost', '127.0.0.1'].includes(url.hostname) &&
+      url.pathname === '/gaon_mobile_test' &&
+      (!url.searchParams.has('host') || url.searchParams.get('host').startsWith('/')),
+  );
+  const password = randomUUID();
+  const auth = pilotAuth(password).listen(0, '127.0.0.1');
+  await once(auth, 'listening');
+  process.env.SUPABASE_URL = 'http://127.0.0.1:' + auth.address().port;
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'test';
+  const api = server({ dispatch:true }).listen(0, '127.0.0.1');
+  await once(api, 'listening');
+  const publicApi = server({ citizenOnly: true }).listen(0, '127.0.0.1');
+  await once(publicApi, 'listening');
+  t.after(async () => {
+    publicApi.close();
+    api.close();
+    auth.close();
+    await close();
+  });
+  const [first, second, boss] = [1, 2, 3].map(() => randomBytes(32).toString('hex'));
+  let token;
+  async function call(who, action, data = {}, status = 200, endpoint = api) {
+    const r = await fetch('http://127.0.0.1:' + endpoint.address().port + '/v1', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Installation': who,
+        'x-issue-dispatch': 'v1',
+        ...(who === boss && token ? { Authorization: 'Bearer ' + token } : {}),
+      },
+      body: JSON.stringify({ action, ...data }),
+    });
+    const body = await r.json();
+    assert.equal(r.status, status, action + JSON.stringify(body).slice(0, 120));
+    return body;
+  }
+  token = (await call(boss, 'login', { email: 'admin@demo.example', password })).token;
+  for (const action of ['login', 'queue', 'original', 'approve', 'publish'])
+    await call(boss, action, {}, 403, publicApi);
+  const photo = (await readFile('mobile/server/fixtures/fixture.jpg')).toString('base64');
+  const report = {
+    key: randomUUID(),
+    ward: 1,
+    category: 'water',
+    description: 'Water pipeline broken near school 9876543210',
+    landmark: 'Private house',
+    caller: 'Callback name',
+    callback: '9999999999',
+    photo,
+  };
+  const { ticket, ref, issueTopic } = await call(first, 'file', report, 200, publicApi);
+  assert.equal((await call(first, 'file', report)).ticket, ticket);
+  await call(second, 'file', report, 409);
+  await call(second, 'original', { ticket }, 401);
+  await call(first, 'approve', { ticket, version: 1 }, 401);
+  assert.equal((await call(second, 'feed')).items.length, 0);
+  assert.equal((await call(first, 'feed', { mine: true })).items[0].ticket, ticket);
+  assert.ok((await call(boss, 'original', { ticket })).image);
+  await call(boss, 'approve', { ticket, version: 1, showPhoto: true }, 400);
+  const activity = async who => (await call(who, 'feed', {mine:true,activity:true})).activity;
+  assert.deepEqual(await activity(second), []);
+  assert.equal((await activity(first))[0].topic, issueTopic);
+  const approved = await call(boss, 'approve', { ticket, version: 1, place: 'School gate' });
+  assert.deepEqual(approved._issueDispatch, {action:'approve', ref, topics:[issueTopic]});
+  assert.equal((await activity(first))[0].event,'APPROVE');
+  assert.deepEqual(await activity(second), []);
+  assert.doesNotMatch(JSON.stringify(await call(second,'feed',{activity:true})), /gi_[a-f0-9]{64}/);
+  await call(second, 'before', { ticket }, 404);
+  const publicRow = (await call(second, 'feed', { stage: 'SUBMITTED', ward: 1 })).items[0];
+  assert.equal(publicRow.ref, ref);
+  assert.equal((await call(boss, 'queue')).items[0].callback, '9999999999');
+  assert.doesNotMatch(JSON.stringify(publicRow), /Callback name|9999999999/);
+  assert.equal(publicRow.place, 'School gate');
+  assert.equal((await call(second, 'feed', { ref: publicRow.ref })).items[0].ticket, ticket);
+  assert.equal((await call(second, 'feed', { ward: 2 })).items.length, 0);
+  assert.equal((await call(second, 'summary')).total, 1);
+  const matches = await call(second, 'match', {
+    ward: 1,
+    category: 'water',
+    text: 'स्कूल के पास पानी की पाइप टूट गई है',
+  });
+  assert.equal(matches.items[0].ticket, ticket);
+  assert.doesNotMatch(JSON.stringify(matches), /98765|Private house/);
+  assert.equal((await call(second, 'feed', { search: 'school paani' })).items[0].ticket, ticket);
+  assert.equal((await call(second, 'feed', { search: '9876543210' })).items.length, 0);
+  await call(first, 'support', { ticket }, 409);
+  await Promise.all(Array.from({ length: 5 }, () => call(second, 'support', { ticket })));
+  assert.equal((await call(boss, 'queue')).items[0].affected, 2);
+  assert.equal((await activity(second))[0].topic,issueTopic);
+  assert.deepEqual(await activity(randomBytes(32).toString('hex')),[]);
+  const copy = await call(second, 'file', { ...report, key: randomUUID() });
+  const merged = await call(boss, 'merge', { ...copy, target: ticket, version: 1 });
+  assert.deepEqual(merged._issueDispatch.topics,[issueTopic,copy.issueTopic]);
+  assert.equal((await call(first, 'feed')).items[0].affected, 2);
+  const started = await call(boss, 'start', { ticket, version: 2, note: 'Repair scheduled' });
+  assert.deepEqual(started._issueDispatch.topics,[issueTopic,copy.issueTopic]);
+  for (const who of [first,second]) assert.equal((await activity(who)).find(i=>i.ref===ref).event,'START');
+  await call(boss, 'resolve', { ticket, version: 3, note: 'Fixed', photo }, 400);
+  await call(boss, 'resolve', {
+    ticket,
+    version: 3,
+    note: 'Fixed',
+    photo,
+    publish: true,
+  });
+  assert.ok((await call(second, 'evidence', { ticket })).image);
+  await call(second, 'confirm', { ticket, version: 4 }, 403);
+  await call(first, 'reopen', { ticket, version: 4 });
+  await call(second, 'evidence', { ticket }, 404);
+  await call(boss, 'resolve', { ticket, version: 5, note: 'Repaired again' }, 400);
+  await call(boss, 'resolve', { ticket, version: 5, note: 'Repaired again', photo, publish: true });
+  await call(first, 'confirm', { ticket, version: 6 });
+  assert.equal((await call(second, 'feed')).items[0].confirmed, true);
+  const assisted = await call(boss, 'assist', { ...report, key: randomUUID() });
+  await call(boss, 'reject', { ...assisted, version: 1, note: 'Incomplete' });
+  assert.equal((await call(first, 'history', assisted)).items.length, 0);
+  assert.ok((await call(boss, 'feed', { mine: true })).items.some((x) => x.latest === 'Incomplete'));
+  await call(first, 'village', { kind: 'expense' }, 400);
+  await call(boss, 'publish', { kind: 'expense', title: 'Test', detail: 'Test', amount: 500 }, 400);
+  for (const kind of ['notice', 'scheme', 'facility', 'office', 'area', 'lost', 'event']) {
+    await call(boss, 'publish', {
+      kind,
+      title: 'Public hall',
+      detail: 'Open',
+      date: '2026-12-17',
+      ward: 1,
+    });
+    const post = (await call(first, 'village', { kind })).items[0];
+    assert.equal(post.title, 'Public hall');
+    if (kind === 'facility') assert.equal((await call(first, 'facility', { id: post.id })).ward, 1);
+  }
+  const other = await call(first, 'file', { ...report, key: randomUUID(), sharePhoto: true });
+  await call(second, 'before', other, 404);
+  await call(boss, 'approve', { ...other, version: 1, showPhoto: true });
+  assert.ok((await call(second, 'before', other, 200, publicApi)).image);
+  await call(boss, 'start', { ...other, version: 2, note: 'Started', due: '2020-01-01' });
+  assert.equal((await call(first, 'feed', { stage: 'late' })).items[0].ref, other.ref);
+  await call(boss, 'resolve', { ...other, version: 3, note: 'Repaired', photo, publish: true });
+  assert.equal((await call(first, 'feed', { stage: 'photos' })).items[0].ref, other.ref);
+  await call(boss, 'publish', { kind: 'contact', title: 'Contact', detail: 'Not a phone' }, 400);
+
+  for (const kind of ['power', 'water', 'guide']) await call(first, 'village', { kind }, 400);
+  for (const action of ['monthly', 'apply', 'review', 'requests', 'certificates'])
+    await call(first, action, {}, 404);
+  const entry = {
+    kind: 'lost',
+    person: 'Private person',
+    phone: '9999999999',
+    title: 'Keys',
+    detail: 'Blue ring',
+    place: 'Bus stop',
+    photo,
+    consent: true,
+  };
+  const item = await call(first, 'submitEntry', entry);
+  assert.equal((await call(second, 'board')).items.length, 0);
+  await call(second, 'boardImage', item, 404);
+  await call(second, 'moderateEntry', { ...item, state: 'active' }, 401);
+  await call(second, 'withdrawEntry', { ...item, state: 'closed' }, 404);
+  assert.equal((await call(boss, 'boardAdmin')).items[0].phone, entry.phone);
+  await call(boss, 'moderateEntry', { ...item, state: 'active' });
+  const list = await call(second, 'board');
+  assert.equal(list.items[0].title, 'Keys');
+  assert.doesNotMatch(JSON.stringify(list), /Private person|9999999999/);
+  assert.ok((await call(second, 'boardImage', item)).image);
+  await call(first, 'withdrawEntry', { ...item, state: 'closed' });
+  await call(second, 'boardImage', item, 404);
+  const donor = { ...entry, kind: 'donor', title: 'A+' };
+  await call(first, 'submitEntry', { ...donor, consent: false }, 400);
+  const volunteer = await call(first, 'submitEntry', donor);
+  await call(first, 'submitEntry', donor, 409);
+  await call(boss, 'moderateEntry', { ...volunteer, state: 'active' });
+  const need = { ...donor, kind: 'need' };
+  await call(first, 'submitEntry', need, 400);
+  const request = await call(first, 'submitEntry', { ...need, publishGroup: true });
+  const blood = await call(second, 'board', { section: 'blood' });
+  assert.deepEqual(blood.counts, [{ name: 'A+', total: 1 }]);
+  assert.equal(blood.items.length, 1);
+  assert.equal(blood.items[0].state, 'active');
+  assert.doesNotMatch(JSON.stringify(blood), /Private person|9999999999|Bus stop|Blue ring/);
+  const live = (await call(second, 'feed')).bloodRequests;
+  assert.equal(live.length, 1);
+  assert.deepEqual(live[0], { id: request.id, title: 'A+', created: blood.items[0].created });
+  assert.deepEqual((await call(second, 'feed', { mine: true })).bloodRequests, live);
+  await call(second, 'withdrawEntry', { ...request, state: 'closed' }, 404);
+  await call(first, 'withdrawEntry', { ...request, state: 'closed' });
+  assert.deepEqual((await call(second, 'feed')).bloodRequests, []);
+  const nextRequest = await call(first, 'submitEntry', { ...need, publishGroup: true });
+  const adminBlood = await call(boss, 'boardAdmin', { section: 'blood' });
+  assert.equal(adminBlood.items.find((x) => x.id === nextRequest.id).phone, entry.phone);
+  await call(boss, 'moderateEntry', { ...nextRequest, state: 'closed' });
+  assert.deepEqual((await call(second, 'feed', { mine: true })).bloodRequests, []);
+  await call(first, 'withdrawEntry', { ...volunteer, state: 'closed' });
+  assert.deepEqual((await call(second, 'board', { section: 'blood' })).counts, []);
+  const routeItem = await call(second, 'file', { ...report, key: randomUUID() });
+  await call(boss, 'approve', { ...routeItem, version: 1 });
+  const referral = await call(boss, 'refer', { ...routeItem, version: 2, note: 'Water office' });
+  assert.deepEqual(referral._issueDispatch.topics,[routeItem.issueTopic]);
+  assert.notEqual(routeItem.issueTopic,issueTopic);
+  const update = await call(boss, 'update', { ...routeItem, version: 3, note: 'Repair visit tomorrow' });
+  assert.deepEqual(update._issueDispatch,{ref:routeItem.ref,action:'update',topics:[routeItem.issueTopic]});
+  assert.equal((await activity(second)).find(x=>x.ref===routeItem.ref).event,'UPDATE');
+  assert.ok(!(await activity(first)).some(x=>x.ref===routeItem.ref));
+  assert.equal((await call(first, 'feed', { stage: 'referred' })).items[0].department, 'Water office');
+  assert.equal((await call(first, 'feed', { stage: 'shared' })).items[0].ticket, ticket);
+  assert.equal((await call(first, 'localities')).items[0].pending, 1);
+  await call(boss, 'logout');
+  await call(boss, 'queue', {}, 401);
+});

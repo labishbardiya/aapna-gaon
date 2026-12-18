@@ -1,0 +1,120 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+
+typedef RowData = Map<String, dynamic>;
+const device = MethodChannel('gaon/device');
+const pilotUrl = 'https://aapno-gaon-mobile-pilot.vercel.app/api/v1';
+const endpoint = String.fromEnvironment('API_URL');
+const hostedPreview =
+    bool.fromEnvironment('GAON_PREVIEW') && endpoint == pilotUrl;
+final random = Random.secure();
+String secret() => List.generate(
+  32,
+  (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+).join();
+String uuid() {
+  final x = secret();
+  return '${x.substring(0, 8)}-${x.substring(8, 12)}-4${x.substring(13, 16)}-a${x.substring(17, 20)}-${x.substring(20, 32)}';
+}
+
+class Client {
+  final Directory directory;
+  final http = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+  String? admin;
+  late final String installation;
+  Client(this.directory) {
+    final f = file('install');
+    if (!f.existsSync()) f.writeAsStringSync(secret(), flush: true);
+    installation = f.readAsStringSync();
+  }
+  File file(String name) {
+    // Never show demo records or prefill a hosted report with a local draft.
+    final base = name.split('.').first;
+    final prefix = hostedPreview && base != 'prefs' && base != 'install'
+        ? 'online-'
+        : '';
+    return File('${directory.path}/$prefix$name');
+  }
+
+  RowData read(String name) {
+    try {
+      return jsonDecode(file(name).readAsStringSync());
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void save(String name, RowData data) {
+    file('$name.tmp').writeAsStringSync(jsonEncode(data), flush: true);
+    file('$name.tmp').renameSync(file(name).path);
+  }
+
+  Future<RowData> call(String action, [RowData fields = const {}]) async {
+    const reads = {
+      'init',
+      'feed',
+      'queue',
+      'summary',
+      'board',
+      'boardAdmin',
+      'localities',
+      'village',
+      'facility',
+    };
+    try {
+      return await _send(action, fields);
+    } catch (e) {
+      if (!reads.contains(action) ||
+          !(e is TimeoutException ||
+              e is SocketException ||
+              e is HttpException))
+        rethrow;
+      await Future<void>.delayed(const Duration(seconds: 2));
+      return _send(action, fields);
+    }
+  }
+
+  Future<RowData> _send(String action, RowData fields) async {
+    if (endpoint.isEmpty) throw 'Configure API_URL before building';
+    final req = await http.postUrl(Uri.parse(endpoint));
+    req.followRedirects = false;
+    req.headers.contentType = ContentType.json;
+    req.headers.set('x-installation', installation);
+    if (admin != null) req.headers.set('authorization', 'Bearer $admin');
+    req.add(utf8.encode(jsonEncode({...fields, 'action': action})));
+    final response = await req.close().timeout(const Duration(seconds: 20));
+    if (const {502, 503, 504}.contains(response.statusCode)) {
+      await response.drain<void>().timeout(const Duration(seconds: 5));
+      throw const HttpException('Service unavailable');
+    }
+    final body = jsonDecode(
+      await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 15)),
+    );
+    if (response.statusCode == 401) admin = null;
+    if (response.statusCode != 200) throw body['error'] ?? 'Request failed';
+    if (endpoint == pilotUrl) {
+      final topics = <String>[
+        if (body['issueTopic'] is String) body['issueTopic'],
+        if (body['activity'] is List)
+          for (final item in body['activity']) item['topic'],
+      ];
+      if (topics.isNotEmpty) unawaited(_follow(topics));
+    }
+    return body;
+  }
+
+  Future<void> _follow(List<String> topics) async {
+    try {
+      await device.invokeMethod('followIssues', topics);
+    } catch (_) {
+      // The next My issues refresh retries without replaying a write.
+    }
+  }
+}

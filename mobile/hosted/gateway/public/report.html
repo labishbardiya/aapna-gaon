@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="hi">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" /><title>आपणो गाँव · Aapno Gaon</title>
+  <style>
+    body {
+      max-width: 580px;
+      margin: 5vh auto;
+      background: #faf8f3;
+      color: #183047;
+      font: 18px/1.55 system-ui;
+      padding: 0 18px;
+      overflow-wrap: anywhere;
+    }
+    header,
+    button {
+      color: #b74420;
+      font-weight: 800;
+    }
+    button {
+      float: right;
+      background: white;
+      border: 1px solid;
+      border-radius: 24px;
+      padding: 12px;
+    }
+    main {
+      margin-top: 28px;
+      background: white;
+      border-radius: 20px;
+      padding: 22px;
+    }
+    img {
+      width: 100%;
+      border-radius: 14px;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    small {
+      color: #56697a;
+    }
+  </style>
+  <button id="lang">English</button>
+  <header>☀ आपणो गाँव</header>
+  <main aria-live="polite">…</main>
+  <script type="module">
+    const main = document.querySelector('main'),
+      button = document.querySelector('button');
+    const ref = new URLSearchParams(location.search).get('ref');
+    const installation = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
+      n.toString(16).padStart(2, '0'),
+    ).join('');
+    let hi = true,
+      seq = 0;
+    const t = (h, e) => (hi ? h : e);
+    async function api(action, fields) {
+      const r = await fetch('/api/v1', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Installation': installation },
+        body: JSON.stringify({ action, ...fields }),
+      });
+      if (!r.ok) throw Error();
+      return r.json();
+    }
+    function add(tag, text) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      main.append(el);
+      return el;
+    }
+    async function render() {
+      const id = ++seq;
+      button.textContent = t('English', 'हिन्दी');
+      main.textContent = '…';
+      try {
+        if (!/^AG-\d{1,18}$/.test(ref)) throw Error();
+        const [x] = (await api('feed', { ref })).items;
+        if (id !== seq) return;
+        main.replaceChildren();
+        if (!x) {
+          add('p', t('यह शिकायत सार्वजनिक नहीं है।', 'This report is not public.'));
+          return;
+        }
+        add('small', [x.ref, x.village, x.place].filter(Boolean).join(' · '));
+        add('h1', x.description);
+        add(
+          'strong',
+          x.confirmed
+            ? t('पुष्टि हुई', 'Confirmed')
+            : x.status === 'RESOLVED'
+              ? t('हल हुआ', 'Resolved')
+              : x.department
+                ? t('विभाग को भेजा', 'Referred') + ' · ' + x.department
+                : x.status === 'IN_PROGRESS'
+                  ? t('काम जारी', 'In progress')
+                  : t('दर्ज', 'Open'),
+        );
+        add('p', x.affected + t(' प्रभावित', ' affected'));
+        if (x.latest) add('p', x.latest);
+        if (x.due && x.status !== 'RESOLVED') add('p', t('समय सीमा ', 'Due ') + x.due);
+        for (const [visible, type, title] of [
+          [x.before, 'before', t('पहले', 'Before')],
+          [x.evidence, 'evidence', t('बाद में', 'After')],
+        ]) {
+          if (!visible) continue;
+          const { image } = await api(type, { ticket: x.ticket });
+          if (id !== seq) return;
+          add('h2', title);
+          const img = add('img', '');
+          img.alt = title;
+          img.src = 'data:image/jpeg;base64,' + image;
+        }
+        add(
+          'small',
+          t(
+            'समर्थन के लिए ऐप में रजिस्टर खोलें और शिकायत नंबर खोजें।',
+            'Search the reference in the app register to support this issue.',
+          ),
+        );
+      } catch {
+        if (id === seq) main.textContent = t('जानकारी उपलब्ध नहीं है।', 'Report unavailable.');
+      }
+    }
+    button.onclick = () => {
+      hi = !hi;
+      document.documentElement.lang = hi ? 'hi' : 'en';
+      render();
+    };
+    render();
+  </script>
+</html>

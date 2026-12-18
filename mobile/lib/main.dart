@@ -1,0 +1,1363 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:qr/qr.dart';
+
+import 'client.dart';
+part 'report.dart';
+part 'services.dart';
+part 'art.dart';
+part 'register.dart';
+part 'board.dart';
+part 'slips.dart';
+
+const navy = Color(0xff183047),
+    rust = Color(0xffb74420),
+    paper = Color(0xfffaf8f3),
+    muted = Color(0xff56697a);
+late Client api;
+late bool hi;
+String t(String en, String hindi) => hi ? hindi : en;
+const labels = {
+  'water': 'पानी',
+  'roads': 'सड़क',
+  'waste': 'कचरा',
+  'drainage': 'नाली',
+  'streetlights': 'सड़क की लाइट',
+  'waterlogging': 'जलभराव',
+  'stray-animals': 'आवारा पशु',
+  'mosquito-control': 'मच्छर',
+  'education': 'शिक्षा',
+  'sanitation': 'सफ़ाई',
+  'employment': 'रोज़गार',
+  'housing-pensions': 'आवास व पेंशन',
+  'other': 'अन्य',
+  'notice': 'सूचनाएँ',
+  'power': 'बिजली',
+  'scheme': 'सरकारी योजनाएँ',
+  'facility': 'सार्वजनिक स्थान',
+  'refer': 'विभाग को भेजा',
+  'approve': 'प्रकाशित करें',
+  'reject': 'अस्वीकार',
+  'start': 'काम शुरू करें',
+  'resolve': 'हल हुआ',
+  'update': 'सूचना दें',
+  'merge': 'जोड़ें',
+  'confirm': 'पुष्टि करें',
+  'reopen': 'फिर खोलें',
+};
+String label(String s) => hi && labels.containsKey(s)
+    ? labels[s]!
+    : s[0].toUpperCase() + s.substring(1).replaceAll('-', ' ');
+String state(RowData x) => x['merged'] != null
+    ? t('Merged', 'जोड़ा गया')
+    : x['visibility'] == 'PENDING_REVIEW'
+    ? t('Under review', 'समीक्षाधीन')
+    : x['visibility'] == 'REJECTED'
+    ? t('Declined', 'अस्वीकृत')
+    : x['confirmed'] == true
+    ? t('Confirmed', 'पुष्टि हुई')
+    : x['status'] == 'RESOLVED'
+    ? t('Resolved', 'हल हुआ')
+    : x['department'] != null
+    ? t('Referred', 'विभाग को भेजा')
+    : x['status'] == 'IN_PROGRESS'
+    ? t('In progress', 'काम जारी')
+    : t('Open', 'दर्ज');
+void message(BuildContext c, Object e) {
+  if (!c.mounted) return;
+  ScaffoldMessenger.of(c)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          e is String
+              ? e
+              : t(
+                  'Connection unavailable. Try again.',
+                  'कनेक्शन उपलब्ध नहीं है। फिर कोशिश करें।',
+                ),
+        ),
+      ),
+    );
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  api = Client(Directory((await device.invokeMethod<String>('directory'))!));
+  hi = api.read('prefs')['hi'] ?? true;
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Aapno Gaon',
+      theme: ThemeData(
+        scaffoldBackgroundColor: paper,
+        colorScheme: ColorScheme.fromSeed(seedColor: rust)
+            .copyWith(primary: rust, surface: paper, onSurface: navy),
+        splashFactory: InkRipple.splashFactory,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: paper,
+          foregroundColor: navy,
+          scrolledUnderElevation: 0,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(44, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+      ),
+      home: const Home(),
+    ),
+  );
+}
+
+class Home extends StatefulWidget {
+  const Home({super.key});
+  @override
+  State<Home> createState() => _Home();
+}
+
+class _Home extends State<Home> with WidgetsBindingObserver {
+  RowData stats = api.read('summary');
+  String? filter, serviceKind;
+  int? area;
+  bool onlyMine = false;
+  void service(String k) {
+    serviceKind = k;
+    navigate(2);
+  }
+
+  Future<void> summary() async {
+    try {
+      final next = await api.call('summary');
+      api.save('summary', next);
+      if (mounted) setState(() => stats = next);
+    } catch (_) {}
+  }
+
+  int tab = 0, seq = 0;
+  String search = "";
+  bool popular = false, busy = false, more = false, failed = false;
+  List items = [],
+      wards = api.read('init')['wards'] ?? [],
+      cats = api.read('init')['categories'] ?? [];
+  List alerts = api.read('alerts')['items'] ?? [];
+  List bloodRequests = [];
+  final Set<String> readBlood = Set<String>.from(
+    api.read('readBlood')['ids'] ?? [],
+  );
+  List get unreadBlood =>
+      bloodRequests.where((x) => !readBlood.contains(x['id'])).toList();
+  String bloodTitle(dynamic x) =>
+      t("${x['title']} blood needed", "${x['title']} खून की ज़रूरत है");
+  void syncBlood(RowData data) {
+    if (!mounted || data['bloodRequests'] == null) return;
+    final previous = bloodRequests.map((x) => x['id']).toSet();
+    setState(() => bloodRequests = data['bloodRequests']);
+    final fresh = unreadBlood.where((x) => !previous.contains(x['id']));
+    if (fresh.isNotEmpty && ModalRoute.of(context)?.isCurrent == true) {
+      message(context, bloodTitle(fresh.first));
+    }
+  }
+
+  Timer? timer;
+  bool get admin => api.admin != null;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    device.setMethodCallHandler((call) async {
+      if (call.method == 'facility') await openFacility(call.arguments);
+    });
+    init();
+    timer = Timer.periodic(const Duration(seconds: 60), (_) => refreshOnline());
+    checkRelease();
+  }
+
+  DateTime? nextPushCheck;
+  Future<void> configurePush() async {
+    if (endpoint != pilotUrl || (!Platform.isAndroid && !Platform.isIOS))
+      return;
+    if (nextPushCheck?.isAfter(DateTime.now()) == true) return;
+    nextPushCheck = DateTime.now().add(const Duration(minutes: 5));
+    try {
+      final request = await api.http.getUrl(
+        Uri.parse(pilotUrl).resolve('/push.json'),
+      );
+      request.followRedirects = false;
+      final response = await request.close().timeout(
+        const Duration(seconds: 8),
+      );
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200 || !mounted) return;
+      final config =
+          jsonDecode(body)[Platform.isIOS
+              ? 'ios'
+              : hostedPreview
+              ? 'preview'
+              : 'android'];
+      if (config != null &&
+          await device.invokeMethod<bool>('bloodPush', config) == true) {
+        nextPushCheck = DateTime.now().add(const Duration(hours: 6));
+      }
+    } catch (_) {
+      // Notification setup must never block the feed.
+    }
+  }
+
+  DateTime? lastCheck;
+  bool prompting = false, refreshing = false, initialized = false;
+
+  Future<void> checkRelease() async {
+    if (!hostedPreview ||
+        !Platform.isAndroid ||
+        prompting ||
+        (lastCheck != null &&
+            DateTime.now().difference(lastCheck!) < const Duration(hours: 6)))
+      return;
+    prompting = true;
+    try {
+      final installed = await device.invokeMethod<int>('previewVersion');
+      if (installed == null) return;
+      final req = await api.http.getUrl(
+        Uri.parse(pilotUrl).resolve('/preview.json'),
+      );
+      req.followRedirects = false;
+      final response = await req.close().timeout(const Duration(seconds: 10));
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return;
+      final next = jsonDecode(body)['versionCode'] as int;
+      if (next <= installed) {
+        lastCheck = DateTime.now();
+        return;
+      }
+      if (!mounted ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+        return;
+      lastCheck = DateTime.now();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(t('Gaon Preview update', 'गाँव ऐप का नया संस्करण')),
+          content: Text(
+            t(
+              'Download the new APK? Open it to confirm installation on Android.',
+              'नया ऐप डाउनलोड करें? इंस्टॉल करने के लिए डाउनलोड की गई फ़ाइल खोलें।',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(t('Later', 'बाद में')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(t('Download', 'डाउनलोड करें')),
+            ),
+          ],
+        ),
+      );
+      if (ok == true) {
+        try {
+          await device.invokeMethod('downloadPreview');
+        } catch (e) {
+          if (mounted)
+            message(
+              context,
+              t(
+                'Open the download in a browser.',
+                'डाउनलोड ब्राउज़र में खोलें।',
+              ),
+            );
+        }
+      }
+    } catch (_) {
+      // An unavailable release manifest must never block complaints.
+    } finally {
+      prompting = false;
+    }
+  }
+
+  Future<void> refreshOnline() async {
+    if (!mounted ||
+        refreshing ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+      return;
+    refreshing = true;
+    try {
+      configurePush();
+      checkRelease();
+      if (!initialized) await fetchInfo();
+      if (mounted &&
+          !busy &&
+          tab != 2 &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          (failed || items.length <= 30))
+        await load(background: true);
+      await checkUpdates();
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  Future<void> fetchInfo() async {
+    try {
+      final info = await api.call('init');
+      api.save('init', info);
+      initialized = true;
+      if (mounted)
+        setState(() {
+          wards = info['wards'];
+          cats = info['categories'];
+        });
+    } catch (_) {}
+  }
+
+  Future<void> init() async {
+    configurePush();
+    await fetchInfo();
+    await load();
+    await checkUpdates();
+    final id = await device.invokeMethod<String>('facility');
+    if (id != null) await openFacility(id);
+  }
+
+  Future<void> openFacility(String id) async {
+    if (!mounted) return;
+    if (id == 'report') {
+      await compose();
+      return;
+    }
+    if (id == 'register') {
+      if (!admin) register();
+      return;
+    }
+    if (RegExp(r'^AG-[0-9]{1,18}$').hasMatch(id)) {
+      try {
+        final data = await api.call('feed', {'mine': true, 'ref': id});
+        if (!mounted) return;
+        if ((data['items'] as List).isEmpty) {
+          message(
+            context,
+            t('This report is unavailable', 'यह रिपोर्ट उपलब्ध नहीं है'),
+          );
+          return;
+        }
+        if (!admin) navigate(1);
+        await detail(data['items'].first);
+      } catch (e) {
+        if (mounted) message(context, e);
+      }
+      return;
+    }
+    if (id == 'blood') {
+      service('blood');
+      return;
+    }
+    if (id == 'contact') {
+      service('contact');
+      return;
+    }
+    if (!RegExp(r'^\d+$').hasMatch(id)) return;
+    try {
+      final x = await api.call('facility', {'id': id});
+      if (mounted) compose(x);
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) refreshOnline();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> checkUpdates() async {
+    if (admin ||
+        !mounted ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+      return;
+    try {
+      final res = await api.call('feed', {'mine': true, 'activity': true});
+      if (!mounted || admin) return;
+      syncBlood(res);
+      final seen = api.read('seen');
+      final news = [];
+      for (final x in res['activity'] ?? res['items']) {
+        final id = x['ticket'];
+        final event = x['event'];
+        if ((seen[id] != null && seen[id] != x['version']) ||
+            (seen[id] == null && event != null && event != 'REPORT_CREATED')) {
+          final action = switch (event) {
+            'APPROVE' => t('Approved', 'मंज़ूर हुई'),
+            'START' => t('Work started', 'काम शुरू हुआ'),
+            'UPDATE' => t('Progress update', 'नई जानकारी'),
+            'REFER' => t('Referred', 'विभाग को भेजी गई'),
+            'MERGE' => t('Merged', 'शिकायतें जोड़ी गईं'),
+            'REJECT' => t('Declined', 'अस्वीकृत'),
+            'RESOLVE' => t('Resolved', 'हल हुआ'),
+            'CONFIRM' => t('Resolution confirmed', 'समाधान की पुष्टि हुई'),
+            'REOPEN' => t('Reopened', 'फिर से खोला गया'),
+            _ => state(x),
+          };
+          news.add('${x['ref']} · ${label(x['category'])} · $action');
+        }
+        seen[id] = x['version'];
+      }
+      api.save('seen', seen);
+      if (news.isNotEmpty && mounted) {
+        setState(() => alerts = [...news, ...alerts].take(30).toList());
+        api.save('alerts', {'items': alerts});
+        message(context, news.first);
+        if (tab != 2) load();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> load({bool append = false, bool background = false}) async {
+    final stamp = ++seq;
+    if (!mounted) return;
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    final mode = tab;
+    try {
+      if (mode == 2) return;
+      if (mode == 0 && !admin && !append) summary();
+      final data = await api.call(admin && mode == 0 ? 'queue' : 'feed', {
+        'mine': mode == 1 || mode == 3 && onlyMine,
+        if (mode == 1 && !append) 'activity': true,
+        if (mode == 3) ...{'ward': area, 'stage': filter},
+        if ((mode == 0 || mode == 3) && !admin)
+          if (RegExp(r'^AG-[0-9]+$').hasMatch(search.toUpperCase()))
+            'ref': search.toUpperCase()
+          else
+            'search': search,
+        'popular': popular,
+        'offset': append ? items.length : 0,
+      });
+      if (!mounted || seq != stamp) return;
+      setState(() {
+        items = [if (append) ...items, ...data['items']];
+        more = data['items'].length == 30;
+      });
+      if (!admin && mode == 0 && !append && search.isEmpty) {
+        syncBlood(data);
+        api.save('feed', data);
+      }
+    } catch (e) {
+      if (mounted && seq == stamp)
+        setState(() {
+          failed = true;
+          more = false;
+          if (!append && !background)
+            items = mode == 0 && !admin && search.isEmpty
+                ? api.read('feed')['items'] ?? []
+                : [];
+        });
+    } finally {
+      if (mounted && stamp == seq) setState(() => busy = false);
+    }
+  }
+
+  void navigate(int i) {
+    setState(() {
+      items = [];
+      tab = i;
+      search = '';
+      more = false;
+    });
+    load();
+  }
+
+  Future<void> compose([RowData? facility]) async {
+    if (wards.isEmpty) {
+      await init();
+      if (wards.isEmpty || !mounted) {
+        if (mounted)
+          message(
+            context,
+            t(
+              'Connect once to load villages',
+              'गाँव लोड करने के लिए इंटरनेट जोड़ें',
+            ),
+          );
+        return;
+      }
+    }
+    if (!mounted) return;
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => Report(wards, cats, admin, facility)),
+    );
+    if (mounted && saved == true) {
+      navigate(admin ? 0 : 1);
+      checkUpdates();
+    }
+  }
+
+  Future<void> access() async {
+    if (admin) {
+      try {
+        await api.call('logout');
+      } catch (e) {
+        if (mounted) message(context, e);
+      }
+      api.admin = null;
+    } else {
+      final result = await fields(
+        context,
+        t('Admin sign in', 'प्रशासक लॉगिन'),
+        endpoint.contains('aapno-gaon-mobile-pilot.vercel.app')
+            ? {
+                'password': t(
+                  'Password or one-time code',
+                  'पासवर्ड या एक बार का कोड',
+                ),
+              }
+            : {
+                'email': t('Email', 'ईमेल'),
+                'password': t('Password', 'पासवर्ड'),
+              },
+      );
+      if (result == null) return;
+      try {
+        result.putIfAbsent('email', () => 'admin@pilot.local');
+        api.admin = (await api.call('login', result))['token'];
+      } catch (e) {
+        if (mounted) message(context, e);
+        return;
+      }
+    }
+    if (mounted) navigate(0);
+  }
+
+  Future<void> notifications() async {
+    final requests = unreadBlood;
+    final shown = [...alerts];
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('Village updates', 'गाँव की सूचनाएँ')),
+        content: SingleChildScrollView(
+          child: Text(
+            requests.isEmpty && shown.isEmpty
+                ? t('No new updates', 'नई सूचना नहीं')
+                : [
+                    for (final x in requests)
+                      '${bloodTitle(x)} · ${whenPosted(x["created"])}',
+                    ...shown,
+                  ].join('\n\n'),
+          ),
+        ),
+        actions: [
+          if (requests.isNotEmpty)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                service('blood');
+              },
+              child: Text(t('Blood requests', 'खून की ज़रूरत')),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t('Done', 'ठीक')),
+          ),
+        ],
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        alerts.removeWhere(shown.contains);
+        readBlood.addAll(requests.map<String>((x) => x['id'] as String));
+      });
+      api.save('readBlood', {'ids': readBlood.toList()});
+      api.save('alerts', {'items': alerts});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final order = admin ? [0, 1, 2] : [0, 3, 4, 1, 2];
+    void go(int i) {
+      final target = order[i];
+      if (target == 4) {
+        compose();
+        return;
+      }
+      if (target == 3) {
+        register();
+        return;
+      }
+      serviceKind = null;
+      navigate(target);
+    }
+
+    final names = [
+      admin ? t('Queue', 'कार्य') : t('Home', 'होम'),
+      t('My issues', 'मेरी रिपोर्ट'),
+      t('Village', 'गाँव'),
+      t('Register', 'रजिस्टर'),
+      t('Report', 'शिकायत'),
+    ];
+    final icons = [
+      Icons.home_outlined,
+      Icons.bookmark_border_rounded,
+      Icons.holiday_village_outlined,
+      Icons.list_alt,
+      Icons.add,
+    ];
+    final body = tab == 2
+        ? Services(
+            admin,
+            wards,
+            access,
+            initial: serviceKind,
+            openWard: (ward) => register(ward: ward),
+            key: ValueKey(serviceKind),
+          )
+        : RefreshIndicator(
+            onRefresh: () => load(),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                if (tab == 0)
+                  SliverToBoxAdapter(
+                    child: BannerArt(admin: admin, onTap: () => compose()),
+                  ),
+                if (tab == 0 && !admin) SliverToBoxAdapter(child: overview()),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 12, 12),
+                  sliver: SliverToBoxAdapter(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tab == 1
+                                ? names[1]
+                                : admin
+                                ? t('Priority queue', 'प्राथमिकता')
+                                : tab == 3
+                                ? names[3]
+                                : t('Village feed', 'गाँव की समस्याएँ'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 21,
+                            ),
+                          ),
+                        ),
+                        if ((tab == 0 || tab == 3) && !admin)
+                          PopupMenuButton<bool>(
+                            initialValue: popular,
+                            onSelected: (v) {
+                              popular = v;
+                              items = [];
+                              load();
+                            },
+                            itemBuilder: (_) => [
+                              for (final v in [false, true])
+                                PopupMenuItem(
+                                  value: v,
+                                  child: Text(
+                                    v
+                                        ? t(
+                                            'Most affected',
+                                            'सर्वाधिक प्रभावित',
+                                          )
+                                        : t('Latest', 'नई रिपोर्ट'),
+                                  ),
+                                ),
+                            ],
+                            child: Row(
+                              children: [
+                                Text(
+                                  popular
+                                      ? t('Most affected', 'सर्वाधिक प्रभावित')
+                                      : t('Latest', 'नई रिपोर्ट'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const Icon(Icons.expand_more),
+                              ],
+                            ),
+                          ),
+                        if (tab == 1 && !admin)
+                          IconButton(
+                            onPressed: () => compose(),
+                            icon: const Icon(Icons.add_circle_outline),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (tab == 3) SliverToBoxAdapter(child: filters()),
+                if (search.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: ListTile(
+                      title: Text(search),
+                      leading: const Icon(Icons.search),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => navigate(tab),
+                      ),
+                    ),
+                  ),
+                if (busy)
+                  const SliverToBoxAdapter(child: LinearProgressIndicator()),
+                if (failed)
+                  SliverToBoxAdapter(
+                    child: TextButton(
+                      onPressed: () => load(),
+                      child: Text(
+                        t('Offline · Tap to retry', 'ऑफ़लाइन · फिर कोशिश करें'),
+                      ),
+                    ),
+                  ),
+                if (tab == 0 && !admin && search.isEmpty && !failed)
+                  for (final x in bloodRequests)
+                    SliverToBoxAdapter(
+                      child: Card(
+                        color: const Color(0xffffeee9),
+                        margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.bloodtype,
+                            color: rust,
+                            size: 32,
+                          ),
+                          title: Text(
+                            bloodTitle(x),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: navy,
+                            ),
+                          ),
+                          subtitle: Text(
+                            [
+                              whenPosted(x['created']),
+                              t(
+                                'View request and help',
+                                'अनुरोध देखें और मदद करें',
+                              ),
+                            ].join(' · '),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => service('blood'),
+                        ),
+                      ),
+                    ),
+                if (items.isEmpty &&
+                    !busy &&
+                    !(tab == 0 &&
+                        !admin &&
+                        search.isEmpty &&
+                        !failed &&
+                        bloodRequests.isNotEmpty))
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(36),
+                      child: Text(
+                        failed
+                            ? t(
+                                'Connect to the village server.',
+                                'सर्वर से जुड़ें।',
+                              )
+                            : tab != 1
+                            ? t(
+                                'No matching public reports yet. Check My issues for pending reports.',
+                                'यहाँ कोई प्रकाशित शिकायत नहीं है। समीक्षा के लिए भेजी शिकायत मेरी रिपोर्ट में देखें।',
+                              )
+                            : t(
+                                'Reports and issues you support on this device will appear here.',
+                                'इस डिवाइस की रिपोर्ट और समर्थन यहाँ दिखेंगे।',
+                              ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                SliverList.builder(
+                  itemCount: wide ? (items.length + 1) ~/ 2 : items.length,
+                  itemBuilder: (_, i) => wide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: card(items[i * 2])),
+                            Expanded(
+                              child: i * 2 + 1 < items.length
+                                  ? card(items[i * 2 + 1])
+                                  : const SizedBox(),
+                            ),
+                          ],
+                        )
+                      : card(items[i]),
+                ),
+                if (more && !busy)
+                  SliverToBoxAdapter(
+                    child: TextButton(
+                      onPressed: () => load(append: true),
+                      child: Text(t('More', 'और देखें')),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              ],
+            ),
+          );
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            const Icon(Icons.wb_sunny_rounded, color: rust),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                t('Aapno Gaon', 'आपणो गाँव'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -.7,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if ((tab == 0 || tab == 3) && !admin)
+            IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: t('Search', 'खोजें'),
+              onPressed: () async {
+                final input = await fields(
+                  context,
+                  t('Find an issue', 'समस्या खोजें'),
+                  {
+                    'q': t(
+                      'Problem, village or ticket',
+                      'समस्या, गाँव या टिकट',
+                    ),
+                  },
+                );
+                if (input != null && mounted) {
+                  search = input['q'];
+                  items = [];
+                  load();
+                }
+              },
+            ),
+          TextButton(
+            onPressed: () {
+              setState(() => hi = !hi);
+              api.save('prefs', {'hi': hi});
+            },
+            child: Text(
+              hi ? 'EN' : 'हिन्दी',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          IconButton(
+            tooltip: admin ? t('Sign out', 'लॉग आउट') : t('Updates', 'सूचनाएँ'),
+            onPressed: admin ? access : notifications,
+            icon: Badge(
+              isLabelVisible:
+                  (alerts.isNotEmpty || unreadBlood.isNotEmpty) && !admin,
+              child: Icon(admin ? Icons.logout : Icons.notifications_outlined),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: SafeArea(
+        child: Row(
+          children: [
+            if (wide)
+              NavigationRail(
+                selectedIndex: order.indexOf(tab),
+                onDestinationSelected: go,
+                labelType: NavigationRailLabelType.all,
+                destinations: [
+                  for (final i in order)
+                    NavigationRailDestination(
+                      icon: Icon(icons[i]),
+                      label: Text(names[i]),
+                    ),
+                ],
+              ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1150),
+                  child: body,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              height: 79,
+              selectedIndex: order.indexOf(tab),
+              onDestinationSelected: go,
+              indicatorColor: const Color(0xffffdfcb),
+              backgroundColor: Colors.white,
+              destinations: [
+                for (final i in order)
+                  NavigationDestination(
+                    icon: i == 4
+                        ? const CircleAvatar(
+                            radius: 19,
+                            backgroundColor: rust,
+                            child: Icon(Icons.add, color: Colors.white),
+                          )
+                        : Icon(icons[i]),
+                    label: names[i],
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget card(RowData x) {
+    final open = x['visibility'] == 'APPROVED' && x['status'] != 'RESOLVED';
+    final color = x['status'] == 'RESOLVED'
+        ? const Color(0xff22644c)
+        : x['department'] != null
+        ? const Color(0xff785329)
+        : x['status'] == 'IN_PROGRESS'
+        ? const Color(0xff27598a)
+        : rust;
+    final canSupport =
+        !admin && open && x['mine'] != true && x['supported'] != true;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xffe5e1da)),
+      ),
+      child: InkWell(
+        onTap: () => detail(x),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(iconFor(x['category']), color: color, size: 21),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      '${label(x['category'])} · ${village(x['village'])}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: muted,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.withAlpha(22),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      state(x),
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                [
+                  x['ref'],
+                  whenPosted(x['created']),
+                  x['place'],
+                ].whereType<String>().join(' · '),
+                style: const TextStyle(color: muted, fontSize: 13),
+              ),
+              if (x['before'] == true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: PublicPhoto(
+                    x['ticket'],
+                    thumbnail: true,
+                    key: ValueKey(x['ticket']),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                x['description'],
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 18,
+                  height: 1.32,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (x['latest'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    x['latest'],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: muted),
+                  ),
+                ),
+              if (open && x['due'] == null)
+                Text(
+                  t('Date pending', 'तारीख़ लगनी बाक़ी'),
+                  style: const TextStyle(fontSize: 13, color: muted),
+                ),
+              if (x['due'] != null && open)
+                Text(
+                  '${x['late'] == true ? t('Overdue', 'देरी') : t('Due', 'समय सीमा')} · ${x['due']}',
+                  style: TextStyle(color: x['late'] == true ? rust : navy),
+                ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(Icons.people_outline, size: 20, color: muted),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      '${x["affected"]} ${t("affected", "प्रभावित")}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (canSupport)
+                    OutlinedButton(
+                      onPressed: () => support(x),
+                      child: Text(t('Same issue', 'मेरी भी यही समस्या है')),
+                    )
+                  else
+                    TextButton(
+                      onPressed: () => detail(x),
+                      child: Text(
+                        x['supported'] == true
+                            ? t('Supported ✓', 'समर्थित ✓')
+                            : t('Details →', 'विवरण →'),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> support(RowData x) async {
+    try {
+      await api.call('support', {'ticket': x['ticket']});
+      if (mounted) {
+        message(context, t('Added to My issues', 'मेरी रिपोर्ट में जोड़ा'));
+        await load();
+        checkUpdates();
+      }
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
+  Future<void> detail(RowData x) async {
+    final ticket = x['ticket'];
+    final approved = x['visibility'] == 'APPROVED',
+        resolved = x['status'] == 'RESOLVED';
+    final ops = <String>[
+      if (admin && !resolved && tab == 0) ...[
+        if (!approved) ...[
+          'approve',
+          'reject',
+        ] else ...[
+          if (x['status'] == 'SUBMITTED') 'start' else 'resolve',
+          'update',
+          'refer',
+        ],
+        'merge',
+      ],
+      if (!admin &&
+          x['mine'] == true &&
+          resolved &&
+          x['confirmed'] != true) ...[
+        'confirm',
+        'reopen',
+      ],
+    ];
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (x['ref'] != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        x['ref'],
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (approved && endpoint.startsWith('https://'))
+                      IconButton(
+                        tooltip: t('Share public link', 'लिंक साझा करें'),
+                        icon: const Icon(Icons.share_outlined),
+                        onPressed: () async {
+                          final link = Uri.parse(endpoint)
+                              .resolve('/report.html?ref=${x["ref"]}')
+                              .toString();
+                          try {
+                            await device.invokeMethod('share', link);
+                          } catch (_) {
+                            await Clipboard.setData(ClipboardData(text: link));
+                            if (ctx.mounted)
+                              message(ctx, t('Link copied', 'लिंक कॉपी हुआ'));
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              if (admin || x['ref'] == null)
+                SelectableText(
+                  ticket,
+                  style: const TextStyle(
+                    color: rust,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              Text('${state(x)} · ${village(x["village"])}'),
+              const SizedBox(height: 10),
+              Text(
+                x['description'],
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (x['department'] != null)
+                Text('${t('Referred to', 'विभाग')} · ${x['department']}'),
+              if (x['place'] != null) Text('📍 ${x['place']}'),
+              if (x['due'] != null && !resolved)
+                Text('${t('Due', 'समय सीमा')} · ${x['due']}'),
+              if (x['before'] == true) ...[
+                Text(t('Before', 'पहले')),
+                PublicPhoto(ticket),
+              ],
+              if (admin && x['caller'] != null) Text(x['caller']),
+              if (admin && x['callback'] != null) SelectableText(x['callback']),
+              if (x['landmark'] != null) Text(x['landmark']),
+              if (x['merged'] != null) SelectableText('→ ${x["merged"]}'),
+              if (x['photo'] == true || x['evidence'] == true)
+                for (final type in [
+                  if (x['photo'] == true) 'original',
+                  if (x['evidence'] == true) 'evidence',
+                ])
+                  ExpansionTile(
+                    title: Text(
+                      type == 'original'
+                          ? t('Private photo', 'निजी फ़ोटो')
+                          : t('Resolution photo', 'समाधान फ़ोटो'),
+                    ),
+                    children: [
+                      FutureBuilder(
+                        future: api.call(type, {'ticket': ticket}),
+                        builder: (_, s) => s.hasData
+                            ? Image.memory(base64Decode(s.data!['image']))
+                            : Text(
+                                s.hasError ? t('Unavailable', 'अनुपलब्ध') : '…',
+                              ),
+                      ),
+                    ],
+                  ),
+              const Divider(),
+              Text(
+                t('Progress', 'शिकायत की स्थिति'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+              FutureBuilder(
+                future: api.call('history', {'ticket': ticket}),
+                builder: (_, s) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (s.hasError)
+                      Text(t('History unavailable', 'इतिहास उपलब्ध नहीं')),
+                    for (final e in (s.data?['items'] as List? ?? []).reversed)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(
+                          Icons.check_circle_outline,
+                          color: rust,
+                        ),
+                        title: Text(
+                          eventName(e['event']),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: e['note'] == null ? null : Text(e['note']),
+                        trailing: Text(e['created'].substring(0, 10)),
+                      ),
+                  ],
+                ),
+              ),
+              if (approved && !admin && x['ward'] != null)
+                TextButton.icon(
+                  onPressed: () => Navigator.pop(ctx, 'related'),
+                  icon: const Icon(Icons.location_on_outlined),
+                  label: Text(
+                    t(
+                      'Other reports in this village',
+                      'इस गाँव की दूसरी शिकायतें',
+                    ),
+                  ),
+                ),
+              if (ops.contains('confirm'))
+                Text(
+                  t('Has this been fixed?', 'क्या आपकी समस्या हल हो गई है?'),
+                ),
+              if (!admin &&
+                  approved &&
+                  !resolved &&
+                  x['mine'] != true &&
+                  x['supported'] != true)
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, 'support'),
+                  child: Text(
+                    t('I have the same issue', 'मेरी भी यही समस्या है'),
+                  ),
+                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final op in ops)
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, op),
+                      child: Text(label(op)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == 'related') {
+      register(ward: x['ward']);
+      return;
+    }
+    if (action == 'support') {
+      await support(x);
+      return;
+    }
+    RowData args = {'ticket': ticket, 'version': x['version']};
+    if (action == 'approve') {
+      final review = await fields(
+        context,
+        t(
+          'Check for personal data before publishing',
+          'प्रकाशन से पहले निजी जानकारी जाँचें',
+        ),
+        {
+          'place': t(
+            'Public landmark (optional)',
+            'सार्वजनिक पहचान स्थल (वैकल्पिक)',
+          ),
+        },
+        reviewPhoto: x['consent'] == true ? ticket : null,
+      );
+      if (review == null) return;
+      args.addAll(review);
+    }
+    if (!['approve', 'confirm', 'reopen'].contains(action)) {
+      final input = await fields(
+        context,
+        label(action),
+        action == 'merge'
+            ? {'target': t('Target ticket ID', 'मुख्य टिकट नंबर')}
+            : {
+                'note': action == 'refer'
+                    ? t('Department name', 'विभाग का नाम')
+                    : action == 'reject'
+                    ? t('Private reason', 'निजी कारण')
+                    : t('Public update', 'सार्वजनिक जानकारी'),
+                if (['start', 'update', 'refer'].contains(action))
+                  'due': t(
+                    'Due YYYY-MM-DD (optional)',
+                    'समय सीमा YYYY-MM-DD (वैकल्पिक)',
+                  ),
+              },
+        photo: action == 'resolve',
+      );
+      if (input == null) return;
+      args.addAll(input);
+    }
+    try {
+      await api.call(action, args);
+      if (mounted) navigate(tab);
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+}

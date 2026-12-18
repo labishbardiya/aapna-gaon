@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "${1:?Pass an empty staging directory}"
+[[ -z "$(ls -A)" ]] || { echo 'Use an empty staging directory' >&2; exit 1; }
+node -e 'const fs=require("fs"),crypto=require("crypto");const key=crypto.createPublicKey(fs.readFileSync(process.argv[1]));fs.writeFileSync("public-key.json",JSON.stringify(key.export({format:"jwk"})))' "${2:?Pass absolute path to viewer PEM}"
+if [[ -n "${3:-}" ]]; then
+  node "$root/mobile/hosted/owner.mjs" --stage "$3"
+fi
+mkdir -p mobile/server public
+cp -R "$root/mobile/hosted/backend/." .
+echo "Aapno Gaon mobile pilot" > public/index.html
+node -e 'const {pg,sharp,zod}=require(process.argv[1]).dependencies;require("fs").writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{pg,sharp,zod}}))' "$root/package.json"
+for f in main issues auth match community report-categories; do sed -e 's/mysociety\./gaon_trial_01./g' -e 's/max: 6,/max: 2,/' "$root/mobile/server/$f.mjs" >mobile/server/$f.mjs; done
+for migration in "$root"/supabase/migrations/*.sql; do
+  cat "$migration"
+  echo
+  if [[ "$migration" == */202612170003_mobile.sql ]]; then break; fi
+done | sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' >trial.sql
+echo "insert into gaon_trial_01.wards(name) values ('Dhindha'),('Bhagwatpura'),('Chandsinghpura'),('Kanderiyan Ki Dhani');" >>trial.sql
+sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612170004_public_register.sql" >register.sql
+sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612170005_community_board.sql" >community.sql

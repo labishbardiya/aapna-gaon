@@ -1,0 +1,470 @@
+part of 'main.dart';
+
+Future<RowData?> fields(
+  BuildContext context,
+  String title,
+  Map<String, String> names, {
+  bool photo = false,
+  String? reviewPhoto,
+  List wards = const [],
+}) async {
+  final data = <String, dynamic>{};
+
+  String? image, error;
+  bool publish = false;
+  if (wards.isNotEmpty) data['ward'] = wards.first['id'];
+  return showDialog<RowData>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, update) => AlertDialog(
+        title: Text(title),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (wards.isNotEmpty)
+              DropdownButtonFormField<int>(
+                isExpanded: true,
+                initialValue: data['ward'],
+                items: [
+                  for (final w in wards)
+                    DropdownMenuItem<int>(
+                      value: w['id'],
+                      child: Text(village(w['name'])),
+                    ),
+                ],
+                onChanged: (v) => data['ward'] = v,
+              ),
+            for (final k in names.keys)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextFormField(
+                  initialValue: k == 'due' ? data['due'] : null,
+                  obscureText: k == 'password',
+                  autofillHints: k == 'password'
+                      ? const [AutofillHints.password]
+                      : null,
+                  autocorrect: k != 'password',
+                  enableSuggestions: k != 'password',
+                  readOnly: k == 'due',
+                  key: ValueKey(k == 'due' ? data['due'] : k),
+                  onTap: k != 'due'
+                      ? null
+                      : () async {
+                          final now = DateTime.now();
+                          final chosen = await showDatePicker(
+                            context: c,
+                            initialDate: now,
+                            firstDate: now,
+                            lastDate: DateTime(now.year + 5, 12, 31),
+                          );
+                          if (chosen != null && c.mounted)
+                            update(
+                              () => data['due'] = chosen
+                                  .toIso8601String()
+                                  .substring(0, 10),
+                            );
+                        },
+                  maxLines: k == 'detail' || k == 'note' ? 3 : 1,
+                  decoration: InputDecoration(labelText: names[k]),
+                  onChanged: (v) => data[k] = k == 'password' ? v : v.trim(),
+                ),
+              ),
+            if (reviewPhoto != null) ...[
+              PublicPhoto(reviewPhoto, type: 'original'),
+              CheckboxListTile(
+                value: data['showPhoto'] == true,
+                onChanged: (v) => update(() => data['showPhoto'] = v),
+                title: Text(
+                  t(
+                    'Checked for faces, plates and addresses. Publish photo.',
+                    'चेहरे, नंबर और पते जाँच लिए। फ़ोटो प्रकाशित करें।',
+                  ),
+                ),
+              ),
+            ],
+            if (photo) ...[
+              TextButton(
+                onPressed: () async {
+                  try {
+                    final bytes = await pick();
+                    if (c.mounted)
+                      update(() {
+                        image = bytes;
+                        publish = false;
+                      });
+                  } catch (e) {
+                    if (c.mounted) update(() => error = 'Image unavailable');
+                  }
+                },
+                child: Text(
+                  t('Add required repair photo', 'समाधान की फ़ोटो अनिवार्य है'),
+                ),
+              ),
+              if (image != null) ...[
+                Image.memory(base64Decode(image!), height: 120),
+                CheckboxListTile(
+                  title: Text(
+                    t(
+                      'Reviewed for public display',
+                      'सार्वजनिक फ़ोटो की समीक्षा की',
+                    ),
+                  ),
+                  value: publish,
+                  onChanged: (v) => update(() => publish = v!),
+                ),
+              ],
+            ],
+            if (error != null)
+              Text(error!, style: const TextStyle(color: rust)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(t('Cancel', 'रद्द करें')),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (names.keys.any(
+                    (k) =>
+                        k != 'place' && k != 'due' && (data[k] ?? '').isEmpty,
+                  ) ||
+                  photo && (image == null || !publish)) {
+                update(
+                  () => error = t(
+                    'Complete the required fields',
+                    'आवश्यक जानकारी भरें',
+                  ),
+                );
+                return;
+              }
+              Navigator.pop(c, {
+                ...data,
+                if (image != null) ...{'photo': image, 'publish': true},
+              });
+            },
+            child: Text(t('Continue', 'आगे')),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class Services extends StatefulWidget {
+  final bool admin;
+  final List wards;
+  final VoidCallback access;
+  final String? initial;
+  final ValueChanged<int> openWard;
+  const Services(
+    this.admin,
+    this.wards,
+    this.access, {
+    this.initial,
+    required this.openWard,
+    super.key,
+  });
+  @override
+  State<Services> createState() => _Services();
+}
+
+class _Services extends State<Services> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initial != null) load(widget.initial!);
+  }
+
+  String? kind;
+  List items = [];
+  bool busy = false;
+  List locations = [];
+  bool more = false;
+  final options = {
+    'notice': Icons.campaign_outlined,
+    'voter': Icons.how_to_vote_outlined,
+    'blood': Icons.bloodtype_outlined,
+    'contact': Icons.phone_outlined,
+    'area': Icons.map_outlined,
+    'office': Icons.business_outlined,
+    'lost': Icons.search,
+    'event': Icons.event_outlined,
+    'facility': Icons.qr_code,
+    'scheme': Icons.account_balance_outlined,
+  };
+  String title(String k) => switch (k) {
+    'contact' => t('Important & emergency numbers', 'ज़रूरी व आपातकालीन नंबर'),
+    'area' => t('Wards & localities', 'वार्ड और मोहल्ले'),
+    'office' => t('Public offices & facilities', 'कार्यालय और सुविधाएँ'),
+    'lost' => t('Lost & found', 'खोया पाया'),
+    'event' => t('Village events & meetings', 'कार्यक्रम और ग्राम सभा'),
+    'scheme' => t('Government schemes', 'सरकारी योजनाएँ'),
+    'facility' => t('Facility QR codes', 'सार्वजनिक स्थान QR'),
+    'voter' => t('Voter & family slips · Demo', 'मतदाता व परिवार पर्ची · डेमो'),
+    'blood' => t('Blood donors & requests', 'रक्तदाता और ज़रूरत'),
+    _ => t('Announcements', 'सूचनाएँ'),
+  };
+  Future<void> load(String k, {bool append = false}) async {
+    setState(() {
+      kind = k;
+      busy = true;
+      if (!append) items = [];
+    });
+    if (['lost', 'blood', 'voter'].contains(k)) {
+      busy = false;
+      return;
+    }
+    try {
+      final res = await api.call('village', {
+        'kind': k,
+        'offset': items.length,
+      });
+      final wards = k == 'area' ? (await api.call('localities'))['items'] : [];
+      if (mounted && kind == k)
+        setState(() {
+          items = [...items, ...res['items']];
+          more = res['items'].length == 30;
+          locations = wards;
+        });
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted && kind == k) setState(() => busy = false);
+    }
+  }
+
+  Future<void> edit(String k) async {
+    final d = await fields(context, title(k), {
+      'title': t('Title', 'शीर्षक'),
+      'detail': k == 'contact'
+          ? t('Phone number, digits only', 'फ़ोन नंबर, केवल अंक')
+          : t('Public details', 'सार्वजनिक जानकारी'),
+    }, wards: k == 'facility' ? widget.wards : []);
+    if (d == null) return;
+    try {
+      await api.call('publish', {'kind': k, ...d});
+      if (mounted) load(k);
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = kind;
+    if (k == null)
+      return ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            t('Village services', 'गाँव की सेवाएँ'),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 25),
+          ),
+          const SizedBox(height: 16),
+          for (final item in options.entries)
+            Card(
+              color: Colors.white,
+              elevation: 0,
+              child: ListTile(
+                leading: Icon(item.value, color: rust),
+                title: Text(title(item.key)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => load(item.key),
+              ),
+            ),
+          const SizedBox(height: 10),
+          TextButton.icon(
+            onPressed: widget.access,
+            icon: const Icon(Icons.admin_panel_settings_outlined),
+            label: Text(
+              widget.admin
+                  ? t('Sign out', 'लॉग आउट')
+                  : t('Admin sign in', 'प्रशासक लॉगिन'),
+            ),
+          ),
+        ],
+      );
+    void back() => setState(() => kind = null);
+    if (k == 'voter') return VoterSlips(back);
+    if (k == 'blood' || k == 'lost')
+      return Board(k, widget.admin, back, key: ValueKey(k));
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            BackButton(onPressed: () => setState(() => kind = null)),
+            Expanded(
+              child: Text(
+                title(k),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 21,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: () => load(k),
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        if (k == 'notice')
+          Text(
+            t(
+              'Village news, water supply and electricity updates',
+              'गाँव की खबरें, जल आपूर्ति और बिजली की सूचनाएँ',
+            ),
+          ),
+        if (k == 'facility')
+          Text(
+            t(
+              'Scan the code at a public facility to fill in its village and landmark. You review and submit the complaint.',
+              'सार्वजनिक स्थान का QR स्कैन करें। गाँव और स्थान अपने आप भर जाएँगे। जाँच कर शिकायत भेजें।',
+            ),
+          ),
+        if (widget.admin)
+          FilledButton(
+            onPressed: () => edit(k),
+            child: Text(t('Publish', 'प्रकाशित करें')),
+          ),
+        if (k == 'contact')
+          for (final line in [
+            ('112', t('Emergency', 'आपातकालीन सहायता')),
+            ('108', t('Emergency services', 'आपातकालीन सेवाएँ')),
+            ('102', t('Ambulance', 'एम्बुलेंस')),
+            ('100', t('Police', 'पुलिस')),
+            ('101', t('Fire brigade', 'दमकल')),
+            ('1098', t('Child helpline', 'बाल सहायता')),
+            ('1090', t('Women & senior citizens', 'महिला और वरिष्ठ नागरिक')),
+            ('181', t('Rajasthan Sampark', 'राजस्थान संपर्क')),
+            ('1962', t('Mobile veterinary unit', 'चल पशु चिकित्सा सेवा')),
+          ])
+            Card(
+              color: Colors.white,
+              child: ListTile(
+                leading: const Icon(Icons.phone_outlined, color: rust),
+                title: Text(line.$2),
+                trailing: Text(
+                  line.$1,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onTap: () async {
+                  try {
+                    await device.invokeMethod('dial', line.$1);
+                  } catch (_) {
+                    if (context.mounted)
+                      message(
+                        context,
+                        t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
+                      );
+                  }
+                },
+              ),
+            ),
+        if (k == 'area')
+          for (final w in locations)
+            ListTile(
+              subtitle: Text(
+                '${w["total"]} ${t("reports", "शिकायतें")} · ${w["pending"]} ${t("pending", "बाक़ी")}',
+              ),
+              onTap: widget.admin ? null : () => widget.openWard(w["id"]),
+              trailing: widget.admin ? null : const Icon(Icons.chevron_right),
+              leading: const Icon(Icons.location_on_outlined),
+              title: Text(village(w['name'])),
+            ),
+        if (busy)
+          const LinearProgressIndicator()
+        else if (items.isEmpty && k != "contact" && k != "area")
+          Padding(
+            padding: const EdgeInsets.all(30),
+            child: Text(
+              t('No entries yet', 'अभी कोई जानकारी नहीं'),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        for (final x in items)
+          Card(
+            color: Colors.white,
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    x['title'] ?? x['kind'],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                  if (k == 'contact')
+                    TextButton.icon(
+                      icon: const Icon(Icons.call),
+                      label: Text(x['detail']),
+                      onPressed: () async {
+                        try {
+                          await device.invokeMethod('dial', x['detail']);
+                        } catch (_) {
+                          if (context.mounted)
+                            message(
+                              context,
+                              t('Dialer unavailable', 'कॉल उपलब्ध नहीं'),
+                            );
+                        }
+                      },
+                    )
+                  else
+                    SelectableText(x['detail']),
+                  if (x['date'] != null) Text(x['date']),
+                  if (k == 'facility')
+                    Center(
+                      child: CustomPaint(
+                        size: const Size.square(184),
+                        painter: CodePainter(x['id'].toString()),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (more && !busy)
+          TextButton(
+            onPressed: () => load(k, append: true),
+            child: Text(t('More', 'और')),
+          ),
+      ],
+    );
+  }
+}
+
+class CodePainter extends CustomPainter {
+  final String id;
+  CodePainter(this.id);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final qr = QrImage(
+      QrCode.fromData(
+        data: 'aapnogaon://facility/$id',
+        errorCorrectLevel: QrErrorCorrectLevel.M,
+      ),
+    );
+    final unit = size.width / (qr.moduleCount + 8);
+    for (int y = 0; y < qr.moduleCount; y++)
+      for (int x = 0; x < qr.moduleCount; x++)
+        if (qr.isDark(y, x))
+          canvas.drawRect(
+            Rect.fromLTWH((x + 4) * unit, (y + 4) * unit, unit, unit),
+            Paint()..isAntiAlias = false,
+          );
+  }
+
+  @override
+  bool shouldRepaint(CodePainter old) => id != old.id;
+}

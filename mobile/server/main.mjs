@@ -1,0 +1,288 @@
+import { community } from './community.mjs';
+import sharp from 'sharp';
+import { createServer } from 'node:http';
+import { Pool } from 'pg';
+import { z } from 'zod';
+import { categories } from './report-categories.mjs';
+import { check, admin, fingerprint, login } from './auth.mjs';
+import { file, feed, change, issueTopic, followed, dispatchFor } from './issues.mjs';
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 6,
+  connectionTimeoutMillis: 3000,
+  statement_timeout: 5000,
+});
+pool.on('error', () => console.error('Idle database connection lost'));
+const text = (n) => z.string().trim().min(1).max(n);
+const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area']);
+const protectedActions = new Set([
+  'queue',
+  'refer',
+  'boardAdmin',
+  'moderateEntry',
+  'inspectImage',
+  'assist',
+  'original',
+  'approve',
+  'start',
+  'update',
+  'reject',
+  'resolve',
+  'merge',
+  'publish',
+]);
+async function execute(db, b, key, user) {
+  switch (b.action) {
+    case 'board':
+    case 'boardAdmin':
+    case 'submitEntry':
+    case 'moderateEntry':
+    case 'withdrawEntry':
+    case 'boardImage':
+    case 'inspectImage':
+      return community(db, b, key, user);
+    case 'localities':
+      return {
+        items: (
+          await db.query(`select w.id,w.name,count(r.id)::int total,count(r.id) filter(where r.status<>'RESOLVED')::int pending
+        from mysociety.wards w left join mysociety.reports r on w.id=r.ward_id and r.visibility='APPROVED' and r.merged_into is null where w.active group by w.id order by w.id`)
+        ).rows,
+      };
+    case 'init':
+      return {
+        wards: (await db.query('select id,name from mysociety.wards where active order by id')).rows,
+        categories,
+      };
+    case 'file':
+    case 'assist':
+      return file(db, b, key, user);
+    case 'feed': {
+      const result = await feed(db, b, key, user);
+      if (b.mine === true && b.activity === true) result.activity = await followed(db, key);
+      // Keep emergency notices independent of complaint pagination and ranking.
+      if (!b.offset && !b.search && !b.ref && !b.stage && !b.ward) {
+        result.bloodRequests = (
+          await db.query(`select id,title,created_at created from mysociety.community_board
+            where kind='need' and state='active' and reviewed_by is null
+            order by created_at desc,id limit 30`)
+        ).rows;
+      }
+      return result;
+    }
+    case 'queue':
+    case 'match':
+      return feed(db, b, key, user);
+    case 'summary': {
+      const {
+        rows: [stats],
+      } =
+        await db.query(`select round(avg(extract(epoch from resolved_at-created_at)/86400) filter(where status='RESOLVED'),1) as days,count(*)::int total,count(*) filter(where status='IN_PROGRESS')::int active,
+       count(*) filter(where status='RESOLVED')::int done,
+       count(*) filter(where status<>'RESOLVED' and due_on<(now() at time zone 'Asia/Kolkata')::date)::int late
+       from mysociety.reports where visibility='APPROVED' and merged_into is null`);
+      return {
+        ...stats,
+        notice: (
+          await db.query(
+            "select title,detail from mysociety.village_posts where kind in ('notice','power','water') order by id desc limit 1",
+          )
+        ).rows[0],
+      };
+    }
+    case 'before':
+    case 'original':
+    case 'evidence': {
+      const {
+        rows: [image],
+      } = await db.query(
+        user
+          ? `select image from mysociety.reports r join mysociety.report_photos p on p.report_id=r.id where ticket_code=$1`
+          : b.action === 'before'
+            ? `select image from mysociety.reports r join mysociety.report_photos p on p.report_id=r.id where ticket_code=$1 and visibility='APPROVED' and public_photo and share_photo and merged_into is null`
+            : `select image from mysociety.reports r join mysociety.resolution_evidence e on e.report_id=r.id
+         where ticket_code=$1 and visibility='APPROVED' and status='RESOLVED'`,
+        [text(32).parse(b.ticket)],
+      );
+      check(image, 'Image unavailable', 404);
+      const bytes =
+        b.action === 'before' && b.thumbnail === true
+          ? await sharp(image.image)
+              .resize({ width: 480, withoutEnlargement: true })
+              .jpeg({ quality: 65 })
+              .toBuffer()
+          : image.image;
+      return { image: bytes.toString('base64') };
+    }
+    case 'history':
+      return {
+        items: (
+          await db.query(
+            `select event_type as event, e.created_at created,
+      case when event_type in ('UPDATE','REFER','START','RESOLVE','REJECT') then mysociety.public_text(note) end note
+      from mysociety.report_events e join mysociety.reports r on r.id=e.report_id
+      where ticket_code=$1 and (r.visibility='APPROVED' or r.owner_key=$2) order by e.id desc limit 60`,
+            [text(32).parse(b.ticket), key],
+          )
+        ).rows,
+      };
+    case 'facility': {
+      const {
+        rows: [place],
+      } = await db.query(
+        "select title,ward_id ward from mysociety.village_posts where kind='facility' and id=$1",
+        [
+          z
+            .string()
+            .regex(/^[0-9]{1,18}$/)
+            .parse(b.id),
+        ],
+      );
+      check(place, 'Unknown facility', 404);
+      return place;
+    }
+    case 'village':
+      return {
+        items: (
+          await db.query(
+            `select id,kind,title,detail,scheduled_for::text as date,ward_id ward
+      from mysociety.village_posts where (kind=$1 or ($1='notice' and kind in ('power','water'))) order by id desc limit 30 offset $2`,
+            [
+              postKind.parse(b.kind),
+              z
+                .number()
+                .int()
+                .nonnegative()
+                .parse(b.offset ?? 0),
+            ],
+          )
+        ).rows,
+      };
+    case 'publish': {
+      const kind = postKind.parse(b.kind);
+      if (kind === 'contact')
+        z.string()
+          .regex(/^[+]?[0-9]{3,15}$/)
+          .parse(b.detail);
+      await db.query(
+        `insert into mysociety.village_posts(kind,title,detail,scheduled_for,ward_id,author_id)
+        values ($1,$2,$3,$4,$5,$6)`,
+        [
+          kind,
+          text(120).parse(b.title),
+          text(1500).parse(b.detail),
+          null,
+          kind === 'facility' ? z.number().int().positive().parse(b.ward) : null,
+          user,
+        ],
+      );
+      return {};
+    }
+    case 'apply':
+    case 'requests':
+    case 'certificates':
+    case 'review':
+    case 'monthly':
+      check(false, 'Service retired', 404);
+      break;
+    default:
+      return change(db, b, key, user);
+  }
+}
+const citizenActions = new Set([
+  'init',
+  'board',
+  'boardImage',
+  'submitEntry',
+  'withdrawEntry',
+  'localities',
+  'before',
+  'summary',
+  'file',
+  'feed',
+  'match',
+  'evidence',
+  'history',
+  'facility',
+  'village',
+  'support',
+  'confirm',
+  'reopen',
+]);
+const updates = new Set(['approve','reject','start','refer','update','resolve','confirm','reopen','merge']);
+async function handle(req, citizenOnly, sessions, dispatch) {
+  check(req.method === 'POST' && req.url === '/v1', 'Unknown route', 404);
+  check(req.headers['content-type']?.startsWith('application/json'), 'Expected JSON');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    check(size < 550000, 'Upload too large', 413);
+    chunks.push(chunk);
+  }
+  const b = z
+    .object({ action: text(20) })
+    .passthrough()
+    .parse(JSON.parse(Buffer.concat(chunks).toString()));
+  if (citizenOnly) check(citizenActions.has(b.action), 'Citizen access only', 403);
+  const key =
+    'app:' +
+    fingerprint(
+      z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .parse(req.headers['x-installation']),
+    );
+  if (b.action === 'login') return sessions.login(pool, b);
+  if (b.action === 'logout') return sessions.admin(pool, req.headers.authorization, true);
+  const user = protectedActions.has(b.action)
+    ? await sessions.admin(pool, req.headers.authorization)
+    : null;
+  const db = await pool.connect();
+  try {
+    await db.query('begin');
+    const data = await execute(db, b, key, user);
+    if (b.action === 'file' || b.action === 'assist' || b.action === 'support')
+      data.issueTopic = issueTopic(b.action === 'support' ? b.ticket : data.ticket);
+    if (dispatch && req.headers['x-issue-dispatch'] === 'v1' && updates.has(b.action))
+      data._issueDispatch = await dispatchFor(db, b);
+    await db.query('commit');
+    return data;
+  } catch (e) {
+    await db.query('rollback');
+    throw e;
+  } finally {
+    db.release();
+  }
+}
+export function server({ citizenOnly = false, dispatch = false, sessions = { login, admin } } = {}) {
+  return createServer(async (req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      res.end(JSON.stringify(await handle(req, citizenOnly, sessions, dispatch)));
+    } catch (e) {
+      const invalid =
+        e instanceof z.ZodError ||
+        e instanceof SyntaxError ||
+        ['23503', '23514', '22008'].includes(e.code);
+      res.statusCode = e.httpStatus || (invalid ? 400 : 503);
+      if (res.statusCode === 503) console.error('Mobile API failure', e.code || e.name);
+      res.end(
+        JSON.stringify({
+          error: e.httpStatus
+            ? e.message
+            : invalid
+              ? 'Check the fields and try again'
+              : 'Service unavailable',
+        }),
+      );
+    }
+  });
+}
+if (import.meta.main) {
+  if (!process.env.DATABASE_URL || (process.env.RECEIPT_SECRET || '').length < 32)
+    throw Error('Missing database or secret');
+  server().listen(Number(process.env.PORT || 3280), process.env.HOST || '127.0.0.1');
+}
+export const close = () => pool.end();

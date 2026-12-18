@@ -1,0 +1,12 @@
+name: aapno_gaon
+description: Bilingual village issues and Panchayat services
+publish_to: none
+version: 0.3.5+8
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  qr: 3.0.2
+flutter:
+  uses-material-design: true
