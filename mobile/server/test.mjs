@@ -99,6 +99,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(second, 'before', { ticket }, 404);
   const publicRow = (await call(second, 'feed', { stage: 'SUBMITTED', ward: 1 })).items[0];
   assert.equal(publicRow.ref, ref);
+  assert.deepEqual((await call(second,'feed',{exclude:[ticket]})).items,[]);
   assert.equal((await call(boss, 'queue')).items[0].callback, '9999999999');
   assert.doesNotMatch(JSON.stringify(publicRow), /Callback name|9999999999/);
   assert.equal(publicRow.place, 'School gate');

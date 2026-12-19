@@ -156,6 +156,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   int tab = 0, seq = 0;
+  final scroll = ScrollController();
+  bool newItems=false;
   String search = "";
   bool popular = false, busy = false, more = false, failed = false;
   List items = [],
@@ -318,8 +320,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (mounted &&
           !busy &&
           tab != 2 &&
-          ModalRoute.of(context)?.isCurrent == true &&
-          (failed || items.length <= 30))
+          ModalRoute.of(context)?.isCurrent == true)
         await load(background: true);
       await checkUpdates();
     } finally {
@@ -402,6 +403,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   @override
   void dispose() {
     timer?.cancel();
+    scroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -443,16 +445,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         setState(() => alerts = [...news, ...alerts].take(30).toList());
         api.save('alerts', {'items': alerts});
         message(context, news.first);
-        if (tab != 2) load();
+        if (tab != 2 && !busy) load(background:true);
       }
     } catch (_) {}
   }
 
-  Future<void> load({bool append = false, bool background = false}) async {
+  Future<void> load({bool append = false, bool background = false, bool showUpdates=false}) async {
     final stamp = ++seq;
     if (!mounted) return;
     setState(() {
       busy = true;
+      if(!append && !background) newItems=false;
       failed = false;
     });
     final mode = tab;
@@ -469,12 +472,20 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           else
             'search': search,
         'popular': popular,
-        'offset': append ? items.length : 0,
+        if(append) 'exclude':[for(final row in items)row['ticket']],
       });
       if (!mounted || seq != stamp) return;
+      final page=data['items'] as List;
       setState(() {
-        items = [if (append) ...items, ...data['items']];
-        more = data['items'].length == 30;
+        if(background && !showUpdates && items.length>30){
+          // Leave the visible list anchored until the reader chooses to refresh.
+          newItems=jsonEncode(items.take(30).toList())!=jsonEncode(page);
+        }else{
+          if(!append)newItems=false;
+          final existing=append?items.map((x)=>x['ticket']).toSet():<dynamic>{};
+          items=[if(append)...items,for(final x in page)if(existing.add(x['ticket']))x];
+          more=page.length==30;
+        }
       });
       if (!admin && mode == 0 && !append && search.isEmpty) {
         syncBlood(data);
@@ -484,7 +495,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (mounted && seq == stamp)
         setState(() {
           failed = true;
-          more = false;
+          if(!background && !append) more = false;
           if (!append && !background)
             items = mode == 0 && !admin && search.isEmpty
                 ? api.read('feed')['items'] ?? []
@@ -498,6 +509,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   void navigate(int i) {
     setState(() {
       items = [];
+      newItems=false;
       tab = i;
       search = '';
       more = false;
@@ -655,6 +667,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         : RefreshIndicator(
             onRefresh: () => load(),
             child: CustomScrollView(
+              controller:scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 if (tab == 0)
@@ -829,10 +842,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         )
                       : card(items[i]),
                 ),
-                if (more && !busy)
+                if (more)
                   SliverToBoxAdapter(
                     child: TextButton(
-                      onPressed: () => load(append: true),
+                      onPressed: busy?null:() => load(append: true),
                       child: Text(t('More', 'और देखें')),
                     ),
                   ),
@@ -841,6 +854,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             ),
           );
     return Scaffold(
+      floatingActionButton:newItems && tab!=2 ? FloatingActionButton.extended(
+        onPressed:busy?null:()async{
+          // Only reset position once a replacement page has arrived.
+          await load(background:true,showUpdates:true);
+          if(mounted && !failed && scroll.hasClients)scroll.jumpTo(0);
+        },icon:const Icon(Icons.refresh),label:Text(t('Show updates','नई जानकारी देखें')),
+      ):null,
       appBar: AppBar(
         titleSpacing: 16,
         title: Row(

@@ -156,6 +156,7 @@ export async function feed(db, b, key, actor) {
     from mysociety.reports r join mysociety.wards w on r.ward_id=w.id
     left join mysociety.reports parent on parent.id=r.merged_into
     where ($8::int is null or r.ward_id=$8)
+    and not (r.ticket_code = any($11::text[]))
     and ($9::text is null or (r.visibility<>'REJECTED' and r.merged_into is null and (
       r.status=$9 or ($9='late' and r.status<>'RESOLVED' and r.due_on<(now() at time zone 'Asia/Kolkata')::date)
       or ($9='referred' and r.department is not null and r.status<>'RESOLVED')
@@ -187,6 +188,7 @@ export async function feed(db, b, key, actor) {
             .regex(/^AG-[0-9]{1,18}$/)
             .parse(b.ref)
         : null,
+      b.exclude ? z.array(z.string().max(40)).max(10000).parse(b.exclude) : [],
     ],
   );
   if (search) return { items: rank(search, rows, true).slice(offset, offset + 30) };
