@@ -268,6 +268,18 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await clock.connect();
   try {
     const {bloodExpiry}=await import('./community.mjs');
+    const {outbox}=await import('./outbox.mjs');
+    const work = payload=>outbox(clock,payload);
+    assert.equal(await work({op:'claim',id:request.id}), null);
+    const job = await work({op:'claim',id:nextRequest.id});
+    assert.equal(job.id, nextRequest.id);
+    assert.equal(await work({op:'claim',id:nextRequest.id}),null);
+    assert.equal((await work({...job,op:'check'})).title, 'A+');
+    assert.equal((await work({...job,op:'retry'})).state,'pending');
+    await clock.query('update mysociety.alert_outbox set available_at=now() where request_id=$1',[job.id]);
+    const fresh = await work({op:'claim',id:job.id});
+    assert.notEqual(fresh.lease,job.lease);
+    assert.equal(await work({...job,op:'sent'}),null);
     for (const ms of [-1,0,1]) {
       const {rows:[r]}=await clock.query(
         `select ${bloodExpiry} > created_at + interval '24 hours' + $2 * interval '1 millisecond' active
@@ -276,6 +288,8 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     }
     await clock.query("update mysociety.community_board set created_at=now()-interval '24 hours' where id=$1",[nextRequest.id]);
     assert.deepEqual((await call(second,'feed')).bloodRequests,[]);
+    assert.equal(await work({...fresh,op:'check'}),null);
+    assert.equal((await work({...fresh,op:'expired'})).state,'expired');
     assert.deepEqual((await call(second,'board',{section:'blood'})).items,[]);
     await clock.query("update mysociety.community_board set created_at=now() where id=$1",[nextRequest.id]);
   } finally { await clock.end(); }
