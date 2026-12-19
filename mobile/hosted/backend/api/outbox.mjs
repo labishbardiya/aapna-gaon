@@ -1,3 +1,5 @@
+import {waitUntil} from '@vercel/functions';
+import {syncImages} from '../mobile/server/images.mjs';
 import {verifyDatabase} from '../isolation.mjs';
 import { Pool } from 'pg';
 import { outbox } from '../mobile/server/outbox.mjs';
@@ -10,6 +12,9 @@ export default async function handler(req,res) {
     return res.status(403).end();
   try {
     const result = await outbox(db,req.body);
+    if (req.body.op === 'health' && process.env.GAON_COPY_IMAGES === 'yes') {
+      waitUntil(syncImages(db).catch(() => console.error('Private image sync failed')));
+    }
     return res.status(200).json({result});
   } catch {
     console.error('Outbox operation unavailable');

@@ -50,3 +50,9 @@ and unreferenced keys outside the cleanup queue cause exit 1. Duplicate or
 malformed input causes exit 2. Counts alone cannot establish listing completeness.
 Investigate differences against a second complete listing before any cleanup.
 The audit never deletes objects or prints keys.
+
+With GAON_COPY_IMAGES=yes on the dedicated API, each authenticated monitored
+drain schedules a background batch of up to ten operations. The old 204-only
+scheduler skips this work. Watch for “Private image sync failed” in API logs.
+Use the operator job above for a backlog. Disable GAON_COPY_IMAGES and
+GAON_IMAGE_READS together to return to database copies during storage outages.
