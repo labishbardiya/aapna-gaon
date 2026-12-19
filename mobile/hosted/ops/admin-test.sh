@@ -54,3 +54,17 @@ await assert.rejects(admin(db,two));
 await db.end();
 console.log('Admin separation, rotation, revocation and expiry passed');
 JS
+# Pin two disposable databases. Swapped app configuration must fail on setup.
+export GAON_VILLAGE=alpha GAON_TARGET=staging VERCEL_PROJECT_ID=prj_alpha
+export GAON_GATEWAY_SECRET=$(openssl rand -hex 32)
+node setup.mjs
+export GAON_VILLAGE=beta VERCEL_PROJECT_ID=prj_beta
+if node setup.mjs 2>/dev/null; then exit 1; fi
+createdb beta
+export DATABASE_URL="postgresql://postgres@localhost:$PGPORT/beta?host=$PGHOST"
+export RECEIPT_SECRET=$(openssl rand -hex 32)
+export GAON_GATEWAY_SECRET=$(openssl rand -hex 32)
+node setup.mjs
+test "$(psql beta -XAtc 'select count(*) from gaon_trial_01.owner_login')" = 0
+test "$(psql postgres -XAtc 'select count(*) from gaon_trial_01.owner_login')" = 1
+echo 'Database separation passed'

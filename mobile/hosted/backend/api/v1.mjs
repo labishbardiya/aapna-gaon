@@ -1,3 +1,4 @@
+import {binding} from '../isolation.mjs';
 import { server } from '../mobile/server/main.mjs';
 import { Readable } from 'node:stream';
 import { createHmac } from 'node:crypto';
@@ -7,6 +8,8 @@ process.env.RECEIPT_SECRET = createHmac('sha256', process.env.RECEIPT_SECRET)
 import * as sessions from '../pilot-session.mjs';
 const pilot = server({ sessions, dispatch: true, gateway: true });
 export default function handler(req, res) {
+  if (binding(process.env) && req.headers['x-gaon-access'] !== process.env.GAON_GATEWAY_SECRET)
+    return res.status(403).end();
   if (req.method !== 'POST') return res.status(405).end();
   const raw = req.body;
   const input = Buffer.isBuffer(raw)
