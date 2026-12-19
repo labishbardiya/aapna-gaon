@@ -22,13 +22,13 @@ class LocalClient extends Client {
   @override
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     calls.add(action);
-    if (action == 'receipt' && recovered) return {'ref':'AG-42'};
     if (offline) throw const SocketException('offline');
     if (action == 'init')
       return {
         'wards': wards,
         'categories': ['water', 'roads'],
       };
+    if (action == 'receipt' && recovered) return {'ref':'AG-42'};
     if (action == 'file') {
       files.add(fields);
       if (files.length == 1) throw const SocketException('lost response');
