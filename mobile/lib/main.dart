@@ -1467,75 +1467,46 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: color.withAlpha(20),
-                    child: Icon(iconFor(x['category']), color: color, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label(x['category']),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
-                        ),
-                        Text(
-                          [
-                            village(x['village']),
-                            whenPosted(x['created']),
-                          ].join(' · '),
-                          style: const TextStyle(fontSize: 12, color: muted),
-                        ),
-                      ],
-                    ),
-                  ),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: color.withAlpha(22),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(
-                      state(x),
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    child: Text(state(x), style: TextStyle(
+                      color: color, fontSize: 13, fontWeight: FontWeight.w700,
+                    )),
                   ),
+                  Text(label(x['category']), style: const TextStyle(color: muted)),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 x['description'],
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 17,
-                  height: 1.38,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: const TextStyle(fontSize: 18, height: 1.35, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
+              Text(
+                [village(x['village']), x['place']].whereType<String>()
+                    .where((s) => s.isNotEmpty).join(' · '),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
               Text(
                 [
                   if (tab == 1 && !admin && x['mine'] == true)
                     t('Reported by you', 'आपकी शिकायत')
                   else if (tab == 1 && !admin && x['supported'] == true)
                     t('Supported by you', 'आपका समर्थन'),
-                  x['place'],
                   x['ref'],
+                  whenPosted(x['created']),
                 ].whereType<String>().join(' · '),
                 style: const TextStyle(color: muted, fontSize: 13),
               ),
@@ -1594,7 +1565,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       ),
                     )
                   else
-                    TextButton(
+                    Flexible(child: TextButton(
                       onPressed: () => detail(x),
                       child: Text(
                         admin && x['visibility'] == 'PENDING_REVIEW'
@@ -1605,7 +1576,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                             ? t('Supported ✓', 'समर्थित ✓')
                             : t('Details →', 'विवरण →'),
                       ),
-                    ),
+                    )),
                 ],
               ),
             ],
