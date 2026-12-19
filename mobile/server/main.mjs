@@ -326,6 +326,7 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
 }
 export function server({ citizenOnly = false, gateway = false, dispatch = false, sessions = { login, admin } } = {}) {
   return createServer(async (req, res) => {
+    const started = performance.now();
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'private, no-store');
     try {
@@ -346,6 +347,11 @@ export function server({ citizenOnly = false, gateway = false, dispatch = false,
               : 'Service unavailable',
         }),
       );
+    } finally {
+      if (process.env.GAON_METRICS === '1') console.info(JSON.stringify({
+        metric:'api',status:res.statusCode,ms:Math.round(performance.now()-started),
+        waiting:pool.waitingCount,
+      }));
     }
   });
 }

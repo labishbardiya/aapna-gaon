@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'client.dart';
+part 'metrics.dart';
 part 'report.dart';
 part 'navigation.dart';
 part 'services.dart';
@@ -93,6 +94,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   api = Client(Directory((await device.invokeMethod<String>('directory'))!));
   hi = api.read('prefs')['hi'] ?? true;
+  observeSession();
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
