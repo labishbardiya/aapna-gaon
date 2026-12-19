@@ -94,9 +94,12 @@ mocked notifications. Keep incident evidence in private operator channels.
 
 Set a new shared OUTBOX_SECRET on the protected backend and the gateway. Set
 CRON_SECRET on the gateway and set the same value in the GitHub Actions
-secret GAON_WORKER_TOKEN. The pilot uses recover-alerts.yml every five minutes
-for retries. Scheduled runs can be delayed. The gateway still attempts the
-first delivery immediately. Verify the workflow returns HTTP 204 after rollout.
+secret GAON_WORKER_TOKEN. The Azure timer runs every minute.
+Keep recover-alerts.yml for manual recovery. Both workers use the gateway's
+CRON_SECRET. Update Key Vault and the fallback secret together on rotation.
+The gateway attempts the first delivery immediately. The manual workflow
+expects HTTP 204, while the Azure timer requires HTTP 200 and queue counters.
+See [Azure recovery](ops/azure-recovery/README.md) for monitoring and rollback.
 
 Deploy the backend first,
 then the gateway. Only the new gateway opts into durable dispatch. Keep the
