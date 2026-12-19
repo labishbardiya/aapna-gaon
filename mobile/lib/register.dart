@@ -123,8 +123,13 @@ extension RegisterWidgets on _Home {
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Column(
         children: [
-          Row(
-            children: [
+          LayoutBuilder(builder: (context, bounds) {
+            final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+            final capacity = (bounds.maxWidth / (64 * scale)).floor();
+            final columns = capacity >= 5 ? 5 : capacity.clamp(1, 3);
+            return Wrap(
+              alignment: WrapAlignment.center,
+              children: [
               for (final link in [
                 ('blood', Icons.bloodtype_outlined, t('Donors', 'रक्तदाता')),
                 ('contact', Icons.call_outlined, t('Contacts', 'संपर्क')),
@@ -136,7 +141,8 @@ extension RegisterWidgets on _Home {
                 ),
                 ('voter', Icons.how_to_vote_outlined, t('Voter slip', 'पर्ची')),
               ])
-                Expanded(
+                SizedBox(
+                  width: bounds.maxWidth / columns,
                   child: InkWell(
                     onTap: () => service(link.$1),
                     child: Padding(
@@ -159,7 +165,8 @@ extension RegisterWidgets on _Home {
                   ),
                 ),
             ],
-          ),
+            );
+          }),
           if (notice != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
