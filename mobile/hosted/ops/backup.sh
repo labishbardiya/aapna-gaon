@@ -12,8 +12,11 @@ cd "$BACKUP_DIR"
 }
 if [[ ${1:-} == --check ]]; then
   for archive in gaon-????????T??????Z.dump.gpg; do
-    if [[ -s "$archive" && -s "$archive.checkpoint" && ! -L "$archive" && ! -L "$archive.checkpoint" &&
-          -n "$(find "$archive" -mmin -1500 -print)" ]]; then exit 0; fi
+    # Require both halves to be recent private files owned by the backup user.
+    if [[ $(find "$archive" "$archive.checkpoint" -maxdepth 0 -type f -size +0c \
+        -user "$(id -un)" -perm 0600 -mmin -1500 -printf x 2>/dev/null) == xx ]]; then
+      exit 0
+    fi
   done
   echo "No complete backup in the past 25 hours" >&2
   exit 1

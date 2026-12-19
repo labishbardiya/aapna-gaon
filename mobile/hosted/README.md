@@ -211,3 +211,15 @@ sessions and issue notification topics. It rejects a foreign gateway key,
 admin password, session and photo lookup. All temporary fixtures are removed
 on exit. The test omits live storage buckets, push delivery, DNS and traffic
 switches. Reconcile new writes separately before any post-cutover rollback.
+
+### Database scheduler monitoring
+
+For the database scheduler only, evaluate
+`select heartbeat_missing, delivery_alert from gaon_trial_01.recovery_monitor`
+every minute from an independent monitor. Treat a failed query as unknown
+health and page on either flag. Check scheduling, the gateway response and
+credentials if no successful heartbeat arrived for ten minutes. Check the
+queue for terminal failures or work delayed by more than three minutes.
+Never resubmit a resident request. Confirm a fresh heartbeat after recovery.
+The view does not configure a paging destination. For Azure use its separate
+Application Insights monitor.

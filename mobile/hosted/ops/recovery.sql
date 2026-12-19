@@ -42,3 +42,11 @@ from gaon_trial_01.alert_outbox;
 revoke all on gaon_trial_01.recovery_health from public;
 select cron.schedule('gaon-recover','* * * * *','select gaon_trial_01.recover_alerts()');
 commit;
+
+-- An idle queue is healthy only if the gateway still responds to heartbeats.
+create or replace view gaon_trial_01.recovery_monitor as
+select last_success, failures_24h, outstanding, overdue_seconds,
+  (last_success is null or last_success <= now() - interval '10 minutes') as heartbeat_missing,
+  (failures_24h > 0 or overdue_seconds > 180) as delivery_alert
+from gaon_trial_01.recovery_health;
+revoke all on gaon_trial_01.recovery_monitor from public;
