@@ -38,6 +38,7 @@ try {
       await db.query("delete from gaon_trial_01.mobile_sessions where user_id='a307d15d-0836-4ed7-a266-b903d96d01c5'");
     }
   }
+  await db.query(readFileSync('descriptions.sql', 'utf8'));
   await db.query('select mobile_key from gaon_trial_01.reports limit 0');
   await db.query('commit');
 } catch (e) {

@@ -68,7 +68,8 @@ Future<RowData?> fields(
                                   .substring(0, 10),
                             );
                         },
-                  maxLines: k == 'detail' || k == 'note' ? 3 : 1,
+                  maxLines: k == 'publicDescription' ? 6 : (k == 'detail' || k == 'note' ? 3 : 1),
+                  maxLength: k == 'publicDescription' ? 2000 : null,
                   decoration: InputDecoration(labelText: names[k]),
                   onChanged: (v) => data[k] = k == 'password' ? v : v.trim(),
                 ),

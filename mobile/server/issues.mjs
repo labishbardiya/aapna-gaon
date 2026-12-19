@@ -148,7 +148,9 @@ export async function feed(db, b, key, actor) {
     r.confirmed_at is not null confirmed, r.owner_key=$1 as mine, r.created_at created,
     exists(select 1 from mysociety.report_support s where s.report_id=r.id and s.reporter_key=$1) supported,
     ${affected}+1 affected,
-    case when $2='admin' then r.description else mysociety.public_text(r.description) end description,
+    case when $2='admin' then r.description
+      else mysociety.public_text(coalesce(r.public_description,r.description)) end description,
+    case when $2='admin' then mysociety.public_text(coalesce(r.public_description,r.description)) end preview,
     case when $2='admin' then r.landmark end landmark,
     case when $2='admin' then exists(select 1 from mysociety.report_photos p where p.report_id=r.id) end photo,
     exists(select 1 from mysociety.resolution_evidence e where e.report_id=r.id and r.status='RESOLVED') evidence,
@@ -281,10 +283,11 @@ export async function change(db, b, key, actor, network) {
     if (action === 'approve') {
       const place = b.place ? text(120).parse(b.place) : null;
       check(!b.showPhoto || r.share_photo, 'No photo consent');
-      await db.query('update mysociety.reports set public_place=$2,public_photo=$3 where id=$1', [
+      await db.query('update mysociety.reports set public_place=$2,public_photo=$3,public_description=mysociety.public_text($4) where id=$1', [
         r.id,
         place,
         b.showPhoto === true,
+        text(2000).parse(b.publicDescription),
       ]);
     }
     if (action === 'refer')

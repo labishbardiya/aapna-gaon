@@ -8,6 +8,7 @@ if [[ -n "${3:-}" ]]; then
   node "$root/mobile/hosted/owner.mjs" --stage "$3"
 fi
 mkdir -p mobile/server public
+sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190003_public_description.sql" >descriptions.sql
 cp -R "$root/mobile/hosted/backend/." .
 echo "Aapna Gaon mobile pilot" > public/index.html
 node -e 'const {pg,sharp,zod}=require(process.argv[1]).dependencies;require("fs").writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{pg,sharp,zod}}))' "$root/package.json"

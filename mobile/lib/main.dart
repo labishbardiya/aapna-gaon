@@ -1507,14 +1507,32 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           'प्रकाशन से पहले निजी जानकारी जाँचें',
         ),
         {
+          'publicDescription': t('Public description', 'सार्वजनिक विवरण'),
           'place': t(
             'Public landmark (optional)',
             'सार्वजनिक पहचान स्थल (वैकल्पिक)',
           ),
         },
+        initial: {'publicDescription': x['preview'] ?? x['description']},
         reviewPhoto: x['consent'] == true ? ticket : null,
       );
-      if (review == null) return;
+      if (review == null || !mounted) return;
+      final publish = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          scrollable: true,
+          title: Text(t('Public preview', 'सार्वजनिक पूर्वावलोकन')),
+          content: Text([review['publicDescription'], review['place']]
+              .whereType<String>().join('\n')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false),
+                child: Text(t('Cancel', 'रद्द करें'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true),
+                child: Text(t('Publish', 'प्रकाशित करें'))),
+          ],
+        ),
+      );
+      if (publish != true || !mounted) return;
       args.addAll(review);
     }
     if (!['approve', 'confirm', 'reopen'].contains(action)) {
