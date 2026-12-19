@@ -23,6 +23,13 @@ touch -t 200001010000 "$BACKUP_DIR/gaon-20000101T000000Z.dump.gpg"
 archive=$(bash hosted/ops/backup.sh)
 test ! -e "$BACKUP_DIR/gaon-20000101T000000Z.dump.gpg"
 bash hosted/ops/backup.sh --check
+chmod 0644 "$BACKUP_DIR/$archive.checkpoint"
+if bash hosted/ops/backup.sh --check; then exit 1; fi
+chmod 0600 "$BACKUP_DIR/$archive.checkpoint"
+touch -t 200001010000 "$BACKUP_DIR/$archive.checkpoint"
+if bash hosted/ops/backup.sh --check; then exit 1; fi
+touch "$BACKUP_DIR/$archive.checkpoint"
+bash hosted/ops/backup.sh --check
 export PGSERVICE=gaon_restore_drill
 bash hosted/ops/restore.sh "$BACKUP_DIR/$archive"
 test "$(psql -XAtc "select owner_key,reporter_key,to_regclass('public.sentinel') is null from gaon_trial_01.reports r join gaon_trial_01.report_support s on r.id=s.report_id")" = 'synthetic1|synthetic2|t'
