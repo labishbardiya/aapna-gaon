@@ -212,32 +212,56 @@ class _Services extends State<Services> {
     'blood' => t('Blood donors & requests', 'रक्तदाता और ज़रूरत'),
     _ => t('Announcements', 'सूचनाएँ'),
   };
-  Future<void> load(String k, {bool append = false}) async {
+  int requestId = 0, nextOffset = 0;
+
+  void leaveSection() {
+    ++requestId;
     setState(() {
-      kind = k;
-      busy = true;
-      if (!append) items = [];
+      kind = null;
+      busy = more = false;
+      items = [];
+      locations = [];
+      nextOffset = 0;
     });
-    if (['lost', 'blood', 'voter'].contains(k)) {
-      busy = false;
-      return;
-    }
+  }
+
+  Future<void> load(String k, {bool append = false}) async {
+    if (append && (busy || !more || kind != k)) return;
+    final request = ++requestId;
+    final offset = append ? nextOffset : 0;
+    final separate = ['lost', 'blood', 'voter'].contains(k);
+    setState(() {
+      if (kind != k) {
+        items = [];
+        locations = [];
+        more = false;
+        nextOffset = 0;
+      }
+      kind = k;
+      busy = !separate;
+    });
+    if (separate) return;
+    bool current() => mounted && request == requestId && kind == k;
     try {
-      final res = await api.call('village', {
-        'kind': k,
-        'offset': items.length,
-      });
+      final res = await api.call('village', {'kind': k, 'offset': offset});
+      if (!current()) return;
       final wards = k == 'area' ? (await api.call('localities'))['items'] : [];
-      if (mounted && kind == k)
-        setState(() {
-          items = [...items, ...res['items']];
-          more = res['items'].length == 30;
-          locations = wards;
-        });
+      if (!current()) return;
+      final page = res['items'] as List;
+      final seen = <dynamic>{};
+      setState(() {
+        items = [
+          for (final row in [if (append) ...items, ...page])
+            if (seen.add(row['id'])) row,
+        ];
+        nextOffset = offset + page.length;
+        more = page.length == 30;
+        locations = wards;
+      });
     } catch (e) {
-      if (mounted) message(context, e);
+      if (current()) message(context, e);
     } finally {
-      if (mounted && kind == k) setState(() => busy = false);
+      if (current()) setState(() => busy = false);
     }
   }
 
@@ -303,7 +327,7 @@ class _Services extends State<Services> {
           if (!withdraw) ...d,
         });
       }
-      if (mounted) load(k);
+      if (mounted && kind == k) load(k);
     } catch (e) {
       if (mounted) message(context, e);
     }
@@ -344,7 +368,7 @@ class _Services extends State<Services> {
           ),
         ],
       );
-    void back() => setState(() => kind = null);
+    void back() => leaveSection();
     if (k == 'voter') return VoterSlips(back);
     if (k == 'blood' || k == 'lost')
       return Board(k, widget.admin, back, key: ValueKey(k));
@@ -353,7 +377,7 @@ class _Services extends State<Services> {
       children: [
         Row(
           children: [
-            BackButton(onPressed: () => setState(() => kind = null)),
+            BackButton(onPressed: leaveSection),
             Expanded(
               child: Text(
                 title(k),
@@ -364,7 +388,7 @@ class _Services extends State<Services> {
               ),
             ),
             IconButton(
-              onPressed: () => load(k),
+              onPressed: busy ? null : () => load(k),
               icon: const Icon(Icons.refresh),
             ),
           ],
