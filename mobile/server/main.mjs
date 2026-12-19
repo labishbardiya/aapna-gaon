@@ -57,6 +57,15 @@ async function execute(db, b, key, user, network, durable) {
         wards: (await db.query('select id,name from mysociety.wards where active order by id')).rows,
         categories,
       };
+    case 'receipt': {
+      const attempt = z.uuidv4().parse(b.key);
+      await db.query('select pg_advisory_xact_lock(hashtextextended($1,1))', [attempt]);
+      const {rows} = await db.query(
+        "select 'AG-'||public_number ref from mysociety.reports where mobile_key=$1 and owner_key=$2",
+        [attempt,key],
+      );
+      return rows[0] ?? {};
+    }
     case 'file':
     case 'assist':
       return file(db, b, key, user, network);
@@ -215,6 +224,7 @@ const citizenActions = new Set([
   'before',
   'summary',
   'file',
+  'receipt',
   'feed',
   'match',
   'evidence',
