@@ -1,0 +1,28 @@
+name: Check mobile UI
+on:
+  push:
+    branches: ["test/ui-review-18"]
+permissions:
+  contents: read
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub -r expanded
+        if: success() || failure()
+      - run: |
+          dart format lib/{board,main,register,report,services}.dart test/ui_review_test.dart
+          git diff -- lib test/ui_review_test.dart
+        if: success() || failure()
