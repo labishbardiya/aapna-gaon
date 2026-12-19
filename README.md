@@ -1,6 +1,6 @@
 # Aapna Gaon · अपना गाँव
 
-[Download Aapna Gaon v0.4.1 for Android](https://github.com/labishbardiya/aapna-gaon/releases/download/v0.4.1/Aapna-Gaon-0.4.1.apk) · [Release notes](https://github.com/labishbardiya/aapna-gaon/releases/latest)
+[Download Aapna Gaon v0.4.2 for Android](https://github.com/labishbardiya/aapna-gaon/releases/download/v0.4.2/Aapna-Gaon-0.4.2.apk) · [Release notes](https://github.com/labishbardiya/aapna-gaon/releases/latest)
 
 Residents can report a problem without signing in. As they type, the app suggests similar complaints. Tapping **I have the same issue** adds support and follows the complaint. The reporter and supporters can track updates under **My issues** on the same device.
 
