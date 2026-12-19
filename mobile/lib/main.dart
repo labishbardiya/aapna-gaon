@@ -93,8 +93,22 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   api = Client(Directory((await device.invokeMethod<String>('directory'))!));
   hi = api.read('prefs')['hi'] ?? true;
-  runApp(
-    MaterialApp(
+  appLocale.value = Locale(hi ? 'hi' : 'en');
+  runApp(const VillageApp());
+}
+
+final appLocale = ValueNotifier<Locale>(const Locale('hi'));
+
+class VillageApp extends StatelessWidget {
+  const VillageApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
+    valueListenable: appLocale,
+    builder: (_, language, child) => MaterialApp(
+      locale: language,
+      supportedLocales: const [Locale('hi'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       title: 'Aapna Gaon',
       theme: ThemeData(
@@ -1320,6 +1334,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           TextButton(
             onPressed: () {
               setState(() => hi = !hi);
+              appLocale.value = Locale(hi ? 'hi' : 'en');
               api.save('prefs', {'hi': hi});
             },
             child: Text(
