@@ -26,12 +26,12 @@ async function read(issue = false) {
 const escape = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 function page(rows) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="30">
- <title>Aapno Gaon · Pilot uploads</title><style>
+ <title>Aapna Gaon · Pilot uploads</title><style>
  body{font:17px system-ui;color:#183047;background:#faf8f3;margin:4vh auto;max-width:860px;padding:0 5%}
  article{background:white;border:1px solid #e6e3db;border-radius:16px;padding:20px;margin:18px 0;overflow-wrap:anywhere}
  h1,h2{margin:8px 0}h2{font-size:20px}strong{color:#b74420}small{color:#506779}
  img{width:auto;max-width:100%;max-height:50vh;border-radius:10px}p{white-space:pre-wrap}
- </style><strong>AAPNO GAON · PRIVATE PILOT</strong><h1>Latest uploads</h1>
+ </style><strong>AAPNA GAON · PRIVATE PILOT</strong><h1>Latest uploads</h1>
  <small>Last eight reports · Checked at ${new Date().toLocaleTimeString('en-IN')} · Refreshes every 30 seconds</small>
  ${
    rows

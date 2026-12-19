@@ -27,7 +27,7 @@ Review the full description for private data before approval. Decline unsafe rep
 
 Build the ARM64 Android preview with package in.aapnogaon.preview, the same pilot signing key, a higher version code, GAON_PREVIEW=true and API_URL=https://aapno-gaon-mobile-pilot.vercel.app/api/v1. Keep cleartext traffic disabled. Check the package, version and signing certificate before publishing. Stage the signed file as public/Gaon-Preview.apk in the gateway deployment directory outside Git. Update public/preview.json in the same release. Verify the hosted SHA-256 against the signed file. Keep both files in subsequent gateway deployments. The download is public. Never include credentials.
 
-Starting with version code 4 the app checks on launch and during foreground refresh, with six hours between successful checks. Android installation requires user action. Aapno Gaon and Gaon Preview have separate package IDs and storage. Preview keeps earlier local demo data separate. Failed reads can retry. Never replay submissions in the background. Availability depends on Vercel, the protected upstream alias, database and internet access. This setup has no uptime guarantee.
+Starting with version code 4 the app checks on launch and during foreground refresh, with six hours between successful checks. Android installation requires user action. Aapna Gaon and Gaon Preview have separate package IDs and storage. Preview keeps earlier local demo data separate. Failed reads can retry. Never replay submissions in the background. Availability depends on Vercel, the protected upstream alias, database and internet access. This setup has no uptime guarantee.
 
 ## Blood request visibility
 

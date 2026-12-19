@@ -1,6 +1,6 @@
-# Aapno Gaon · आपणो गाँव
+# Aapna Gaon · अपना गाँव
 
-[Download Gaon Preview v0.3.5 for Android](https://github.com/labishbardiya/aapno-gaon/releases/download/v0.3.5/Gaon-Preview-0.3.5.apk) · [Release notes](https://github.com/labishbardiya/aapno-gaon/releases/latest)
+[Download Aapna Gaon (listed as Gaon Preview) v0.3.5 for Android](https://github.com/labishbardiya/aapna-gaon/releases/download/v0.3.5/Gaon-Preview-0.3.5.apk) · [Release notes](https://github.com/labishbardiya/aapna-gaon/releases/latest)
 
 Residents can report a problem without signing in. As they type, the app suggests similar complaints. Tapping **I have the same issue** adds support and follows the complaint. The reporter and supporters can track updates under **My issues** on the same device.
 
@@ -29,4 +29,4 @@ The tests use a temporary PostgreSQL cluster and simulated notification delivery
 
 ## Contributing
 
-[Open an issue](https://github.com/labishbardiya/aapno-gaon/issues/new/choose) to claim a bug or propose a change. Follow the [branch, testing and review workflow](CONTRIBUTING.md) to link your pull request to the issue.
+[Open an issue](https://github.com/labishbardiya/aapna-gaon/issues/new/choose) to claim a bug or propose a change. Follow the [branch, testing and review workflow](CONTRIBUTING.md) to link your pull request to the issue.
