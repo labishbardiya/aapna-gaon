@@ -126,6 +126,11 @@ Future<void> main() async {
   );
 }
 
+String expiryLabel(dynamic x) {
+  final end=DateTime.parse(x['expires']).toLocal().toString().substring(0,16);
+  return t('Expires $end', 'समाप्ति $end');
+}
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -767,6 +772,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                           subtitle: Text(
                             [
                               whenPosted(x['created']),
+                              if(x['expires']!=null) expiryLabel(x),
                               t(
                                 'View request and help',
                                 'अनुरोध देखें और मदद करें',
@@ -1014,6 +1020,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 [
                   x['ref'],
                   whenPosted(x['created']),
+                              if(x['expires']!=null) expiryLabel(x),
                   x['place'],
                 ].whereType<String>().join(' · '),
                 style: const TextStyle(color: muted, fontSize: 13),

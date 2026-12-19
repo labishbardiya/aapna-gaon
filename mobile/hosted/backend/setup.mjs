@@ -19,6 +19,7 @@ try {
     await db.query(readFileSync('register.sql', 'utf8'));
   if (!(await db.query("select to_regclass('gaon_trial_01.community_board') present")).rows[0].present)
     await db.query(readFileSync('community.sql', 'utf8'));
+  await db.query(readFileSync('receipts.sql', 'utf8'));
   await db.query(`create table if not exists gaon_trial_01.access_codes(code_hash text primary key, user_id uuid unique not null references gaon_trial_01.staff_members, expires_at timestamptz not null);
    revoke all on gaon_trial_01.access_codes from public;
    insert into gaon_trial_01.staff_members(user_id,is_admin) values ('a307d15d-0836-4ed7-a266-b903d96d01c5',true) on conflict do nothing;`);

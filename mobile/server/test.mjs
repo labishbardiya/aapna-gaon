@@ -193,7 +193,14 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(boss, 'moderateEntry', { ...volunteer, state: 'active' });
   const need = { ...donor, kind: 'need' };
   await call(first, 'submitEntry', need, 400);
-  const request = await call(first, 'submitEntry', { ...need, publishGroup: true });
+  const submission = {...need, publishGroup:true, submissionKey:randomUUID()};
+  const replies = await Promise.all(Array.from({length:3},()=>call(first,'submitEntry',submission)));
+  const request = replies.find(r=>!r.replayed);
+  assert.equal(new Set(replies.map(r=>r.id)).size,1);
+  const {alertFor} = await import('../hosted/gateway/lib/blood.mjs');
+  const messages = replies.map(r=>alertFor({...submission,action:'submitEntry'},200,r)).filter(Boolean);
+  assert.equal(messages.length,1);
+  await call(first,'submitEntry',{...submission,title:'O+'},409);
   const blood = await call(second, 'board', { section: 'blood' });
   assert.deepEqual(blood.counts, [{ name: 'A+', total: 1 }]);
   assert.equal(blood.items.length, 1);
@@ -201,12 +208,31 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   assert.doesNotMatch(JSON.stringify(blood), /Private person|9999999999|Bus stop|Blue ring/);
   const live = (await call(second, 'feed')).bloodRequests;
   assert.equal(live.length, 1);
-  assert.deepEqual(live[0], { id: request.id, title: 'A+', created: blood.items[0].created });
+  assert.deepEqual(live[0], { id: request.id, title: 'A+', created: blood.items[0].created, expires:blood.items[0].expires });
   assert.deepEqual((await call(second, 'feed', { mine: true })).bloodRequests, live);
   await call(second, 'withdrawEntry', { ...request, state: 'closed' }, 404);
   await call(first, 'withdrawEntry', { ...request, state: 'closed' });
   assert.deepEqual((await call(second, 'feed')).bloodRequests, []);
-  const nextRequest = await call(first, 'submitEntry', { ...need, publishGroup: true });
+  assert.equal((await call(first,'submitEntry',submission)).replayed,true);
+  assert.deepEqual((await call(second,'feed')).bloodRequests,[]);
+  const nextRequest = await call(first, 'submitEntry', {...submission,submissionKey:randomUUID()});
+  assert.notEqual(nextRequest.id,request.id);
+  const {Client}=await import('pg');
+  const clock=new Client({connectionString:process.env.DATABASE_URL});
+  await clock.connect();
+  try {
+    const {bloodExpiry}=await import('./community.mjs');
+    for (const ms of [-1,0,1]) {
+      const {rows:[r]}=await clock.query(
+        `select ${bloodExpiry} > created_at + interval '24 hours' + $2 * interval '1 millisecond' active
+         from mysociety.community_board where id=$1`,[nextRequest.id,ms]);
+      assert.equal(r.active,ms<0);
+    }
+    await clock.query("update mysociety.community_board set created_at=now()-interval '24 hours' where id=$1",[nextRequest.id]);
+    assert.deepEqual((await call(second,'feed')).bloodRequests,[]);
+    assert.deepEqual((await call(second,'board',{section:'blood'})).items,[]);
+    await clock.query("update mysociety.community_board set created_at=now() where id=$1",[nextRequest.id]);
+  } finally { await clock.end(); }
   const adminBlood = await call(boss, 'boardAdmin', { section: 'blood' });
   assert.equal(adminBlood.items.find((x) => x.id === nextRequest.id).phone, entry.phone);
   await call(boss, 'moderateEntry', { ...nextRequest, state: 'closed' });

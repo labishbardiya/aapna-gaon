@@ -1,4 +1,4 @@
-import { community } from './community.mjs';
+import { community, bloodExpiry } from './community.mjs';
 import sharp from 'sharp';
 import { createServer } from 'node:http';
 import { Pool } from 'pg';
@@ -63,8 +63,8 @@ async function execute(db, b, key, user) {
       // Keep emergency notices independent of complaint pagination and ranking.
       if (!b.offset && !b.search && !b.ref && !b.stage && !b.ward) {
         result.bloodRequests = (
-          await db.query(`select id,title,created_at created from mysociety.community_board
-            where kind='need' and state='active' and reviewed_by is null
+          await db.query(`select id,title,created_at created,${bloodExpiry} expires from mysociety.community_board
+            where kind='need' and state='active' and reviewed_by is null and ${bloodExpiry}>now()
             order by created_at desc,id limit 30`)
         ).rows;
       }

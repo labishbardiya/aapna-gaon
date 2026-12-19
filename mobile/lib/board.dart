@@ -23,6 +23,19 @@ class _Board extends State<Board> {
   List items = [], counts = [], legacy = [];
   String filter = 'all';
   bool busy = false, more = false;
+  Timer? expiryTimer;
+  @override
+  void dispose() {
+    expiryTimer?.cancel();
+    super.dispose();
+  }
+  void expire() {
+    expiryTimer?.cancel();
+    final now=DateTime.now();
+    items.removeWhere((x)=>x['expires']!=null && !DateTime.parse(x['expires']).isAfter(now));
+    final dates=items.where((x)=>x['expires']!=null).map((x)=>DateTime.parse(x['expires'])).toList()..sort();
+    if(dates.isNotEmpty) expiryTimer=Timer(dates.first.difference(now),()=>setState(expire));
+  }
   @override
   void initState() {
     super.initState();
@@ -45,6 +58,7 @@ class _Board extends State<Board> {
           counts = data['counts'];
           more = data['items'].length == 30;
           legacy = old;
+          if (blood) expire();
         });
     } catch (e) {
       if (mounted) message(context, e);
@@ -216,6 +230,7 @@ class _Board extends State<Board> {
                     [
                       if (x['place'] != '') x['place'],
                       whenPosted(x['created']),
+                      if (x['expires'] != null) expiryLabel(x),
                     ].join(' · '),
                   ),
                   if (x['detail'] != '') Text(x['detail']),
@@ -308,6 +323,7 @@ class EntryForm extends StatefulWidget {
 }
 
 class _EntryForm extends State<EntryForm> {
+  final submissionKey = uuid();
   final form = GlobalKey<FormState>();
   final data = <String, dynamic>{};
   final note = TextEditingController();
@@ -320,7 +336,7 @@ class _EntryForm extends State<EntryForm> {
   }
 
   Future<void> send() async {
-    if (!form.currentState!.validate() || !consent) return;
+    if (busy || !form.currentState!.validate() || !consent) return;
     setState(() => busy = true);
     try {
       await api.call('submitEntry', {
@@ -328,7 +344,7 @@ class _EntryForm extends State<EntryForm> {
         ...data,
         'detail': note.text.trim(),
         'consent': true,
-        if (widget.kind == 'need') 'publishGroup': true,
+        if (widget.kind == 'need') ...{'publishGroup': true,'submissionKey':submissionKey},
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -461,8 +477,8 @@ class _EntryForm extends State<EntryForm> {
               title: Text(
                 widget.kind == 'need'
                     ? t(
-                        'Publish my blood group request and posting time immediately in the feed and alerts. Only the admin can see my contact and other details.',
-                        'खून का ग्रुप और समय तुरंत फ़ीड और सूचनाओं में दिखाएँ। मेरा संपर्क और बाकी विवरण केवल व्यवस्थापक देख सकेंगे।',
+                        'Publish my blood group request and posting time immediately in the feed and alerts for 24 hours. Only the admin can see my contact and other details.',
+                        'खून का ग्रुप और समय 24 घंटे के लिए तुरंत फ़ीड और सूचनाओं में दिखाएँ। मेरा संपर्क और बाकी विवरण केवल व्यवस्थापक देख सकेंगे।',
                       )
                     : blood
                     ? t(

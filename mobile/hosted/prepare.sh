@@ -20,3 +20,4 @@ done | sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' >trial.sql
 echo "insert into gaon_trial_01.wards(name) values ('Dhindha'),('Bhagwatpura'),('Chandsinghpura'),('Kanderiyan Ki Dhani');" >>trial.sql
 sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612170004_public_register.sql" >register.sql
 sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612170005_community_board.sql" >community.sql
+sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190001_blood_receipts.sql" >receipts.sql
