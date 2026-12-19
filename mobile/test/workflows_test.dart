@@ -295,6 +295,46 @@ void main() {
     }
   });
   testWidgets(
+    'phone drawer preserves the underlying tab and individual read state',
+    (t) async {
+      t.view.physicalSize = const Size(360, 780);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      client.save('alerts', {
+        'items': ['First update', 'Second update'],
+      });
+      await home(t);
+      await tap(t, 'Register');
+      final dynamic state = t.state(find.byType(Home));
+      Future<void> open() async {
+        await t.tap(find.byIcon(Icons.notifications_outlined));
+        await t.pumpAndSettle();
+        expect(t.getRect(find.byType(Drawer)).right, 360);
+      }
+
+      await open();
+      await tap(t, 'First update');
+      expect(find.text('1 unread'), findsOneWidget);
+      expect(client.read('alerts')['items'].last['read'], false);
+      await back(t);
+      expect(state.tab, 3);
+      expect(find.byType(Drawer), findsNothing);
+      await open();
+      await t.drag(find.byType(Drawer), const Offset(310, 0));
+      await t.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+      await open();
+      await tap(t, 'Mark all read');
+      expect(state.alerts.any(state.unread), false);
+      await t.tap(find.byTooltip('Close'));
+      await t.pumpAndSettle();
+      expect(state.tab, 3);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'bell keeps read updates, handles expired blood requests and clears history',
     (t) async {
       final entry = {
@@ -332,7 +372,17 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('No longer listed'), findsOneWidget);
       expect(find.text('AG-9 · Water · Approved'), findsOneWidget);
-      await tap(t, 'Done');
+      expect(find.byType(Drawer), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(t.getRect(find.byType(Drawer)).right, 800);
+      expect(find.text('1 unread'), findsOneWidget);
+      await back(t);
+      expect(client.read('alerts')['items'].last['read'], false);
+      await t.tap(find.byIcon(Icons.notifications_outlined));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Unread · Mark as read'));
+      await t.pumpAndSettle();
+      expect(find.text('All caught up'), findsOneWidget);
       expect(client.read('alerts')['items'].last['read'], true);
       await t.pumpWidget(const SizedBox());
       hi = true;
@@ -341,6 +391,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('AG-9 · पानी · मंज़ूर हुई'), findsOneWidget);
       await tap(t, 'इतिहास हटाएँ');
+      expect(find.text('कोई सूचना नहीं'), findsOneWidget);
       expect(client.read('alerts')['items'], isEmpty);
       await t.pumpWidget(const SizedBox());
     },
