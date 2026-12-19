@@ -253,10 +253,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     if (!mounted) return;
     ++seq;
     Navigator.of(context).popUntil((route) => route.isFirst);
-    serviceKind = filter = null;
-    area = null;
-    popular = onlyMine = false;
-    navigate(0);
+    navigate(0, reset: true);
   }
 
   @override
