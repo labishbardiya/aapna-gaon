@@ -93,3 +93,29 @@ export async function migrateOne(db, store) {
   }
   return false;
 }
+
+// Run after authenticated scheduler ticks. Keep storage I/O off the alert path.
+export async function syncImages(pool, open = privateStore) {
+  const started = Date.now();
+  const {rows:[work]} = await pool.query(`select
+    exists(select from mysociety.image_cleanup) or
+    exists(select from mysociety.report_photos where image_key is null and image is not null) or
+    exists(select from mysociety.resolution_evidence where image_key is null and image is not null) or
+    exists(select from mysociety.community_board where image_key is null and image is not null) as pending`);
+  if (!work.pending) return;
+  const store = await open();
+  for (let i=0; i<10 && Date.now()-started<10000; i++) {
+    const db = await pool.connect();
+    try {
+      await db.query('begin');
+      const changed = await migrateOne(db,store);
+      await db.query('commit');
+      if (!changed) break;
+    } catch (error) {
+      await db.query('rollback');
+      throw error;
+    } finally {
+      db.release();
+    }
+  }
+}

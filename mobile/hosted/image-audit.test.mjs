@@ -39,3 +39,20 @@ test('inventory separates cleanup, missing and unreferenced files without printi
   assert.deepEqual(await audit(db,async()=>digest,keys),
     {verified:2,pending:0,failed:0,cleanup:1,missing:1,unreferenced:1});
 });
+
+import {syncImages} from '../server/images.mjs';
+
+test('scheduler avoids idle storage calls and rolls back failed cleanup', async()=>{
+  await syncImages({query:async()=>({rows:[{pending:false}]})},()=>assert.fail());
+  const statements=[];
+  const db={
+    query:async sql=>{
+      statements.push(sql);
+      return {rowCount:1,rows:[{path:'fixture'}]};
+    },
+    release:()=>statements.push('released')
+  };
+  const pool={query:async()=>({rows:[{pending:true}]}),connect:async()=>db};
+  await assert.rejects(syncImages(pool,async()=>({remove:async()=>({error:true})})),/Cleanup failed/);
+  assert.deepEqual(statements.slice(-2),['rollback','released']);
+});

@@ -12,7 +12,7 @@ cp "$root/mobile/hosted/backend/isolation.mjs" mobile/hosted/backend/
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190003_public_description.sql" >descriptions.sql
 cp -R "$root/mobile/hosted/backend/." .
 echo "Aapna Gaon mobile pilot" > public/index.html
-node -e 'const {pg,sharp,zod}=require(process.argv[1]).dependencies;require("fs").writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{pg,sharp,zod,"@aws-sdk/client-s3":require(process.argv[1]).dependencies["@aws-sdk/client-s3"],"@supabase/storage-js":require(process.argv[1]).dependencies["@supabase/storage-js"]}}))' "$root/package.json"
+node -e 'const {pg,sharp,zod}=require(process.argv[1]).dependencies;require("fs").writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{pg,sharp,zod,"@vercel/functions":"4.0.3","@aws-sdk/client-s3":require(process.argv[1]).dependencies["@aws-sdk/client-s3"],"@supabase/storage-js":require(process.argv[1]).dependencies["@supabase/storage-js"]}}))' "$root/package.json"
 for f in main issues auth match community images offers outbox public-limits report-categories; do sed -e 's/mysociety\./gaon_trial_01./g' -e 's/max: 6,/max: 2,/' "$root/mobile/server/$f.mjs" >mobile/server/$f.mjs; done
 for migration in "$root"/supabase/migrations/*.sql; do
   cat "$migration"
