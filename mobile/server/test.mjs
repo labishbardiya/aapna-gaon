@@ -86,13 +86,13 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(first, 'approve', { ticket, version: 1 }, 401);
   assert.equal((await call(second, 'feed')).items.length, 0);
   assert.equal((await call(first, 'feed', { mine: true })).items[0].ticket, ticket);
-  assert.ok((await call(boss, 'original', { ticket })).image);
   const personal = await call(first,'history',{ticket});
   assert.equal(personal.items[0].event,'REPORT_CREATED');
   assert.deepEqual(await call(boss,'adminHistory',{ticket}),personal);
   assert.deepEqual(await call(second,'history',{ticket}),{items:[]});
   await call(second,'adminHistory',{ticket},401);
   await call(boss,'adminHistory',{ticket},403,publicApi);
+  assert.ok((await call(boss, 'original', { ticket })).image);
   await call(boss, 'approve', { ticket, version: 1, showPhoto: true }, 400);
   const activity = async who => (await call(who, 'feed', {mine:true,activity:true})).activity;
   assert.deepEqual(await activity(second), []);
