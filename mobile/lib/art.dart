@@ -36,7 +36,7 @@ class ServiceIcon extends StatelessWidget {
     final (ink, fill) = switch (kind) {
       'blood' => (wine, rose),
       'contact' || 'area' || 'event' => (pine, leaf),
-      'scheme' || 'office' || 'facility' => (sky, mist),
+      'scheme' || 'office' => (sky, mist),
       'voter' || 'lost' => (navy, sand),
       _ => (rust, peach),
     };

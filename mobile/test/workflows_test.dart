@@ -432,7 +432,7 @@ void main() {
     },
   );
   for (final hindi in [false, true]) {
-    testWidgets('QR opens a clean form, keeps original draft (Hindi $hindi)', (
+    testWidgets('New report opens a clean form, keeps original draft (Hindi $hindi)', (
       t,
     ) async {
       hi = hindi;
@@ -447,14 +447,13 @@ void main() {
             wards,
             ['water', 'roads'],
             false,
-            {'ward': 2, 'title': 'Hall'},
             'draft-${uuid()}',
           ),
         ),
       );
       await t.pumpAndSettle();
       expect(find.text('School pump'), findsNothing);
-      expect(find.text('Village B'), findsOneWidget);
+      expect(find.text('Village A'), findsOneWidget);
       expect(find.byType(Image), findsNothing);
       await t.enterText(find.byType(TextField).first, 'New report');
       expect(client.read('draft')['photo'], 'unrelated');
@@ -489,7 +488,7 @@ void main() {
       addTearDown(t.view.reset);
       client.saveDraft('draft', example, true);
       await t.pumpWidget(
-        const MaterialApp(home: Report(wards, ['water'], false, null, 'draft')),
+        const MaterialApp(home: Report(wards, ['water'], false, 'draft')),
       );
       await t.pump(const Duration(seconds: 1));
       await t.pumpAndSettle();
@@ -516,7 +515,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     client.saveDraft('draft', example, false);
-    const form = MaterialApp(home: Report(wards, ['water'], false, null, 'draft'));
+    const form = MaterialApp(home: Report(wards, ['water'], false, 'draft'));
     await t.pumpWidget(form);
     await t.pump(const Duration(seconds: 1));
     await tap(t, 'Private callback · optional');

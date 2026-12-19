@@ -7,7 +7,7 @@ import AVFoundation
 class SceneDelegate: FlutterSceneDelegate, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
   private var channel: FlutterMethodChannel?
   private var pending: FlutterResult?
-  private var facility: String?
+  private var launchRoute: String?
   private var recognition: SFSpeechRecognitionTask?
   private var recognizer: SFSpeechRecognizer?
   private let audio = AVAudioEngine()
@@ -15,10 +15,9 @@ class SceneDelegate: FlutterSceneDelegate, PHPickerViewControllerDelegate, UIIma
 
   override func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
                       options connectionOptions: UIScene.ConnectionOptions) {
-    facility = connectionOptions.urlContexts.first.flatMap { facilityID($0.url) }
     if let route = connectionOptions.notificationResponse?.notification.request.content.userInfo["route"] as? String,
        route == "blood" || route.hasPrefix("AG-") {
-      facility = route
+      launchRoute = route
     }
     NotificationCenter.default.addObserver(self, selector: #selector(openPush(_:)),
       name: Notification.Name("GaonPushTap"), object: nil)
@@ -47,9 +46,9 @@ class SceneDelegate: FlutterSceneDelegate, PHPickerViewControllerDelegate, UIIma
           try dir.setResourceValues(values)
           result(dir.path)
         } catch { result(FlutterError(code:"storage", message:"Storage unavailable", details:nil)) }
-      case "facility":
-        result(self.facility)
-        self.facility = nil
+      case "launchRoute":
+        result(self.launchRoute)
+        self.launchRoute = nil
       case "saveImage", "shareImage", "printImage":
         guard let bytes = call.arguments as? FlutterStandardTypedData, let image = UIImage(data:bytes.data) else {
           result(FlutterError(code:"image",message:"Image unavailable",details:nil));return
@@ -110,18 +109,7 @@ class SceneDelegate: FlutterSceneDelegate, PHPickerViewControllerDelegate, UIIma
   }
 
   @objc private func openPush(_ notification: Notification) {
-    channel?.invokeMethod("facility", arguments: notification.object)
-  }
-
-  private func facilityID(_ url: URL) -> String? {
-    guard url.scheme == "aapnogaon", url.host == "facility" else { return nil }
-    return url.lastPathComponent
-  }
-
-  override func scene(_ scene: UIScene, openURLContexts urls: Set<UIOpenURLContext>) {
-    if let url = urls.first?.url, let id = facilityID(url) {
-      channel?.invokeMethod("facility", arguments:id)
-    } else { super.scene(scene, openURLContexts:urls) }
+    channel?.invokeMethod("launchRoute", arguments: notification.object)
   }
 
   private func finish(_ value: Any?) {

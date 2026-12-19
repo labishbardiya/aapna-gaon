@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodChannel;
 public class MainActivity extends FlutterActivity {
     private MethodChannel.Result pending;
     private MethodChannel channel;
-    private String facility;
+    private String launchRoute;
     private byte[] png;
     private void exportImage(String method, byte[] bytes) throws Exception {
         if(method.equals("saveImage")){
@@ -60,14 +60,12 @@ public class MainActivity extends FlutterActivity {
     private java.io.File captured;
 
 
-    private String facilityId(Intent intent) {
+    private String intentRoute(Intent intent) {
         String route = intent.getStringExtra("route");
         if (route != null && (route.equals("blood") || route.matches("AG-[0-9]{1,18}"))) return route;
         String shortcut=intent.getStringExtra("shortcut");
         if("report".equals(shortcut)||"register".equals(shortcut)||"contact".equals(shortcut))return shortcut;
-        Uri url = intent.getData();
-        if (url == null || !"aapnogaon".equals(url.getScheme()) || !"facility".equals(url.getHost())) return null;
-        return url.getLastPathSegment();
+        return null;
     }
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
@@ -76,12 +74,12 @@ public class MainActivity extends FlutterActivity {
     }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        String id = facilityId(intent);
-        if (id != null) channel.invokeMethod("facility", id);
+        String id = intentRoute(intent);
+        if (id != null) channel.invokeMethod("launchRoute", id);
     }
     @Override public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
-        facility = facilityId(getIntent());
+        launchRoute = intentRoute(getIntent());
         try {
             android.content.pm.ShortcutManager manager=getSystemService(android.content.pm.ShortcutManager.class);
             if(manager!=null&&!manager.isRateLimitingActive()){
@@ -131,7 +129,7 @@ public class MainActivity extends FlutterActivity {
                 return;
             }
             if (call.method.equals("directory")) { result.success(getNoBackupFilesDir().getPath()); return; }
-            if (call.method.equals("facility")) { result.success(facility); facility=null; return; }
+            if (call.method.equals("launchRoute")) { result.success(launchRoute); launchRoute=null; return; }
             if (pending != null) { result.error("busy","Try again",null); return; }
             pending=result;
             try {

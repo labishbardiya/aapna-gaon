@@ -35,7 +35,7 @@ void main() {
         await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
           builder: (context) => TextButton(
             onPressed: () => Navigator.push<void>(context, MaterialPageRoute<void>(
-              builder: (_) => Report(wards, const ['water'], false, null, slot),
+              builder: (_) => Report(wards, const ['water'], false, slot),
             )),
             child: const Text('Open'),
           ),
