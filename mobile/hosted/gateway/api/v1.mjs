@@ -24,6 +24,7 @@ export default async function handler(req, res) {
       'content-type': 'application/json',
       'x-installation': installation,
       ...(network ? { 'x-gaon-network': network } : {}),
+      ...(process.env.GAON_GATEWAY_SECRET ? {'x-gaon-access':process.env.GAON_GATEWAY_SECRET} : {}),
       'x-issue-dispatch': 'v1',
       'x-gaon-outbox': 'v1',
       ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),

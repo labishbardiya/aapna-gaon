@@ -165,3 +165,19 @@ successful actions, actor UUID, time and selected target UUIDs. Resident
 contact reveals record the pair UUID without storing a resident identifier.
 No raw credentials, numbers, submitted text or request bodies are audit fields.
 Run `bash hosted/ops/admin-test.sh` for isolated setup and session tests.
+
+## Village isolation
+
+Use a separate API project and database per village and environment. On the
+dedicated API set GAON_VILLAGE to the stable slug, GAON_TARGET to staging or
+production, and GAON_GATEWAY_SECRET to 32 random bytes encoded in lowercase
+hex. Set the same access secret only on its corresponding gateway. Retain
+deployment protection. A new database is pinned to this tuple during setup.
+Verify the empty target before the first build. A different project, village
+or environment cannot claim an already pinned database. Restore drills keep
+the original binding. Never change the binding to repurpose resident data.
+
+Use separate staff credentials, viewer keys, object storage and push projects.
+The pilot app still uses a fixed gateway and Firebase project. New villages
+need their own app configuration, gateway allowlist and sender identity before
+onboarding. Never accept a tenant selector or storage origin from a request.

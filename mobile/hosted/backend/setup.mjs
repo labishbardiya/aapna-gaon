@@ -1,3 +1,4 @@
+import {bindDatabase} from './isolation.mjs';
 import pg from 'pg';
 import { readFileSync } from 'node:fs';
 if (!process.env.DATABASE_URL || !(process.env.RECEIPT_SECRET?.length >= 32))
@@ -9,6 +10,7 @@ try {
   await db.query('select pg_advisory_xact_lock(637712201)');
   if (!(await db.query("select to_regnamespace('gaon_trial_01') as present")).rows[0].present)
     await db.query(readFileSync('trial.sql', 'utf8'));
+  await bindDatabase(db,process.env);
   if (
     !(
       await db.query(
