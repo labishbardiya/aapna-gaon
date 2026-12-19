@@ -93,7 +93,10 @@ export async function file(db, b, key, actor, network) {
   return { ticket, ref: 'AG-' + row.public_number };
 }
 
-export const issueTopic = ticket => 'gi_' + fingerprint('issue-v1:' + ticket);
+const legacyTopic = ticket => 'gi_' + fingerprint('issue-v1:' + ticket);
+export const recipientTopic = key => 'gi_' + fingerprint('recipient-v1:' + key);
+export const issueTopic = (ticket, key) => process.env.ISSUE_TOPIC_WARMUP === '1'
+  ? legacyTopic(ticket) : recipientTopic(key);
 
 // Resolve membership from the installation key, independent of feed pagination.
 export async function followed(db, key) {
@@ -104,18 +107,28 @@ export async function followed(db, key) {
       (select 1 from mysociety.report_support s where s.report_id=r.id and s.reporter_key=$1)))
     order by r.updated_at desc`, [key],
   );
-  return rows.map(row => ({ ...row, topic: issueTopic(row.ticket) }));
+  return rows.map(row => ({ ...row, topic: issueTopic(row.ticket,key) }));
 }
 
 export async function dispatchFor(db, b) {
   const target = b.action === 'merge' ? b.target : b.ticket;
+  // Merge transfers membership to the survivor before dispatch is computed.
+  if (process.env.ISSUE_TOPIC_WARMUP !== '1') {
+    const {rows:[row]} = await db.query(
+      `select 'AG-'||r.public_number ref, r.owner_key,
+        array(select distinct reporter_key from mysociety.report_support
+          where report_id=r.id and reporter_key like 'app:%' order by reporter_key) supporters
+        from mysociety.reports r where r.ticket_code=$1`, [target]);
+    const recipients = new Set([row.owner_key,...row.supporters].filter(k=>k?.startsWith('app:')));
+    return {ref:row.ref,action:b.action,topics:[...recipients].map(recipientTopic)};
+  }
   const { rows } = await db.query(
     `select 'AG-'||r.public_number ref,r.ticket_code ticket,m.ticket_code source
      from mysociety.reports r left join mysociety.reports m on m.merged_into=r.id
      where r.ticket_code=$1`, [target],
   );
   const tickets = [target,...rows.map(x=>x.source).filter(Boolean)];
-  return { ref:rows[0].ref, action:b.action, topics:tickets.map(issueTopic) };
+  return { ref:rows[0].ref, action:b.action, topics:tickets.map(legacyTopic) };
 }
 
 const affected = `(select count(*)::int from mysociety.report_support s where s.report_id=r.id and s.reporter_key like 'app:%')`;

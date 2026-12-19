@@ -16,7 +16,7 @@ export function issueAlerts(event) {
       !Array.isArray(event.topics) || !event.topics.every(t => /^gi_[a-f0-9]{64}$/.test(t))) return [];
   const topics = [...new Set(event.topics)];
   const alerts = [];
-  // FCM accepts five topics per condition. Include the original groups after merges.
+  // FCM accepts five topics per condition. Each installation now owns one destination.
   for (let i = 0; i < topics.length; i += 5) {
     const group = topics.slice(i, i + 5);
     alerts.push({

@@ -20,3 +20,12 @@ test('merge conditions deduplicate groups and use at most five per message', () 
   assert.equal(msgs[0].condition.split(' || ').length,5);
   assert.equal(msgs[1].topic,topics[5]);
 });
+test('overlapping membership and disjoint recipients each match exactly one batch',()=>{
+  const people=Array.from('abcdef012345', c=>'gi_'+c.repeat(64));
+  const messages=issueAlerts({...event,topics:[...people,...people.slice(2,9)]});
+  assert.equal(messages.length,3);
+  for (const id of people) {
+    const matches=messages.filter(m=>m.topic===id || m.condition?.includes("'"+id+"'"));
+    assert.equal(matches.length,1);
+  }
+});
