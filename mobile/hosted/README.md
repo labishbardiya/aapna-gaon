@@ -1,14 +1,16 @@
-# Android upload pilot
+# Hosted Android service
 
-Aapna Gaon 0.4.2 uses `https://aapno-gaon-mobile-pilot.vercel.app/api/v1`. The public gateway forwards JSON and the app session header to the pinned mobile endpoint. It does not forward caller URLs or cookies. The protected deployment uses the existing mysociety project's database and an isolated schema named `gaon_trial_01`. The app uses a separate receipt signing context. No reports, residents or staff were imported.
+See [Azure recovery](ops/azure-recovery/README.md), [private images](ops/images.md), [backup recovery](ops/backups.md) and [signed releases](ops/release.md).
 
-Use synthetic data only. Reports start in review. The isolated pilot has one administrator with a reusable owner password and optional temporary codes. Ordinary deployments retain Supabase authentication. The read-only viewer shows the latest eight complaints, including photos and private landmarks, with a 30-second refresh. Only approved reports appear publicly. Do not collect real personal documents. This pilot has no automatic cleanup or production abuse controls beyond the API's built-in limits.
+Aapna Gaon v0.5.0 keeps the public gateway at `https://aapno-gaon-mobile-pilot.vercel.app/api/v1`. The gateway routes to a protected production API and dedicated Neon database. Production started empty with a new receipt secret. Earlier test receipts and sessions belong to the retired pilot.
+
+Use fictional records on isolated staging for all tests. The production gateway sends live alerts. Reports start in review. The read-only viewer can display private photos and landmarks, so restrict it to authorized operators.
 
 ## Reviewing complaints
 
 Use Gaon-Admin-Password.command on the trusted Mac to show the reusable password. Press Return to clear the window. The pilot accepts this password in the existing code field and the updated password field. Keep it in a password manager and use temporary codes for short-term access. Both paths grant full admin rights for one hour. The app retains the session in memory only.
 
-For initial setup generate a private key with `node mobile/hosted/owner.mjs --create /private/path/owner.key` and pass its absolute path as the third argument to prepare.sh. Only the digest goes to the staged server. Routine deployments can omit the third argument to preserve the current digest. To rotate, create a fresh key at a different path and run prepare.sh with ROTATE_OWNER=yes and the new path. Building that deployment updates the shared pilot database and revokes existing sessions. Update the Mac launcher to use the new key after verifying login. Never restore an older staged configuration containing a retired digest.
+For initial setup generate a private key with `node mobile/hosted/owner.mjs --create /private/path/owner.key` and pass its absolute path as the third argument to prepare.sh. Only the digest goes to the staged server. Routine deployments can omit the third argument to preserve the current digest. To rotate, create a fresh key at a different path and run prepare.sh with ROTATE_OWNER=yes and the new path. Building that deployment updates the dedicated database and revokes existing sessions. Update the Mac launcher to use the new key after verifying login. Never restore an older staged configuration containing a retired digest.
 
 Run the viewer with `--admin` to generate a single-use code, valid for five minutes. In the hosted app choose Village → Admin sign in. A new code invalidates any earlier unused code. A session expires after an hour. Sign out after use. Keep the code and the viewer on trusted devices.
 
@@ -16,10 +18,10 @@ Review the full description for private data before approval. Decline unsafe rep
 
 ## Operating the pilot
 
-- Run `node /absolute/path/to/mobile/hosted/view.mjs` from a private directory containing the Ed25519 private key `view.pem` and the Vercel automation credential `upstream`. Use `--check` for counts only. Keep both files outside the repository with mode 0600. Close the viewer with Control+C.
+- Run `GAON_TARGET=production node /absolute/path/to/mobile/hosted/view.mjs` from a private directory containing the Ed25519 private key `view.pem` and the Vercel automation credential `upstream`. Use `--check` for counts only. Keep both files outside the repository with mode 0600. Close the viewer with Control+C.
 - The gateway secret PILOT_UPSTREAM is a sensitive production variable. It grants access through Vercel protection for the upstream project. Never copy it to client builds, repo files or logs. The monitor also requires an Ed25519 signature. Rotate the automation credential in the upstream project, gateway and local viewer together. Revoke it at pilot shutdown.
 - To recreate the backend bundle, run `bash mobile/hosted/prepare.sh /absolute/empty-directory /absolute/path/to/view.pem` from the repository. Only the public key enters the bundle. Inspect the generated SQL and verify that all table references use the pilot schema. Setup initializes the pilot schema and applies the public register migration once. Subsequent schema changes require separate migrations.
-- Deploy that directory as a staged Vercel production deployment of mysociety using `vercel deploy --prod --skip-domain`. Keep the backend protected and leave public domains unchanged. Assign the protected aapno-gaon-pilot-152467ab.vercel.app alias to the new deployment and verify anonymous requests remain blocked. The gateway and viewer use that alias. Keep the upstream deployment available for the duration of testing.
+- Link the prepared directory to aapna-gaon-api-production. Stage with `vercel deploy --prod --skip-domain`. Verify unauthenticated denial, signed monitor access, gateway authorization and outbox health before promoting the deployment. Keep the previous deployment for rollback.
 - Deploy the gateway directory to the separate aapno-gaon-mobile-pilot project including public/report.html. Verify init, file, private read, duplicate retry, feed privacy and rejection of unauthenticated admin requests after any deployment.
 - To retire the pilot, stop the gateway, revoke its automation credential, remove the staged deployment and review trial data retention with the owner before deleting records.
 
@@ -47,7 +49,7 @@ The project aapno-gaon-push-152467ab trusts the production gateway through the g
 
 Keep public/push.json in the gateway staging directory alongside the APK on every deployment. Obtain its public client settings from the three Firebase app registrations. Map preview to in.aapnogaon.preview, android to in.aapnogaon.mobile and ios to the matching Apple bundle. Each entry has appId and apiKey from the Firebase client configuration. Do not include server credentials. The client checks the hosted settings on startup. Allow notifications and open the app once with internet after installing. If previously denied, enable the blood requests channel in system settings and relaunch.
 
-FCM delivery is best effort. The sender retries a transient 503 once when no Retry-After is present. Check gateway logs for Blood push failed. There is no durable retry queue. Push messages expire after 15 minutes and cannot be withdrawn after delivery. Open the board for current status. For iOS configure Push Notifications on the Apple identifier, provision the signed build, upload an APNs key to Firebase Cloud Messaging and test on hardware. The Android preview does not depend on Apple credentials.
+FCM delivery is best effort. The sender retries a transient 503 once when no Retry-After is present. Check gateway logs for Blood push failed. The durable outbox tracks blood alert retries. Push messages expire after 15 minutes and cannot be withdrawn after delivery. Open the board for current status. For iOS configure Push Notifications on the Apple identifier, provision the signed build, upload an APNs key to Firebase Cloud Messaging and test on hardware. The Android preview does not depend on Apple credentials.
 
 ## Issue activity from Preview 0.3.5
 
@@ -137,7 +139,7 @@ OUTBOX_SECRET together. Smoke-test before reopening writes. On failure restore
 the previous gateway deployment while writes are paused. After any new writes,
 freeze traffic and reconcile deltas before rollback. Never replay sent alerts.
 
-## Alert recovery on dedicated Supabase databases
+## Alternative scheduler for Supabase only
 
 Enable pg_cron, pg_net and Vault on the dedicated project only. As the operator,
 store the matching gateway origin in Vault as gaon_gateway and its independent
