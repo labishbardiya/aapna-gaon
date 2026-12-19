@@ -197,3 +197,17 @@ that gateway. Never put these credentials in an APK. Run
 from mobile. The test uses synthetic contacts, verifies both directions of
 the exchange, withdraws the request and signs out. The dedicated Neon test
 database does not validate Supabase Storage, Vault, pg_net or cron.
+
+### Rehearse a two-village cutover
+
+After npm ci, run `bash mobile/hosted/ops/tenant-test.sh` with the PostgreSQL
+tools on PATH. The script builds two independent hosted APIs with throwaway
+credentials and the same fictional installation. It creates a pilot, a new
+database for the first village and a second village on a temporary Unix socket.
+It copies only the pilot schema, checks both tenants through their API handlers
+and simulates routing back before residents can write to the destination.
+A successful run preserves report ownership, private image bytes, admin
+sessions and issue notification topics. It rejects a foreign gateway key,
+admin password, session and photo lookup. All temporary fixtures are removed
+on exit. The test omits live storage buckets, push delivery, DNS and traffic
+switches. Reconcile new writes separately before any post-cutover rollback.
