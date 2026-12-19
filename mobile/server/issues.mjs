@@ -132,7 +132,54 @@ export async function dispatchFor(db, b) {
 }
 
 const affected = `(select count(*)::int from mysociety.report_support s where s.report_id=r.id and s.reporter_key like 'app:%')`;
-export async function feed(db, b, key, actor) {
+// Share only in-flight ranking work within this server. Never share a response,
+// resident identity or a completed result. Waiters hold no pool connections.
+export function createMatcher(pool) {
+  const pending = new Map();
+  async function candidates(ward, category, query) {
+    const db = await pool.connect();
+    try {
+      await db.query('begin read only');
+      await db.query(`declare open_matches no scroll cursor for
+        select r.ticket_code ticket, mysociety.public_text(r.public_place) place,
+          mysociety.public_text(coalesce(r.public_description,r.description)) description,
+          ${affected}+1 affected
+        from mysociety.reports r
+        where r.visibility='APPROVED' and r.merged_into is null and r.status<>'RESOLVED'
+          and r.ward_id=$1 and r.category=$2
+        order by r.created_at desc,r.id desc`, [ward,category]);
+      let best = [];
+      for (;;) {
+        const {rows} = await db.query('fetch forward 256 from open_matches');
+        best = rank(query,best.concat(rows));
+        if (rows.length < 256) break;
+      }
+      await db.query('commit');
+      return best.map(row=>row.ticket);
+    } catch (error) {
+      await db.query('rollback');
+      throw error;
+    } finally {
+      db.release();
+    }
+  }
+  return async (body,key) => {
+    const {ward,category} = location.parse(body);
+    const query = text(2000).parse(body.text);
+    const id = JSON.stringify([ward,category,query]);
+    let job = pending.get(id);
+    if (!job) {
+      if (pending.size >= 128) check(false,'Please retry shortly',503);
+      job = candidates(ward,category,query).finally(()=>pending.delete(id));
+      pending.set(id,job);
+    }
+    const tickets = await job;
+    // Read current public fields and flags again for each installation.
+    return tickets.length ? feed(pool,body,key,null,tickets) : {items:[]};
+  };
+}
+
+export async function feed(db, b, key, actor, tickets = null) {
   const match = b.action === 'match';
   const search = !actor && !match && b.search ? text(120).parse(b.search) : null;
   const filter = match ? location.parse(b) : null;
@@ -173,6 +220,7 @@ export async function feed(db, b, key, actor) {
     from mysociety.reports r join mysociety.wards w on r.ward_id=w.id
     left join mysociety.reports parent on parent.id=r.merged_into
     where ($8::int is null or r.ward_id=$8)
+    ${tickets ? 'and r.ticket_code = any($12::text[])' : ''}
     and not (r.ticket_code = any($11::text[]))
     and ($9::text is null or (r.visibility<>'REJECTED' and r.merged_into is null and (
       r.status=$9 or ($9='late' and r.status<>'RESOLVED' and r.due_on<(now() at time zone 'Asia/Kolkata')::date)
@@ -207,6 +255,10 @@ export async function feed(db, b, key, actor) {
         : null,
       b.exclude ? z.array(z.string().max(40)).max(10000).parse(b.exclude) : [],
     ];
+  if (tickets) {
+    const {rows} = await db.query(sql,[...params,tickets]);
+    return {items:rank(query,rows)};
+  }
   if (!query) return {items:(await db.query(sql,params)).rows};
 
   // The API transaction owns this cursor. One snapshot keeps ranking stable

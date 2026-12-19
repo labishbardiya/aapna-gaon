@@ -7,7 +7,7 @@ import { Pool } from 'pg';
 import { z } from 'zod';
 import { categories } from './report-categories.mjs';
 import { check, admin, fingerprint, login } from './auth.mjs';
-import { file, feed, change, issueTopic, recipientTopic, followed, dispatchFor } from './issues.mjs';
+import { createMatcher, file, feed, change, issueTopic, recipientTopic, followed, dispatchFor } from './issues.mjs';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -250,7 +250,7 @@ const citizenActions = new Set([
   'reopen',
 ]);
 const updates = new Set(['approve','reject','start','refer','update','resolve','confirm','reopen','merge']);
-async function handle(req, citizenOnly, sessions, dispatch, gateway) {
+async function handle(req, citizenOnly, sessions, dispatch, gateway, match) {
   check(req.method === 'POST' && req.url === '/v1', 'Unknown route', 404);
   check(req.headers['content-type']?.startsWith('application/json'), 'Expected JSON');
   const chunks = [];
@@ -290,6 +290,9 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
       network = fingerprint('peer:' + req.socket.remoteAddress);
     }
   }
+  // Keep the original transaction for custom ordering and exclusions.
+  if (b.action === 'match' && !b.ref && !b.exclude && b.popular !== true)
+    return match(b,key);
   const db = await pool.connect();
   try {
     await db.query('begin');
@@ -327,12 +330,13 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
   }
 }
 export function server({ citizenOnly = false, gateway = false, dispatch = false, sessions = { login, admin } } = {}) {
+  const match = createMatcher(pool);
   return createServer(async (req, res) => {
     const started = performance.now();
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'private, no-store');
     try {
-      res.end(JSON.stringify(await handle(req, citizenOnly, sessions, dispatch, gateway)));
+      res.end(JSON.stringify(await handle(req, citizenOnly, sessions, dispatch, gateway, match)));
     } catch (e) {
       const invalid =
         e instanceof z.ZodError ||
