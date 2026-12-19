@@ -786,8 +786,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget notificationDrawer() {
-    final count = alerts.where(unread).length;
-    final heading = t('Village updates', 'गाँव की सूचनाएँ');
+    final heading = t('Notifications', 'सूचनाएँ');
     return Drawer(
       semanticLabel: heading,
       width: (MediaQuery.sizeOf(context).width * .9).clamp(0.0, 420.0),
@@ -805,28 +804,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               child: Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          heading,
-                          style: const TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: navy,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          count == 0
-                              ? t('All caught up', 'सभी सूचनाएँ पढ़ ली हैं')
-                              : t('$count unread', '$count अपठित'),
-                          style: TextStyle(
-                            color: count == 0 ? muted : rust,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      heading,
+                      style: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        color: navy,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -841,17 +825,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             Expanded(
               child: alerts.isEmpty
                   ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.notifications_none_rounded,
-                            color: muted,
-                            size: 40,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(t('No updates', 'कोई सूचना नहीं')),
-                        ],
+                      child: Icon(
+                        Icons.notifications_none_rounded,
+                        color: const Color(0xffb8c2ca),
+                        size: 40,
+                        semanticLabel: t('No notifications', 'कोई सूचना नहीं'),
                       ),
                     )
                   : ListView.separated(
@@ -870,7 +848,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 child: Wrap(
                   alignment: WrapAlignment.center,
                   children: [
-                    if (count > 0)
+                    if (alerts.any(unread))
                       TextButton(
                         onPressed: () => setState(() {
                           for (final item in alerts) {
@@ -1045,9 +1023,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     ),
                   ),
                 if (tab == 0)
-                  SliverToBoxAdapter(
-                    child: admin ? adminStats() : overview(),
-                  ),
+                  SliverToBoxAdapter(child: admin ? adminStats() : overview()),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 18, 12, 12),
                   sliver: SliverToBoxAdapter(
@@ -1318,7 +1294,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             ),
           ),
           IconButton(
-            tooltip: admin ? t('Sign out', 'लॉग आउट') : t('Updates', 'सूचनाएँ'),
+            tooltip: admin
+                ? t('Sign out', 'लॉग आउट')
+                : t('Notifications', 'सूचनाएँ'),
             onPressed: admin
                 ? access
                 : () => scaffoldKey.currentState?.openEndDrawer(),
