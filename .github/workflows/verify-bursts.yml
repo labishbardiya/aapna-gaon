@@ -1,0 +1,25 @@
+name: Local synthetic bursts
+on:
+  push:
+    branches: ['test/65-two-connections']
+permissions:
+  contents: read
+jobs:
+  burst:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          sed -i 's/max: 6,/max: 2,/' mobile/server/main.mjs
+          grep -q 'max: 2,' mobile/server/main.mjs
+          sed -i 's/body:JSON.stringify(bodies\[i%bodies.length\])/body:JSON.stringify(i%5===4 ? {...bodies[4], text: "broken water pipe "+i} : bodies[i%5])/' mobile/server/load.mjs
+          grep -q 'broken water pipe' mobile/server/load.mjs
+          bash mobile/pilot.sh load
