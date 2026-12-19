@@ -123,29 +123,40 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const merged = await call(boss, 'merge', { ...copy, target: ticket, version: 1 });
   assert.deepEqual(merged._issueDispatch.topics,[issueTopic,copy.issueTopic]);
   assert.equal((await call(first, 'feed')).items[0].affected, 2);
-  const started = await call(boss, 'start', { ticket, version: 2, note: 'Repair scheduled' });
+  for(const who of [first,second]){
+    const change=(await activity(who)).find(i=>i.ref===ref);
+    assert.equal(change.version,3);
+    assert.equal(change.event,'MERGE');
+    assert.deepEqual((await activity(who)).find(i=>i.ref===ref),change);
+    assert.equal((await call(who,'history',{ticket})).items.filter(x=>x.event==='MERGE').length,1);
+  }
+  const mineOpen={mine:true,ward:1,stage:'SUBMITTED'};
+  assert.deepEqual((await call(second,'feed',mineOpen)).items.map(x=>x.ref),[ref]);
+  assert.equal((await call(second,'feed',{mine:true})).items.find(x=>x.ref===copy.ref).merged,ticket);
+  const started = await call(boss, 'start', { ticket, version: 3, note: 'Repair scheduled' });
   assert.deepEqual(started._issueDispatch.topics,[issueTopic,copy.issueTopic]);
   for (const who of [first,second]) assert.equal((await activity(who)).find(i=>i.ref===ref).event,'START');
-  await call(boss, 'resolve', { ticket, version: 3, note: 'Fixed', photo }, 400);
+  await call(boss, 'resolve', { ticket, version: 4, note: 'Fixed', photo }, 400);
   await call(boss, 'resolve', {
     ticket,
-    version: 3,
+    version: 4,
     note: 'Fixed',
     photo,
     publish: true,
   });
   assert.ok((await call(second, 'evidence', { ticket })).image);
-  await call(second, 'confirm', { ticket, version: 4 }, 403);
-  await call(first, 'reopen', { ticket, version: 4 });
+  await call(second, 'confirm', { ticket, version: 5 }, 403);
+  await call(first, 'reopen', { ticket, version: 5 });
   await call(second, 'evidence', { ticket }, 404);
-  await call(boss, 'resolve', { ticket, version: 5, note: 'Repaired again' }, 400);
-  await call(boss, 'resolve', { ticket, version: 5, note: 'Repaired again', photo, publish: true });
-  await call(first, 'confirm', { ticket, version: 6 });
+  await call(boss, 'resolve', { ticket, version: 6, note: 'Repaired again' }, 400);
+  await call(boss, 'resolve', { ticket, version: 6, note: 'Repaired again', photo, publish: true });
+  await call(first, 'confirm', { ticket, version: 7 });
   assert.equal((await call(second, 'feed')).items[0].confirmed, true);
   const assisted = await call(boss, 'assist', { ...report, key: randomUUID() });
   await call(boss, 'reject', { ...assisted, version: 1, note: 'Incomplete' });
   assert.equal((await call(first, 'history', assisted)).items.length, 0);
   assert.ok((await call(boss, 'feed', { mine: true })).items.some((x) => x.latest === 'Incomplete'));
+  assert.equal((await call(boss,'feed',mineOpen)).items.length,0);
   await call(first, 'village', { kind: 'expense' }, 400);
   await call(boss, 'publish', { kind: 'expense', title: 'Test', detail: 'Test', amount: 500 }, 400);
   for (const kind of ['notice', 'scheme', 'facility', 'office', 'area', 'lost', 'event']) {
@@ -261,6 +272,13 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   assert.equal((await call(first, 'feed', { stage: 'referred' })).items[0].department, 'Water office');
   assert.equal((await call(first, 'feed', { stage: 'shared' })).items[0].ticket, ticket);
   assert.equal((await call(first, 'localities')).items[0].pending, 1);
+  await call(boss,'start',{...routeItem,version:4,note:'Work started'});
+  const inProgress=(await call(first,'feed',{stage:'referred'})).items[0];
+  assert.equal(inProgress.department,'Water office');
+  assert.equal(inProgress.status,'IN_PROGRESS');
+  await call(boss,'resolve',{...routeItem,version:5,photo,publish:true,note:'Done'});
+  assert.equal((await call(first,'feed',{stage:'referred'})).items.length,0);
+  assert.equal((await call(first,'feed',{ref:routeItem.ref})).items[0].department,'Water office');
   await call(boss, 'logout');
   await call(boss, 'queue', {}, 401);
 });

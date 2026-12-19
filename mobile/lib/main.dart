@@ -66,10 +66,10 @@ String state(RowData x) => x['merged'] != null
     ? t('Confirmed', 'पुष्टि हुई')
     : x['status'] == 'RESOLVED'
     ? t('Resolved', 'हल हुआ')
-    : x['department'] != null
-    ? t('Referred', 'विभाग को भेजा')
     : x['status'] == 'IN_PROGRESS'
     ? t('In progress', 'काम जारी')
+    : x['department'] != null
+    ? t('Referred', 'विभाग को भेजा')
     : t('Open', 'दर्ज');
 void message(BuildContext c, Object e) {
   if (!c.mounted) return;
