@@ -351,6 +351,7 @@ class _Board extends State<Board> {
 
   @override
   Widget build(BuildContext context) {
+    final visible = items.where((x) => filter == 'all' || x['kind'] == filter);
     final choices = blood ? ['need', 'donor'] : ['lost', 'found'];
     return RefreshIndicator(
       onRefresh: () => load(),
@@ -433,11 +434,22 @@ class _Board extends State<Board> {
             ],
           ),
           if (busy && items.isEmpty) const LinearProgressIndicator(),
-          if (!busy && failedAppend == null && items.isEmpty && legacy.isEmpty)
-            Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
-          for (final x in items.where(
-            (x) => filter == 'all' || x['kind'] == filter,
-          ))
+          if (!busy && failedAppend == null && visible.isEmpty)
+            if (filter != 'all')
+              Column(
+                children: [
+                  Text(more
+                      ? t('No matches on these pages. Load more below.', 'इन पन्नों पर मिलान नहीं मिला। नीचे और देखें।')
+                      : t('No entries match this filter.', 'इस फ़िल्टर में कोई जानकारी नहीं है।')),
+                  TextButton(
+                    onPressed: () => setState(() => filter = 'all'),
+                    child: Text(t('Show all', 'सभी दिखाएँ')),
+                  ),
+                ],
+              )
+            else if (legacy.isEmpty)
+              Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
+          for (final x in visible)
             Card(
               color: Colors.white,
               child: Padding(
