@@ -204,6 +204,36 @@ class _Report extends State<Report> {
       );
       return;
     }
+    var discard = ticket == null;
+    if (ticket != null) {
+      final choice = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          scrollable: true,
+          title: Text(t('Support this issue?', 'इस समस्या का समर्थन करें?')),
+          content: Text(t(
+            'Your text and photo will not be submitted. What should happen to this draft after support is recorded?',
+            'आपका विवरण और फ़ोटो नहीं भेजे जाएँगे। समर्थन दर्ज होने पर इस ड्राफ़्ट का क्या करें?',
+          )),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text(t('Cancel', 'रद्द करें')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(t('Support and discard draft', 'समर्थन दें और ड्राफ़्ट हटाएँ')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(t('Support and keep draft', 'समर्थन दें और ड्राफ़्ट रखें')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null) return;
+      discard = choice;
+    }
     setState(() => busy = true);
     try {
       if (queued && ticket == null) {
@@ -270,7 +300,12 @@ class _Report extends State<Report> {
               ? await api.call(widget.assisted ? 'assist' : 'file', values)
               : await api.call('support', {'ticket': ticket}));
       finished = true;
-      api.removeDraft(slot);
+      if (discard) {
+        api.removeDraft(slot);
+      } else {
+        // A retained copy must not be queued or reuse a previous submission.
+        api.saveDraft(slot, {...values, 'key': uuid()}, false);
+      }
       if (!mounted) return;
       await showDialog(
         context: context,
