@@ -1,0 +1,11 @@
+{
+  "name": "gaon-alert-recovery",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@azure/functions": "4.17.1"
+  }
+}

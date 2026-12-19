@@ -1,5 +1,14 @@
 // A fresh lease fences off late acknowledgements from a previous worker.
 export async function outbox(db, {op, id = null, lease}) {
+  if (op === 'health') {
+    const {rows:[health]} = await db.query(`select
+      count(*) filter(where state='failed' and updated_at>now()-interval '1 day')::int failures,
+      count(*) filter(where state in ('pending','sending'))::int outstanding,
+      coalesce(max(extract(epoch from now()-available_at)) filter(
+        where state in ('pending','sending') and available_at<now()),0)::int overdue
+      from mysociety.alert_outbox`);
+    return health;
+  }
   if (op === 'claim') {
     await db.query(`update mysociety.alert_outbox o
       set state=case when attempts>=5 then 'failed' else 'expired' end,
@@ -33,6 +42,6 @@ export async function outbox(db, {op, id = null, lease}) {
   const {rows} = await db.query(`update mysociety.alert_outbox set
     state=case when $3='retry' then case when attempts>=5 then 'failed' else 'pending' end else $3 end,
     available_at=now()+make_interval(secs=>30*(1 << (attempts-1))),lease=null,updated_at=now()
-    where request_id=$1 and lease=$2 and state='sending' returning state`, [id,lease,op]);
+    where request_id=$1 and lease=$2 and state='sending' and available_at>now() returning state`, [id,lease,op]);
   return rows[0] ?? null;
 }

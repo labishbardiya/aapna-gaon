@@ -41,3 +41,13 @@ export async function deliver(call, identity, send, id) {
   if (result?.state === 'failed') console.error('Blood alert exhausted retries');
   return result?.state ?? 'gone';
 }
+
+// Existing callers still get a 204. The monitored scheduler asks for aggregate counters.
+export async function recover(call,identity,sender,monitor) {
+  await Promise.all(Array.from({length:4},()=>deliver(call,identity,sender)));
+  if (!monitor) return;
+  const {failures,outstanding,overdue}=await call({op:'health'});
+  if (![failures,outstanding,overdue].every(n=>Number.isSafeInteger(n)&&n>=0))
+    throw Error('Invalid worker health');
+  return {failures,outstanding,overdue};
+}
