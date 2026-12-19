@@ -136,7 +136,12 @@ const affected = `(select count(*)::int from mysociety.report_support s where s.
 // resident identity or a completed result. Waiters hold no pool connections.
 export function createMatcher(pool) {
   const pending = new Map();
-  async function candidates(ward, category, query) {
+  const collecting = new Map();
+  async function candidates(ward, category, group, batch) {
+    // A small collection window amortizes the same public scan across different
+    // phrases. Freeze membership before reading the first row.
+    await new Promise(resolve=>setTimeout(resolve,8));
+    if (collecting.get(group) === batch) collecting.delete(group);
     const db = await pool.connect();
     try {
       await db.query('begin read only');
@@ -148,14 +153,16 @@ export function createMatcher(pool) {
         where r.visibility='APPROVED' and r.merged_into is null and r.status<>'RESOLVED'
           and r.ward_id=$1 and r.category=$2
         order by r.created_at desc,r.id desc`, [ward,category]);
-      let best = [];
       for (;;) {
         const {rows} = await db.query('fetch forward 256 from open_matches');
-        best = rank(query,best.concat(rows));
+        const cache = new WeakMap();
+        for (const [query,best] of batch.results)
+          batch.results.set(query,rank(query,best.concat(rows),false,3,cache));
         if (rows.length < 256) break;
       }
       await db.query('commit');
-      return best.map(row=>row.ticket);
+      for (const [query,best] of batch.results)
+        batch.results.set(query,best.map(row=>row.ticket));
     } catch (error) {
       await db.query('rollback');
       throw error;
@@ -167,13 +174,25 @@ export function createMatcher(pool) {
     const {ward,category} = location.parse(body);
     const query = text(2000).parse(body.text);
     const id = JSON.stringify([ward,category,query]);
-    let job = pending.get(id);
-    if (!job) {
-      if (pending.size >= 128) check(false,'Please retry shortly',503);
-      job = candidates(ward,category,query).finally(()=>pending.delete(id));
-      pending.set(id,job);
+    let batch = pending.get(id);
+    if (!batch) {
+      const group = JSON.stringify([ward,category]);
+      batch = collecting.get(group);
+      if (!batch || batch.results.size >= 32) {
+        // Bound temporary query state without reserving a connection for each waiter.
+        if (pending.size >= 1024) check(false,'Please retry shortly',503);
+        batch = {results:new Map(),ids:[]};
+        collecting.set(group,batch);
+        batch.done = candidates(ward,category,group,batch).finally(()=>{
+          for (const request of batch.ids) pending.delete(request);
+        });
+      }
+      batch.results.set(query,[]);
+      batch.ids.push(id);
+      pending.set(id,batch);
     }
-    const tickets = await job;
+    await batch.done;
+    const tickets = batch.results.get(query);
     // Read current public fields and flags again for each installation.
     return tickets.length ? feed(pool,body,key,null,tickets) : {items:[]};
   };

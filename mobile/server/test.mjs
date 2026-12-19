@@ -509,3 +509,31 @@ test('concurrent public matches share one scan, recheck visibility and release f
   assert.deepEqual((await pair()).map(x=>x.value),[{items:[]},{items:[]}]);
   assert.deepEqual([scans,released,reads],[2,2,2]);
 });
+
+test('distinct descriptions share a scan but keep separate results across cursor pages',async()=>{
+  const {createMatcher}=await import('./issues.mjs');
+  let scans=0;
+  const rows=['water pipe','school tap'].map((description,i)=>({description,ticket:'T'+i,affected:1}));
+  const match=createMatcher({
+    async connect(){
+      scans++;
+      let first=true;
+      return {
+        async query(sql){
+          if (!sql.startsWith('fetch')) return;
+          if (!first) return {rows:[rows[1]]};
+          first=false;
+          return {rows:[rows[0],...Array.from({length:255},()=>({description:'stone',affected:1}))]};
+        },
+        release(){},
+      };
+    },
+    async query(sql,params){
+      return {rows:rows.filter(row=>params.at(-1).includes(row.ticket))};
+    },
+  });
+  const run=text=>match({action:'match',ward:1,category:'water',text},'local');
+  const replies=await Promise.all([run('pipe water'),run('school tap'),run('mosquito')]);
+  assert.deepEqual(replies.map(r=>r.items.map(x=>x.ticket)),[['T0'],['T1'],[]]);
+  assert.equal(scans,1);
+});
