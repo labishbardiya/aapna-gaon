@@ -1,7 +1,7 @@
 name: Local synthetic bursts
 on:
   push:
-    branches: ['test/65-synthetic-bursts']
+    branches: ['test/65-pool-diagnostics']
 permissions:
   contents: read
 jobs:
@@ -17,5 +17,6 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: |
+          set -o pipefail
           export PATH="$(pg_config --bindir):$PATH"
-          bash mobile/pilot.sh load
+          bash mobile/pilot.sh load 2>&1 | awk '/^acquire failed/{failures[$3 " " $4]++; if ($5>peak) peak=$5; next} /^Mobile API failure/{next} {print} END{for (k in failures)print "Pool",k,failures[k]; print "Peak waiting at failure",peak+0}'

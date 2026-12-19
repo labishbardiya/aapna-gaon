@@ -290,7 +290,10 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
       network = fingerprint('peer:' + req.socket.remoteAddress);
     }
   }
-  const db = await pool.connect();
+  const db = await pool.connect().catch(error=>{
+    console.log('acquire failed',error.message==='timeout exceeded when trying to connect'?'timeout':'other',b.action,pool.waitingCount);
+    throw error;
+  });
   try {
     await db.query('begin');
     const data = await execute(db, b, key, user, network,
