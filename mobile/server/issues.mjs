@@ -98,8 +98,8 @@ export async function followed(db, key) {
   const { rows } = await db.query(
     `select r.ticket_code ticket,'AG-'||r.public_number ref,r.version,r.category,
       (select event_type from mysociety.report_events e where e.report_id=r.id order by e.id desc limit 1) event
-    from mysociety.reports r where r.owner_key=$1 or (r.visibility='APPROVED' and exists
-      (select 1 from mysociety.report_support s where s.report_id=r.id and s.reporter_key=$1))
+    from mysociety.reports r where r.merged_into is null and (r.owner_key=$1 or (r.visibility='APPROVED' and exists
+      (select 1 from mysociety.report_support s where s.report_id=r.id and s.reporter_key=$1)))
     order by r.updated_at desc`, [key],
   );
   return rows.map(row => ({ ...row, topic: issueTopic(row.ticket) }));

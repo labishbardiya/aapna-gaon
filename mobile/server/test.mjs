@@ -128,6 +128,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     const change=(await activity(who)).find(i=>i.ref===ref);
     assert.equal(change.version,3);
     assert.equal(change.event,'MERGE');
+    assert.equal((await activity(who)).filter(i=>i.event==='MERGE').length,1);
     assert.deepEqual((await activity(who)).find(i=>i.ref===ref),change);
     assert.equal((await call(who,'history',{ticket})).items.filter(x=>x.event==='MERGE').length,1);
   }

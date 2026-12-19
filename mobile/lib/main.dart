@@ -208,7 +208,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   void syncBlood(RowData data) {
     if (!mounted || data['bloodRequests'] == null) return;
     final live = (data['bloodRequests'] as List).where(currentBlood).toList();
-    final known = Set<String>.from(api.read('readBlood')['ids'] ?? []);
+    final known = Set<String>.from(api.read('readBlood')['ids'] ?? [])
+      ..addAll(alerts.map((x) => x['blood']).whereType<String>());
     final news = [
       for (final x in live)
         if (!known.contains(x['id']))
@@ -1200,7 +1201,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 [
                   x['ref'],
                   whenPosted(x['created']),
-                  if (x['expires'] != null) expiryLabel(x),
                   x['place'],
                 ].whereType<String>().join(' · '),
                 style: const TextStyle(color: muted, fontSize: 13),

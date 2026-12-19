@@ -333,7 +333,8 @@ class EntryForm extends StatefulWidget {
 }
 
 class _EntryForm extends State<EntryForm> {
-  final submissionKey = uuid();
+  String submissionKey = uuid();
+  String? previousSubmission;
   final form = GlobalKey<FormState>();
   final data = <String, dynamic>{};
   final note = TextEditingController();
@@ -349,16 +350,20 @@ class _EntryForm extends State<EntryForm> {
     if (busy || !form.currentState!.validate() || !consent) return;
     setState(() => busy = true);
     try {
-      await api.call('submitEntry', {
+      final payload = <String, dynamic>{
         'kind': widget.kind,
         ...data,
         'detail': note.text.trim(),
         'consent': true,
-        if (widget.kind == 'need') ...{
-          'publishGroup': true,
-          'submissionKey': submissionKey,
-        },
-      });
+      };
+      if (widget.kind == 'need') {
+        final current = jsonEncode(payload);
+        if (previousSubmission != null && previousSubmission != current)
+          submissionKey = uuid();
+        previousSubmission = current;
+        payload.addAll({'publishGroup': true, 'submissionKey': submissionKey});
+      }
+      await api.call('submitEntry', payload);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
