@@ -112,3 +112,23 @@ the submission. A withdrawn request cascades its job away. The worker checks
 eligibility again before dispatch. FCM acceptance followed by lost acknowledgement
 can still cause another delivery attempt with the same notification tag. No
 worker can recall a message already accepted by the provider.
+
+## Dedicated API cutover (#57)
+
+Keep the public gateway URL. Set GAON_TARGET to staging only on a separate test gateway.
+Use separate database, viewer, receipt, protection bypass and outbox secrets there.
+Real sends require the production gateway project ID and production environment.
+Verify both new API domains against the allowlist and require deployment protection
+before routing any traffic. Test staging using fictional records and mocked delivery.
+
+For production, pause writes and retry workers. Configure private libpq services
+with verified TLS and session connections. Run
+`bash mobile/hosted/copy-schema.sh pilot gaon_prod` before the first production
+build. It streams just gaon_trial_01 into an empty schema. Reapply least-privilege
+grants for the new runtime role. Preserve RECEIPT_SECRET and the schema name.
+Compare a known receipt and session, support history, photos and outbox state
+through the protected endpoint. Verify anonymous requests are denied there.
+Deploy the gateway with GAON_TARGET=production and matching PILOT_UPSTREAM and
+OUTBOX_SECRET together. Smoke-test before reopening writes. On failure restore
+the previous gateway deployment while writes are paused. After any new writes,
+freeze traffic and reconcile deltas before rollback. Never replay sent alerts.

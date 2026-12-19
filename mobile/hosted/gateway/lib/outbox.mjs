@@ -1,8 +1,9 @@
+import { upstreamOrigin } from './environment.mjs';
 import { alertFor } from './blood.mjs';
 
 export async function remote(payload) {
   if (!process.env.OUTBOX_SECRET || !process.env.PILOT_UPSTREAM) throw Error('Missing configuration');
-  const response = await fetch('https://aapno-gaon-pilot-152467ab.vercel.app/api/outbox',{
+  const response = await fetch(upstreamOrigin() + '/api/outbox',{
     method:'POST', redirect:'error', signal:AbortSignal.timeout(6000),
     headers:{'content-type':'application/json',authorization:'Bearer '+process.env.OUTBOX_SECRET,
       'x-vercel-protection-bypass':process.env.PILOT_UPSTREAM},
