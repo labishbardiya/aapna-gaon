@@ -18,3 +18,13 @@ export function requirePublished(current, release, expected) {
   assert.equal(assets[0].state,'uploaded');
   assert.equal(assets[0].digest,'sha256:'+sha256);
 }
+
+export function requireRollback(previous,candidate) {
+  for (const bundle of [previous,candidate]) {
+    assert.ok(Number.isSafeInteger(bundle.versionCode) && bundle.versionCode>0);
+    assert.match(bundle.sha256,/^[a-f0-9]{64}$/);
+  }
+  assert.ok(candidate.versionCode>previous.versionCode,'Expected the older bundle first');
+  assert.notEqual(candidate.version,previous.version,'Release tags must be distinct');
+  assert.notEqual(candidate.sha256,previous.sha256,'Expected distinct APKs');
+}

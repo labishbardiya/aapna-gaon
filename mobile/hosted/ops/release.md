@@ -21,3 +21,12 @@ Keep the previous API compatible through an additive migration window.
 Roll back the gateway as a unit to stop further downloads. Already upgraded
 Android installations need a higher version code even for reverted code.
 Never undo database changes by restoring a snapshot over new writes.
+
+Before promotion, retain both complete staging directories and run
+`node hosted/ops/release.mjs rollback-check /private/previous /private/candidate`.
+This offline check verifies both APK signatures, package IDs, version ordering
+and manifest contents without contacting the gateway. Keep the previous
+bundle from the last verified publication. The check cannot establish its
+deployment history or schema compatibility. In staging, exercise both API
+versions against the migrated schema with fictional receipts and confirm
+the previous gateway can still serve its matching APK before promotion.
