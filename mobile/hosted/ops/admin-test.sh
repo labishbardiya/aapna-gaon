@@ -68,3 +68,19 @@ node setup.mjs
 test "$(psql beta -XAtc 'select count(*) from gaon_trial_01.owner_login')" = 0
 test "$(psql postgres -XAtc 'select count(*) from gaon_trial_01.owner_login')" = 1
 echo 'Database separation passed'
+# Keep beta's application configuration but point its runtime at alpha.
+# Setup is deliberately skipped to model a changed connection string.
+export DATABASE_URL="postgresql://postgres@localhost:$PGPORT/postgres?host=$PGHOST"
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import handler from './api/v1.mjs';
+import {close} from './mobile/server/main.mjs';
+const res={statusCode:200,setHeader(){},end(){}};
+try {
+  await handler({method:'POST',headers:{'content-type':'application/json',
+    'x-installation':'1'.repeat(64),'x-gaon-access':process.env.GAON_GATEWAY_SECRET},
+    body:{action:'init'}},res);
+  assert.equal(res.statusCode,503);
+} finally { await close(); }
+JS
+echo 'Runtime database swap refused'

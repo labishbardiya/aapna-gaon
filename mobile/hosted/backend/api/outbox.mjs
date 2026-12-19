@@ -1,6 +1,8 @@
+import {verifyDatabase} from '../isolation.mjs';
 import { Pool } from 'pg';
 import { outbox } from '../mobile/server/outbox.mjs';
-const db = new Pool({connectionString:process.env.DATABASE_URL,max:2,connectionTimeoutMillis:3000,statement_timeout:5000});
+const db = new Pool({
+  onConnect: verifyDatabase,connectionString:process.env.DATABASE_URL,max:2,connectionTimeoutMillis:3000,statement_timeout:5000});
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','private,no-store');
   const secret = process.env.OUTBOX_SECRET;

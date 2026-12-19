@@ -1,3 +1,4 @@
+import {verifyDatabase} from '../hosted/backend/isolation.mjs';
 import {imageBytes} from './images.mjs';
 import { exchange, offerActivity } from './offers.mjs';
 import { community, bloodExpiry } from './community.mjs';
@@ -10,6 +11,7 @@ import { check, admin, fingerprint, login } from './auth.mjs';
 import { file, feed, change, issueTopic, recipientTopic, followed, dispatchFor } from './issues.mjs';
 
 const pool = new Pool({
+  onConnect: verifyDatabase,
   connectionString: process.env.DATABASE_URL,
   max: 6,
   connectionTimeoutMillis: 3000,
