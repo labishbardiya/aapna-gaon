@@ -1,0 +1,21 @@
+name: Verify combined Flutter changes
+on:
+  push:
+    branches: ["test/20-through-28-integration"]
+permissions:
+  contents: read
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Flutter and run widget tests
+        working-directory: mobile
+        run: |
+          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter pub get
+          flutter test --reporter expanded
