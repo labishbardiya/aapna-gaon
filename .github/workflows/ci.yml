@@ -90,3 +90,17 @@ jobs:
         run: bash mobile/hosted/ops/backup-test.sh
       - name: Verify two villages, private photos, receipts and routing rollback
         run: bash mobile/hosted/ops/tenant-test.sh
+      - name: Measure local village traffic and mocked alert bursts
+        if: github.event_name == 'pull_request'
+        run: |
+          ulimit -n 8192
+          cat /proc/sys/net/core/somaxconn
+          # Match the API bundle's connection cap in a disposable copy.
+          fixture=$(mktemp -d)
+          cp -R mobile supabase "$fixture/"
+          ln -s "$PWD/node_modules" "$fixture/node_modules"
+          sed -i 's/max: 6,/max: 2,/' "$fixture/mobile/server/main.mjs"
+          grep -q 'max: 2,' "$fixture/mobile/server/main.mjs"
+          bash "$fixture/mobile/pilot.sh" load | tee "$fixture/results"
+          jq -se 'map(select(.phase == "recovery")) | length == 2 and all(.errors == 0)' \
+            < <(grep '^{' "$fixture/results")
