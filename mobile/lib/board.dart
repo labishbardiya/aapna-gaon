@@ -29,13 +29,23 @@ class _Board extends State<Board> {
     expiryTimer?.cancel();
     super.dispose();
   }
+
   void expire() {
     expiryTimer?.cancel();
-    final now=DateTime.now();
-    items.removeWhere((x)=>x['expires']!=null && !DateTime.parse(x['expires']).isAfter(now));
-    final dates=items.where((x)=>x['expires']!=null).map((x)=>DateTime.parse(x['expires'])).toList()..sort();
-    if(dates.isNotEmpty) expiryTimer=Timer(dates.first.difference(now),()=>setState(expire));
+    final now = DateTime.now();
+    items.removeWhere(
+      (x) => x['expires'] != null && !DateTime.parse(x['expires']).isAfter(now),
+    );
+    final dates =
+        items
+            .where((x) => x['expires'] != null)
+            .map((x) => DateTime.parse(x['expires']))
+            .toList()
+          ..sort();
+    if (dates.isNotEmpty)
+      expiryTimer = Timer(dates.first.difference(now), () => setState(expire));
   }
+
   @override
   void initState() {
     super.initState();
@@ -344,7 +354,10 @@ class _EntryForm extends State<EntryForm> {
         ...data,
         'detail': note.text.trim(),
         'consent': true,
-        if (widget.kind == 'need') ...{'publishGroup': true,'submissionKey':submissionKey},
+        if (widget.kind == 'need') ...{
+          'publishGroup': true,
+          'submissionKey': submissionKey,
+        },
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
