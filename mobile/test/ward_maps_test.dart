@@ -7,6 +7,20 @@ import 'package:material_ui/material_ui.dart';
 import 'workflows_test.dart' show LocalClient, home;
 
 void main() {
+  test('ward summary totals and bilingual search', () {
+    expect(wardDirectory.map((w) => w['id']), List.generate(9, (i) => i + 1));
+    expect(
+      wardDirectory.fold<int>(0, (sum, w) => sum + (w['total'] as int)),
+      2611,
+    );
+    for (final w in wardDirectory) {
+      expect(w['male'] + w['female'] + w['other'], w['total']);
+    }
+    for (final q in ['१', '३५', 'रेलवे', 'railway']) {
+      expect(matchesWard(wardDirectory.first, q), isTrue);
+    }
+    expect(matchesWard(wardDirectory.first, 'unknown'), isFalse);
+  });
   testWidgets(
     'ward directory displays nine supplied maps and labels their limits',
     (tester) async {
@@ -26,16 +40,16 @@ void main() {
       state.service('area');
       await tester.pumpAndSettle();
       expect(find.text('Ward 1'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Ward 9'),
-        400,
-        scrollable: find.byType(Scrollable).last,
-      );
+      await tester.enterText(find.byType(TextFormField), '९');
+      await tester.pumpAndSettle();
       expect(find.text('Ward 9'), findsOneWidget);
-      await tester.drag(find.byType(Scrollable).last, const Offset(0, 500));
+      expect(find.text('Ward 1'), findsNothing);
+      await tester.enterText(find.byType(TextFormField), 'रेलवे');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ward 1').last);
       await tester.pumpAndSettle();
+      expect(find.text('Polling booth 35'), findsOneWidget);
+      expect(find.textContaining('Room 13'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
       expect(
         find.textContaining('not a surveyed or GPS boundary'),
