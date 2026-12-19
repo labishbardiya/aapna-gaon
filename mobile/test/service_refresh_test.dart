@@ -1,0 +1,61 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:aapna_gaon/client.dart';
+import 'package:aapna_gaon/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class DelayedServices extends Client {
+  DelayedServices(super.directory);
+  final pending = <Completer<RowData>>[];
+  final offsets = <int>[];
+  @override
+  Future<RowData> call(String action, [RowData fields = const {}]) {
+    offsets.add(fields['offset'] as int);
+    final request = Completer<RowData>();
+    pending.add(request);
+    return request.future;
+  }
+}
+
+void main() {
+  testWidgets('stale service replies and page overlaps keep the latest rows', (t) async {
+    final dir = Directory.systemTemp.createTempSync();
+    final client = DelayedServices(dir);
+    api = client;
+    hi = false;
+    addTearDown(() {
+      client.http.close(force: true);
+      dir.deleteSync(recursive: true);
+    });
+    await t.pumpWidget(MaterialApp(home: Scaffold(
+      body: Services(false, const [], () {}, openWard: (_) {}),
+    )));
+    final dynamic state = t.state(find.byType(Services));
+    RowData row(int id) => {'id':id, 'title':'Item $id', 'detail':'Demo', 'kind':'notice'};
+    final first = state.load('notice');
+    state.leaveSection();
+    final older = state.load('notice');
+    final newest = state.load('notice');
+    client.pending[2].complete({'items':List.generate(30,row)});
+    await newest;
+    client.pending[1].complete({'items':[row(400)]});
+    client.pending[0].complete({'items':[row(500)]});
+    await first;
+    await older;
+    expect(state.items.length,30);
+    final attempt = state.load('notice',append:true);
+    await state.load('notice',append:true);
+    expect(client.pending.length,4);
+    client.pending[3].completeError(const SocketException('offline'));
+    await attempt;
+    expect(state.more,true);
+    final retry = state.load('notice',append:true);
+    client.pending[4].complete({'items':[row(29),row(30)]});
+    await retry;
+    expect(client.offsets,[0,0,0,30,30]);
+    expect(state.items.map((x)=>x['id']).toList(),List.generate(31,(i)=>i));
+    expect(state.busy,false);
+    await t.pumpWidget(const SizedBox());
+  });
+}
