@@ -4,7 +4,7 @@ One Flutter app for phones and tablets. The server uses Node 24, PostgreSQL and 
 
 ## Test locally on Android
 
-The [published preview](https://github.com/labishbardiya/aapna-gaon/releases/latest) connects to the shared pilot. For isolated testing use a development build configured for `http://127.0.0.1:3280/v1` with loopback HTTP enabled. Keep release builds HTTPS-only. Use fictional records.
+The [published preview](https://github.com/labishbardiya/aapna-gaon/releases/tag/v0.5.0) connects to the dedicated production service. For isolated testing use a development build configured for `http://127.0.0.1:3280/v1` with loopback HTTP enabled. Keep release builds HTTPS-only. Use fictional records.
 
 To run manually from the repository root, install Node 24, PostgreSQL 17 client and server tools, OpenSSL and Android platform tools. Start a test emulator, then run
 

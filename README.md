@@ -1,6 +1,6 @@
 # Aapna Gaon · अपना गाँव
 
-[Download Aapna Gaon v0.4.2 for Android](https://github.com/labishbardiya/aapna-gaon/releases/download/v0.4.2/Aapna-Gaon-0.4.2.apk) · [Release notes](https://github.com/labishbardiya/aapna-gaon/releases/latest)
+[Download Aapna Gaon v0.5.0 for Android](https://github.com/labishbardiya/aapna-gaon/releases/download/v0.5.0/Aapna-Gaon-0.5.0.apk) · [Release notes](https://github.com/labishbardiya/aapna-gaon/releases/tag/v0.5.0)
 
 Residents can report a problem without signing in. As they type, the app suggests similar complaints. Tapping **I have the same issue** adds support and follows the complaint. The reporter and supporters can track updates under **My issues** on the same device.
 
@@ -8,9 +8,9 @@ Admins review reports, choose which photos and landmarks can be shared, and post
 
 ## Android pilot
 
-The APK runs on ARM64 devices with Android 9 or newer. Install over the previous preview to keep your local history. Allow notifications and open the app online to subscribe.
+The APK runs on ARM64 devices with Android 9 or newer. Install over the previous preview to keep local settings. Reports and receipts from the earlier test database did not transfer. Allow notifications and open the app online to subscribe.
 
-The pilot uses a shared server. **Do not submit test blood requests.** They appear immediately in the village feed and can alert real subscribers. Use the local setup for testing.
+The app connects to the dedicated village service. **Do not submit test blood requests.** They appear immediately in the village feed and can alert real subscribers. Use the local setup for testing.
 
 ## Development
 
