@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {requireBuild,requirePublished} from './release-checks.mjs';
 import assert from 'node:assert/strict';
 
 const [mode,apk,directory] = process.argv.slice(2);
@@ -25,7 +26,7 @@ if(mode==='stage'){
   assert.equal(run('git','ls-remote','origin','refs/heads/main').split(/\s/)[0],head);
   const runs=JSON.parse(run('gh','run','list','--workflow','ci.yml','--branch','main','--event','push',
     '--commit',head,'--json','conclusion,headSha'));
-  assert.equal(runs[0]?.conclusion,'success','Main CI must pass first');
+  requireBuild(runs,head);
   const source=readFileSync(new URL('../../pubspec.yaml',import.meta.url),'utf8');
   assert.equal(source.match(/^version: (.+)$/m)?.[1],version+'+'+code);
   mkdirSync(directory,{recursive:false,mode:0o700});
@@ -34,11 +35,8 @@ if(mode==='stage'){
   assert.equal(digest(readFileSync(dest)),sha);
   writeFileSync(join(directory,'preview.json'),JSON.stringify({versionCode,version,sha256:sha})+'\n');
 } else if(mode==='verify'){
-  assert.equal(current.versionCode,versionCode);
-  assert.equal(current.version,version);
-  if(current.sha256) assert.equal(current.sha256,sha);
   const release=JSON.parse(run('gh','api','repos/{owner}/{repo}/releases/tags/v'+version));
-  assert.ok(release.assets.some(a=>a.name==='Aapna-Gaon-'+version+'.apk' && a.digest==='sha256:'+sha));
+  requirePublished(current,release,{versionCode,version,sha256:sha});
   const res=await fetch(base+'Gaon-Preview.apk',{redirect:'error',signal:AbortSignal.timeout(90000)});
   assert.equal(res.status,200);
   assert.equal(digest(new Uint8Array(await res.arrayBuffer())),sha);

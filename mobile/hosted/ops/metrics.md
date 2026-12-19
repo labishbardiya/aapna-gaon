@@ -38,3 +38,18 @@ reported separately. Exit 1 means more than 1% failures or a p95 above
 upstream calls and background work. They do not measure handset latency.
 Check request volume, cold starts, database region and worker health before
 rolling back. A small sample may include only a single cold invocation.
+
+## Evaluate a combined Azure monitoring window
+
+Pipe JSON lines to `node mobile/hosted/ops/window-health.mjs staging` or use
+`pilot` for the separate pilot stream. Supply exactly one api-health summary
+for the last five minutes, every gaon_recovery counter in the last ten minutes
+and previous_flutter_session counters for the last day. The trusted collector
+must select these time ranges and add the matching target field to each metric
+from the source project. Never pipe raw logs. This check cannot detect replay
+or a truncated source export. Use only with the independent Azure timer.
+
+Exit 1 indicates an alert, 2 indicates invalid inputs. Route both to the
+operator. Investigate a missing tick using the Azure timer runbook before
+retrying. Null percentages indicate absent client telemetry. The clear rate is
+for returning Flutter sessions only and does not measure native crashes.
