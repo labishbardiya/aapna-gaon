@@ -64,7 +64,8 @@ test('authenticated Azure timer reports missed deliveries and rejects missing he
   const healthy={failures:0,outstanding:1,overdue:10};
   reply=Response.json({...healthy,secret:'sensitive'});
   await run();
-  assert.deepEqual(logs,[{metric:'gaon_recovery',...healthy}]);
+  assert.ok(Number.isSafeInteger(logs[0].observedAt));
+  assert.deepEqual(logs,[{metric:'gaon_recovery',target:'staging',observedAt:logs[0].observedAt,...healthy}]);
   for(const event of [{failures:1},{overdue:181}]){
     reply=Response.json({...healthy,...event});
     await assert.rejects(run(),/requires attention/);

@@ -22,6 +22,8 @@ traces
 | where timestamp > ago(10m)
 | extend event=parse_json(message)
 | where tostring(event.metric) == "gaon_recovery"
+| where tostring(event.target) == "staging"
+| where unixtime_milliseconds_todatetime(tolong(event.observedAt)) between (ago(10m) .. now())
 | summarize ticks=count(), failures=max(toint(event.failures)), overdue=max(toint(event.overdue))
 | where ticks == 0 or failures > 0 or overdue > 180
 ```
@@ -33,7 +35,8 @@ traces
    the repository tests. Never submit a public request as a test.
 5. Before production, check Azure subscription eligibility, usage and alert
    pricing. Use a distinct Function App, storage, Insights and production
-   secret with GAON_TARGET set to production. Verify at least two heartbeats
+   secret with GAON_TARGET set to production. Change the query target to
+   "pilot" in that resource. Deploy the updated timer before changing alerts. Verify at least two heartbeats
    and the monitor before retiring GitHub scheduling. Keep manual recovery
    available. Roll back by restoring GitHub scheduling and disabling the
    Azure timer. Do not replay accepted alerts.

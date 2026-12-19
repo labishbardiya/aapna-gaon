@@ -22,6 +22,7 @@ exports.tick=async function tick(env,request,log){
   const {failures,outstanding,overdue}=counters??{};
   if (![failures,outstanding,overdue].every(n=>Number.isSafeInteger(n)&&n>=0))
     throw Error('Invalid recovery response');
-  log(JSON.stringify({metric:'gaon_recovery',failures,outstanding,overdue}));
+  const target=env.GAON_TARGET==='production'?'pilot':'staging';
+  log(JSON.stringify({metric:'gaon_recovery',target,observedAt:Date.now(),failures,outstanding,overdue}));
   if(failures>0 || overdue>180) throw Error('Alert delivery requires attention');
 };
