@@ -169,6 +169,13 @@ List restoreAlerts(List saved) => [
 String alertLabel(dynamic x) {
   if (x['legacy'] != null) return x['legacy'];
   final event = x['event'];
+  if (event == 'OFFER')
+    return t('A volunteer is ready to donate', 'एक रक्तदाता तैयार है');
+  if (event == 'SHARED')
+    return t(
+      'Blood request · Contact available',
+      'रक्त अनुरोध · संपर्क उपलब्ध है',
+    );
   final action = switch (event) {
     'APPROVE' => t('Approved', 'मंज़ूर हुई'),
     'START' => t('Work started', 'काम शुरू हुआ'),
@@ -516,7 +523,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       syncBlood(res);
       final seen = api.read('seen');
       final news = [];
-      for (final x in res['activity'] ?? res['items']) {
+      for (final x in [
+        ...(res['activity'] ?? res['items'] as List),
+        ...?res['offerUpdates'] as List?,
+      ]) {
         final id = x['ticket'];
         final event = x['event'];
         if (seen[id] != null && seen[id] >= x['version']) continue;

@@ -1,3 +1,4 @@
+import { attachOffers } from './offers.mjs';
 import { z } from 'zod';
 import { check, limit, fingerprint } from './auth.mjs';
 import { publicLimit } from './public-limits.mjs';
@@ -107,5 +108,6 @@ export async function community(db, b, key, admin, network, durable = true) {
           )
         ).rows
       : [];
+  if (b.section === 'blood') await attachOffers(db,rows,key,admin);
   return { items: rows, counts };
 }

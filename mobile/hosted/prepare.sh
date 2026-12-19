@@ -12,7 +12,7 @@ sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190003_public
 cp -R "$root/mobile/hosted/backend/." .
 echo "Aapna Gaon mobile pilot" > public/index.html
 node -e 'const {pg,sharp,zod}=require(process.argv[1]).dependencies;require("fs").writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{pg,sharp,zod}}))' "$root/package.json"
-for f in main issues auth match community outbox public-limits report-categories; do sed -e 's/mysociety\./gaon_trial_01./g' -e 's/max: 6,/max: 2,/' "$root/mobile/server/$f.mjs" >mobile/server/$f.mjs; done
+for f in main issues auth match community offers outbox public-limits report-categories; do sed -e 's/mysociety\./gaon_trial_01./g' -e 's/max: 6,/max: 2,/' "$root/mobile/server/$f.mjs" >mobile/server/$f.mjs; done
 for migration in "$root"/supabase/migrations/*.sql; do
   cat "$migration"
   echo
@@ -23,3 +23,4 @@ sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' "$root/supabase/migrati
 sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612170005_community_board.sql" >community.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190001_blood_receipts.sql" >receipts.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190002_alert_outbox.sql" >outbox.sql
+sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190004_blood_offers.sql" >offers.sql
