@@ -132,3 +132,18 @@ Deploy the gateway with GAON_TARGET=production and matching PILOT_UPSTREAM and
 OUTBOX_SECRET together. Smoke-test before reopening writes. On failure restore
 the previous gateway deployment while writes are paused. After any new writes,
 freeze traffic and reconcile deltas before rollback. Never replay sent alerts.
+
+## Alert recovery on dedicated Supabase databases
+
+Enable pg_cron, pg_net and Vault on the dedicated project only. As the operator,
+store the matching gateway origin in Vault as gaon_gateway and its independent
+CRON_SECRET as gaon_worker. Never reuse production credentials in staging.
+Run hosted/ops/recovery.sql after the API and gateway are ready. Inspect
+gaon_trial_01.recovery_health every minute from the private operator monitor.
+Alert on null or ten-minute-old last_success, overdue_seconds above 180 or
+any failures_24h. Inspect cron.job_run_details, the protected gateway and FCM
+identity before replaying anything. A 204 confirms worker reachability only.
+Check the queue separately. Disable the GitHub schedule only after two
+successful heartbeats and a simulated staging retry. To roll back, re-enable
+the old worker and run `select cron.unschedule('gaon-recover')`.
+Test the SQL with psql -X -f hosted/ops/rehearse.sql on a new temporary database.
