@@ -88,3 +88,5 @@ jobs:
           pg_virtualenv bash -ec 'psql -X -v ON_ERROR_STOP=1 -f mobile/hosted/ops/rehearse.sql'
       - name: Rehearse encrypted backup, retention and restore with generated test keys
         run: bash mobile/hosted/ops/backup-test.sh
+      - name: Verify two villages, private photos, receipts and routing rollback
+        run: bash mobile/hosted/ops/tenant-test.sh
