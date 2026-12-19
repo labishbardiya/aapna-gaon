@@ -45,10 +45,29 @@ function terms(value) {
       .match(/[\p{L}\p{M}\p{N}]+/gu) || [];
   return new Set(words.filter((w) => !skip.has(w)).map((w) => aliases.get(w) || w));
 }
+// Keep spelling normalization aligned with lib/hindi_search.dart.
+// Use it only as a cross-script fallback for public feed search.
+const letters = { 'अ': 'a', 'आ': 'a', 'ा': 'a', 'इ': 'i', 'ई': 'i', 'ि': 'i', 'ी': 'i', 'उ': 'u', 'ऊ': 'u', 'ु': 'u', 'ू': 'u', 'ए': 'e', 'े': 'e', 'ऐ': 'ai', 'ै': 'ai', 'ओ': 'o', 'ो': 'o', 'औ': 'au', 'ौ': 'au', 'ृ': 'ri', 'ऋ': 'ri', 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h', 'ं': 'n', 'ँ': 'n', '्': '', '़': '', 'ड़': 'd', 'ढ़': 'dh', 'फ़': 'f', 'ज़': 'z',
+};
+const hindi = /[ऀ-ॿ]/u;
+function spelling(term) {
+  return term.replace(/[ऀ-ॿ]/gu, ch => letters[ch] ?? ch)
+    .replaceAll('ee','i').replaceAll('oo','u').replaceAll('w','v')
+    .replaceAll('ph','f').replaceAll('z','j').replaceAll('aa','a')
+    .replace(/(?<=[a-z])a/g,'');
+}
 export function rank(text, issues, search = false, keep = search ? issues.length : 3, cache) {
   const q = terms(text);
   if (!q.size) return [];
   const tokens = [...q];
+  const alternate = new Map();
+  const spellings = new Map();
+  if (search) {
+    for (const token of tokens) {
+      const key = spelling(token);
+      if (key.length >= 2) alternate.set((hindi.test(token) ? 'en:' : 'hi:') + key, token);
+    }
+  }
   const locations=tokens.filter(w=>landmarks.has(w));
   return issues
     .map((issue) => {
@@ -67,6 +86,19 @@ export function rank(text, issues, search = false, keep = search ? issues.length
       );
       let shared = 0;
       for (const word of tokens) if (words.has(word)) shared++;
+      if (alternate.size && shared < q.size) {
+        const hits = new Set();
+        for (const word of words) {
+          let key = spellings.get(word);
+          if (!key) {
+            key = (hindi.test(word) ? 'hi:' : 'en:') + spelling(word);
+            if (spellings.size < 4096) spellings.set(word, key);
+          }
+          const hit = alternate.get(key);
+          if (hit && !words.has(hit)) hits.add(hit);
+        }
+        shared += hits.size;
+      }
       const place = prepared?.place ?? terms(issue.place || '');
       if (cache && !prepared) cache.set(issue,{words,place});
       const locationMatch = locations.length

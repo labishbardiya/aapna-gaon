@@ -130,15 +130,16 @@ const wardDirectory = <Map<String, dynamic>>[
   },
 ];
 
+final _wardKeys = {
+  for (final row in wardDirectory)
+    row: HindiSearchKey(row.values.whereType<String>().join(' ')),
+};
+
 bool matchesWard(Map<String, dynamic> row, String input) {
-  var q = input.trim().toLowerCase();
-  for (var i = 0; i < 10; i++) {
-    q = q.replaceAll('०१२३४५६७८९'[i], i.toString());
-  }
-  return q.isEmpty ||
-      row['id'].toString() == q ||
-      row['booth'].toString() == q ||
-      row.values.whereType<String>().any(
-        (value) => value.toLowerCase().contains(q),
-      );
+  final q = HindiSearchKey(input);
+  return row['id'].toString() == q.text ||
+      row['booth'].toString() == q.text ||
+      (_wardKeys[row] ??
+              HindiSearchKey(row.values.whereType<String>().join(' ')))
+          .matches(q);
 }

@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -11,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'client.dart';
+import 'hindi_search.dart';
+import 'translation.dart';
 part 'metrics.dart';
 part 'report.dart';
 part 'navigation.dart';
@@ -1559,8 +1562,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
+              PublishedText(
                 x['description'],
+                hindi: hi,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -1776,8 +1780,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
+              PublishedText(
                 x['description'],
+                hindi: hi,
+                allowOriginal: true,
                 style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.bold,
@@ -1873,7 +1879,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                           eventName(e['event']),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle: e['note'] == null ? null : Text(e['note']),
+                        subtitle: e['note'] == null
+                            ? null
+                            : PublishedText(
+                                e['note'],
+                                hindi: hi,
+                                allowOriginal: true,
+                              ),
                         trailing: Text(e['created'].substring(0, 10)),
                       ),
                   ],

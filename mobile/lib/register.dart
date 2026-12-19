@@ -189,8 +189,9 @@ extension RegisterWidgets on _Home {
                   minTileHeight: 50,
                   horizontalTitleGap: 10,
                   leading: const Icon(Icons.campaign_outlined, color: rust),
-                  title: Text(
+                  title: PublishedText(
                     notice['title'],
+                    hindi: hi,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

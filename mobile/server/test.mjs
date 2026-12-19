@@ -7,6 +7,13 @@ import { pilotAuth } from './pilot-auth.mjs';
 import { server, close } from './main.mjs';
 import { rank } from './match.mjs';
 
+test('cross-script feed search uses only published text', () => {
+  const hindi = { description: 'रमेश शर्मा', landmark: 'सीता' };
+  const latin = { description: 'Rajesh Kumar' };
+  assert.deepEqual(rank('ramesh sharma', [hindi, latin], true), [hindi]);
+  assert.deepEqual(rank('राजेश कुमार', [hindi, latin], true), [latin]);
+  assert.deepEqual(rank('Seeta', [hindi, latin], true), []);
+});
 test('Hindi and Hinglish match English without forcing a duplicate', () => {
   const list = [
     { description: 'Water pipeline broken near government school' },

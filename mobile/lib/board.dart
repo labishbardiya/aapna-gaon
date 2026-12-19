@@ -473,8 +473,10 @@ class _Board extends State<Board> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${boardLabel(x["kind"])} · ${x["title"]}',
+                    PublishedText(
+                      x["title"],
+                      prefix: '${boardLabel(x["kind"])} · ',
+                      hindi: hi,
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -487,7 +489,12 @@ class _Board extends State<Board> {
                         if (x['expires'] != null) expiryLabel(x),
                       ].join(' · '),
                     ),
-                    if (x['detail'] != '') Text(x['detail']),
+                    if (x['detail'] != '')
+                      PublishedText(
+                        x['detail'],
+                        hindi: hi,
+                        allowOriginal: true,
+                      ),
                     if (x['state'] == 'pending')
                       Text(t('Under review', 'समीक्षाधीन')),
                     if (x['photo'] == true)
@@ -536,7 +543,14 @@ class _Board extends State<Board> {
             ),
           if (filter == 'all')
             for (final x in legacy)
-              ListTile(title: Text(x['title']), subtitle: Text(x['detail'])),
+              ListTile(
+                title: PublishedText(x['title'], hindi: hi),
+                subtitle: PublishedText(
+                  x['detail'],
+                  hindi: hi,
+                  allowOriginal: true,
+                ),
+              ),
         ],
       ),
     );

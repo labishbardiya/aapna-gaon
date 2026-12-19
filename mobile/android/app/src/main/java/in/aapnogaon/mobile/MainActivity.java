@@ -128,6 +128,13 @@ public class MainActivity extends FlutterActivity {
                 } catch (Exception e) { result.error("update","Update unavailable",null); }
                 return;
             }
+            if (call.method.equals("voterSearch")) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://sec.rajasthan.gov.in/SE_Default.aspx")));
+                    result.success(true);
+                } catch (android.content.ActivityNotFoundException e) { result.success(false); }
+                return;
+            }
             if (call.method.equals("directory")) { result.success(getNoBackupFilesDir().getPath()); return; }
             if (call.method.equals("launchRoute")) { result.success(launchRoute); launchRoute=null; return; }
             if (pending != null) { result.error("busy","Try again",null); return; }
