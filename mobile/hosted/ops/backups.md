@@ -64,3 +64,16 @@ supporter history and photo checksums against the backup checkpoint. Reapply
 role grants and invalidate stale login sessions before any promotion. Reconcile
 writes and alert receipts separately to prevent duplicate pushes. Drop the
 isolated drill database after verification.
+
+## Timed monthly rehearsal
+
+Run `bash restore-drill.sh /private/gaon-...dump.gpg` with the paired checkpoint
+and decryption key on a disconnected disposable host with encrypted scratch
+space, PostgreSQL binaries on PATH and matching extensions. Use a dedicated
+unprivileged account and trusted archives only. The script clears inherited
+PostgreSQL settings, creates a fresh cluster with a private Unix socket and
+no TCP listener, verifies the restore and removes the cluster on exit.
+It reports elapsed seconds including initialization and fails above two hours.
+Record the result. An interrupted host or failed shutdown can leave private
+data in /tmp, so destroy the disposable volume after the drill. This does
+not time DNS changes, role grants or application cutover.
