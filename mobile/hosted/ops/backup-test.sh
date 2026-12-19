@@ -30,6 +30,7 @@ touch -t 200001010000 "$BACKUP_DIR/$archive.checkpoint"
 if bash hosted/ops/backup.sh --check; then exit 1; fi
 touch "$BACKUP_DIR/$archive.checkpoint"
 bash hosted/ops/backup.sh --check
+PGHOSTADDR=192.0.2.1 bash hosted/ops/restore-drill.sh "$BACKUP_DIR/$archive"
 export PGSERVICE=gaon_restore_drill
 bash hosted/ops/restore.sh "$BACKUP_DIR/$archive"
 test "$(psql -XAtc "select owner_key,reporter_key,to_regclass('public.sentinel') is null from gaon_trial_01.reports r join gaon_trial_01.report_support s on r.id=s.report_id")" = 'synthetic1|synthetic2|t'
@@ -44,6 +45,9 @@ second=$(PGSERVICE=pilot BACKUP_DIR="$PGHOST/second" bash hosted/ops/backup.sh)
 cp "$BACKUP_DIR/$archive.checkpoint" "$PGHOST/second/$second.checkpoint"
 code=0
 PGSERVICE=gaon_restore_mismatch bash hosted/ops/restore.sh "$PGHOST/second/$second" || code=$?
+test "$code" = 5
+code=0
+bash hosted/ops/restore-drill.sh "$PGHOST/second/$second" || code=$?
 test "$code" = 5
 chmod 0755 "$BACKUP_DIR"
 if bash hosted/ops/backup.sh; then exit 1; fi
