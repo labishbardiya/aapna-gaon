@@ -1,0 +1,28 @@
+name: Verify Material migration
+on:
+  push:
+    branches: ["test/43-material-migration"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve dependencies
+        run: |
+          git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub add material_ui
+          git diff -- pubspec.yaml pubspec.lock
+      - run: flutter analyze
+      - run: flutter test --reporter expanded
+        if: success() || failure()
+      - run: flutter build apk --release --target-platform android-arm64 --dart-define=API_URL=https://example.invalid/v1
+        if: success() || failure()
