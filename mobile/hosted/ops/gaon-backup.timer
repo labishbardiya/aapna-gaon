@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Gaon database export
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+Unit=gaon-backup@run.service
+
+[Install]
+WantedBy=timers.target

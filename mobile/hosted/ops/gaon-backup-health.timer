@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly Gaon backup freshness check
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=gaon-backup@health.service
+
+[Install]
+WantedBy=timers.target

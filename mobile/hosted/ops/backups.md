@@ -7,10 +7,48 @@ the decryption key, the original receipt secret and runtime credentials in
 separate operator custody. Use one directory per environment, mode 0700.
 Never run these scripts in a public CI job with resident records.
 
-Example operator crontab after setting PGSERVICE, BACKUP_DIR, GNUPGHOME,
-RECIPIENT and PATH in the job environment
+## Cloud job host
 
-    15 2 * * * /bin/bash /opt/gaon/mobile/hosted/ops/backup.sh
+Use a Linux host with systemd, PostgreSQL 17 client tools, Bash, GnuPG and
+the repository at /opt/gaon. Configure a dedicated gaon-backup service user
+and group, a private writable /var/lib/gaon-backup directory for its public
+keyring, and an off-host POSIX mount at /srv/gaon-backups supporting hard
+links and mode 0700. Create a service-owned 0700 directory per environment.
+Put the following settings in root-only /etc/gaon/backup.env, replacing
+the fingerprint and using absolute paths. The service user must be able to
+read the restricted service and password files.
+
+    PGSERVICE=gaon_backup
+    PGSERVICEFILE=/etc/gaon/pg_service.conf
+    PGPASSFILE=/etc/gaon/pgpass
+    GNUPGHOME=/var/lib/gaon-backup
+    BACKUP_DIR=/srv/gaon-backups/production
+    RECIPIENT=REPLACE_WITH_40_HEX_DIGITS
+
+Use a direct PostgreSQL connection for the exported snapshot. From this
+directory, install the service and timers after testing the intended host.
+
+    sudo install -m 0644 gaon-backup@.service gaon-backup*.timer /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl start gaon-backup@run.service
+    sudo systemctl start gaon-backup@health.service
+    sudo systemctl enable --now gaon-backup.timer gaon-backup-health.timer
+
+The daily job runs at 02:15 UTC. The hourly job returns failure when the
+mount is unavailable or a complete archive pair is missing or stale. Route
+failed units and a missing host heartbeat to the external operator monitor.
+To pause, disable both timers with systemctl disable --now. Neither the
+systemd installation nor the external alert receiver is part of the app.
+
+## Restore verification
+
+Each dump has an encrypted .checkpoint sidecar from the same exported
+snapshot. Keep the pair together. Restore verifies all table counts and
+row digests including ownership, support links and database photo bytes.
+Older archives without a checkpoint require the pre-checkpoint restore
+script and manual validation. Never mix them into this automated check.
+Run `bash backup-test.sh` to test retention, stale detection, ownership
+mismatch rejection and a full restore with fictional records.
 
 Target at most 24 hours of data loss and a two-hour restore. Alert on job
 failure or no new archive in 25 hours. Keep immutable storage copies for the
