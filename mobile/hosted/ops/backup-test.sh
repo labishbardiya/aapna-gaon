@@ -11,15 +11,33 @@ cleanup(){
 }
 trap cleanup EXIT
 pg_ctl -D "$PGHOST/data" -l "$PGHOST/log" -o "-k $PGHOST -h '' -p $PGPORT" start
-for d in pilot gaon_restore_drill; do createdb "$d"; printf '[%s]\ndbname=%s\nhost=%s\nport=%s\n' "$d" "$d" "$PGHOST" "$PGPORT" >>"$PGSERVICEFILE"; done
+for d in pilot gaon_restore_drill gaon_restore_mismatch; do createdb "$d"; printf '[%s]\ndbname=%s\nhost=%s\nport=%s\n' "$d" "$d" "$PGHOST" "$PGPORT" >>"$PGSERVICEFILE"; done
 export GNUPGHOME="$PGHOST/gpg" BACKUP_DIR="$PGHOST/archives" PGSERVICE=pilot
 mkdir -m700 "$GNUPGHOME"
 gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key 'Test only <fixture@example.test>' rsa2048 encr 1d
 export RECIPIENT=$(gpg --list-keys --with-colons |awk -F: '/^fpr/{print $10;exit}')
 psql -X -v ON_ERROR_STOP=1 -c "create schema gaon_trial_01; create table gaon_trial_01.reports(id int primary key,owner_key text); create table gaon_trial_01.report_support(report_id int references gaon_trial_01.reports,reporter_key text); insert into gaon_trial_01.reports values (42,'synthetic1'); insert into gaon_trial_01.report_support values(42,'synthetic2'); create table public.sentinel(i int)"
+mkdir -m700 "$BACKUP_DIR"
+if bash hosted/ops/backup.sh --check; then exit 1; fi
+touch -t 200001010000 "$BACKUP_DIR/gaon-20000101T000000Z.dump.gpg"
 archive=$(bash hosted/ops/backup.sh)
+test ! -e "$BACKUP_DIR/gaon-20000101T000000Z.dump.gpg"
+bash hosted/ops/backup.sh --check
 export PGSERVICE=gaon_restore_drill
 bash hosted/ops/restore.sh "$BACKUP_DIR/$archive"
 test "$(psql -XAtc "select owner_key,reporter_key,to_regclass('public.sentinel') is null from gaon_trial_01.reports r join gaon_trial_01.report_support s on r.id=s.report_id")" = 'synthetic1|synthetic2|t'
 if bash hosted/ops/restore.sh "$BACKUP_DIR/$archive"; then exit 1; fi
+touch -t 200001010000 "$BACKUP_DIR/$archive"
+if bash hosted/ops/backup.sh --check; then exit 1; fi
+# An encrypted checkpoint from a different backup must fail even when the
+# report and support counts are unchanged.
+PGSERVICE=pilot psql -Xq -v ON_ERROR_STOP=1 -c "update gaon_trial_01.reports set owner_key='changed'"
+mkdir -m700 "$PGHOST/second"
+second=$(PGSERVICE=pilot BACKUP_DIR="$PGHOST/second" bash hosted/ops/backup.sh)
+cp "$BACKUP_DIR/$archive.checkpoint" "$PGHOST/second/$second.checkpoint"
+code=0
+PGSERVICE=gaon_restore_mismatch bash hosted/ops/restore.sh "$PGHOST/second/$second" || code=$?
+test "$code" = 5
+chmod 0755 "$BACKUP_DIR"
+if bash hosted/ops/backup.sh; then exit 1; fi
 echo PASS
