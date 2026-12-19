@@ -299,7 +299,7 @@ class _Services extends State<Services> {
     'lost' => t('Lost & found', 'खोया पाया'),
     'event' => t('Village events & meetings', 'कार्यक्रम और ग्राम सभा'),
     'scheme' => t('Government schemes', 'सरकारी योजनाएँ'),
-    'voter' => t('Voter & family slips · Demo', 'मतदाता व परिवार पर्ची · डेमो'),
+    'voter' => t('Voter & family slips', 'मतदाता व परिवार पर्ची'),
     'blood' => t('Blood donors & requests', 'रक्तदाता और ज़रूरत'),
     _ => t('Announcements', 'सूचनाएँ'),
   };
@@ -699,8 +699,9 @@ class _Services extends State<Services> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    PublishedText(
                       x['title'] ?? x['kind'],
+                      hindi: hi,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 18,
@@ -723,7 +724,12 @@ class _Services extends State<Services> {
                         },
                       )
                     else
-                      SelectableText(x['detail']),
+                      PublishedText(
+                        x['detail'],
+                        hindi: hi,
+                        selectable: true,
+                        allowOriginal: true,
+                      ),
                     if (x['date'] != null) Text(x['date']),
                     if (widget.admin && k == 'notice')
                       Wrap(

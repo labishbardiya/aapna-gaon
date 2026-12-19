@@ -21,7 +21,7 @@ Replace the serial and APK path as needed. Without those environment variables t
 4. Sign out. The original device can confirm or reopen the resolution. Admins can merge a duplicate by entering an approved open target ticket in the same village and category. Tap the ticket in Details to select and copy it.
 5. Use Announcements for water and electricity updates. Schemes, localities, offices, events and contacts have separate lists.
 6. Test the board using fictional data. Sign in to approve a pending lost-and-found post or donor registration. Check that another installation sees reviewed items and donor group totals only. Consented blood requests publish immediately. Check that only the group, time and request ID are public. Keep names and phone numbers private. A volunteer can withdraw their own entry. Contact is mediated manually and requires renewed permission before disclosing a number.
-7. The electoral slip screen searches five fictional examples on device. Try Deepa or दीपा, switch to family mode and test the labelled image export, share sheet and print preview. No real voter directory is included. A real deployment needs authorized data, access controls and an agreed data lifecycle. Never use a public directory as a source of production data.
+7. Open Village → Voter & family slips. Add a fictional household slip or import the example below. Try Deepa or दीपा, switch to family mode and check the unofficial label on exports. Remove the slip after testing.
 
 ## Drafts and queued reports
 
@@ -55,3 +55,13 @@ For a persistent environment, use an isolated PostgreSQL database, apply every f
 - The first online connection loads villages. Drafts and the last public feed page work offline. Submission needs a connection and manual retry. Images are compressed and loaded on demand. In-app alerts check followed issues across all pages on launch, resume and once per minute while active. The hosted preview also supports [background alerts for blood requests and issue activity](hosted/README.md). Delivery is best effort. Speech recognition may use the device provider's network service.
 - Overview statistics use approved complaints. Admins can publish a safe landmark and an opted-in, reviewed photo. Callback details stay in the authenticated queue. Verify retention requirements before accepting anyone’s personal information.
 - Before wider deployment, verify real Supabase sign-in, signing, native voice and photos, tablet accessibility, iOS on hardware, revocation and retention, offline recovery, representative load and notification delivery. The local test APK was built using the Flutter AOT compiler and Android SDK tools. The standard Gradle and Xcode builds are separate verification steps.
+
+### Household slip import
+
+Paste a JSON array under **Import JSON**. Example with fictional data
+
+```json
+[{"name":"दीपा","relative":"मोहन","age":36,"sex":"F","ward":1,"house":"11","serial":1}]
+```
+
+Use only your household's verified entries from the Dhindha 2026 roll. Each entry requires all fields shown. Optional `en` provides an English spelling. Use age 18–150, sex F/M/O, ward 1–9 and positive serial numbers. The ward and serial pair must be unique. The app derives polling stations from the ward, groups family members by ward and house, and saves up to 32 slips in device secure storage. Anyone using the unlocked app can view them. Remove each slip before handing over a device. Exports and clipboard copies remain outside app control. The app does not verify identities or issue official slips.

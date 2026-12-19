@@ -510,8 +510,9 @@ class _Report extends State<Report> {
                                 key: ValueKey(x['ticket']),
                               ),
                             if (x['place'] != null) Text(x['place']),
-                            Text(
+                            PublishedText(
                               x['description'],
+                              hindi: hi,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),

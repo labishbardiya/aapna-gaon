@@ -37,6 +37,10 @@ class SceneDelegate: FlutterSceneDelegate, PHPickerViewControllerDelegate, UIIma
         guard let config = call.arguments as? [String:String],
               let app = UIApplication.shared.delegate as? AppDelegate else { result(false); return }
         result(app.enableBloodPush(config))
+      case "voterSearch":
+        UIApplication.shared.open(URL(string: "https://sec.rajasthan.gov.in/SE_Default.aspx")!, options: [:]) { opened in
+          result(opened)
+        }
       case "directory":
         do {
           var dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,

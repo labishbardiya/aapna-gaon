@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -164,7 +165,10 @@ void main() {
       addTearDown(t.view.reset);
       await home(t);
       await tap(t, 'Village');
-      await tap(t, 'Voter & family slips · Demo');
+      FlutterSecureStorage.setMockInitialValues({
+        slipStorageKey: '[{"name":"दीपा","en":"Deepa","relative":"मोहन","age":36,"sex":"F","ward":1,"house":"11","serial":1}]',
+      });
+      await tap(t, 'Voter & family slips');
       await t.enterText(find.byType(TextField).first, 'Deepa');
       await t.pumpAndSettle();
       await tap(t, 'Deepa');
