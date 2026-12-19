@@ -96,7 +96,7 @@ Future<void> main() async {
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Aapno Gaon',
+      title: 'Aapna Gaon',
       theme: ThemeData(
         scaffoldBackgroundColor: paper,
         colorScheme: ColorScheme.fromSeed(seedColor: rust)
@@ -260,7 +260,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(t('Gaon Preview update', 'गाँव ऐप का नया संस्करण')),
+          title: Text(t('Aapna Gaon update', 'अपना गाँव का नया संस्करण')),
           content: Text(
             t(
               'Download the new APK? Open it to confirm installation on Android.',
@@ -843,7 +843,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                t('Aapno Gaon', 'आपणो गाँव'),
+                t('Aapna Gaon', 'अपना गाँव'),
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   letterSpacing: -.7,

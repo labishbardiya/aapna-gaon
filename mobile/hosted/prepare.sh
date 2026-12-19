@@ -9,7 +9,7 @@ if [[ -n "${3:-}" ]]; then
 fi
 mkdir -p mobile/server public
 cp -R "$root/mobile/hosted/backend/." .
-echo "Aapno Gaon mobile pilot" > public/index.html
+echo "Aapna Gaon mobile pilot" > public/index.html
 node -e 'const {pg,sharp,zod}=require(process.argv[1]).dependencies;require("fs").writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{pg,sharp,zod}}))' "$root/package.json"
 for f in main issues auth match community report-categories; do sed -e 's/mysociety\./gaon_trial_01./g' -e 's/max: 6,/max: 2,/' "$root/mobile/server/$f.mjs" >mobile/server/$f.mjs; done
 for migration in "$root"/supabase/migrations/*.sql; do

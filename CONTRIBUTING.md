@@ -1,10 +1,10 @@
-# Contributing to Aapno Gaon
+# Contributing to Aapna Gaon
 
-People and AI agents use the same workflow. Start with [open issues](https://github.com/labishbardiya/aapno-gaon/issues) and finish with a pull request that another contributor can verify.
+People and AI agents use the same workflow. Start with [open issues](https://github.com/labishbardiya/aapna-gaon/issues) and finish with a pull request that another contributor can verify.
 
 ## 1. Pick one issue
 
-Search open and closed issues and [pull requests](https://github.com/labishbardiya/aapno-gaon/pulls) before [opening a new issue](https://github.com/labishbardiya/aapno-gaon/issues/new/choose). Include the app version, steps, observed behavior, expected result and testable acceptance criteria. Mark anything found by inspection that still needs device confirmation.
+Search open and closed issues and [pull requests](https://github.com/labishbardiya/aapna-gaon/pulls) before [opening a new issue](https://github.com/labishbardiya/aapna-gaon/issues/new/choose). Include the app version, steps, observed behavior, expected result and testable acceptance criteria. Mark anything found by inspection that still needs device confirmation.
 
 - **priority: high** covers problems affecting alerts, complaint tracking or duplicate detection. Start here.
 - **priority: medium** covers user-facing problems with a workaround.

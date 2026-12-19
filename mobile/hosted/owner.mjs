@@ -16,7 +16,7 @@ if (mode === '--create') {
     config.rotateOwner = process.env.ROTATE_OWNER === 'yes';
     writeFileSync('public-key.json', JSON.stringify(config));
   } else if (mode === '--show' && process.stdout.isTTY) {
-    console.log('Gaon Preview · Village → Admin sign in');
+    console.log('Aapna Gaon · Village → Admin sign in');
     console.log('Private owner password · Hyphens optional');
     console.log([key.slice(0,6), ...key.slice(6).match(/.{5}/g)].join("-"));
     console.log('Keep this password private. Press Return to clear this window.');

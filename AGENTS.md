@@ -1,4 +1,4 @@
-# Aapno Gaon agent instructions
+# Aapna Gaon agent instructions
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before working on this repository. Follow the same issue, branch, verification and review workflow as human contributors.
 
