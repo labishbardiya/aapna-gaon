@@ -179,12 +179,15 @@ class _Report extends State<Report> {
   bool validateReport() {
     final first = description.text.trim().isEmpty
         ? problemKey
-        : landmark.text.trim().isEmpty ? landmarkKey : null;
+        : landmark.text.trim().isEmpty
+        ? landmarkKey
+        : null;
     if (first == null) return true;
     setState(() => showErrors = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final field = first.currentContext;
-      if (mounted && field != null) Scrollable.ensureVisible(field, alignment: .2);
+      if (mounted && field != null)
+        Scrollable.ensureVisible(field, alignment: .2);
     });
     return false;
   }
@@ -223,10 +226,12 @@ class _Report extends State<Report> {
         builder: (c) => AlertDialog(
           scrollable: true,
           title: Text(t('Support this issue?', 'इस समस्या का समर्थन करें?')),
-          content: Text(t(
-            'Your text and photo will not be submitted. What should happen to this draft after support is recorded?',
-            'आपका विवरण और फ़ोटो नहीं भेजे जाएँगे। समर्थन दर्ज होने पर इस ड्राफ़्ट का क्या करें?',
-          )),
+          content: Text(
+            t(
+              'Your text and photo will not be submitted. What should happen to this draft after support is recorded?',
+              'आपका विवरण और फ़ोटो नहीं भेजे जाएँगे। समर्थन दर्ज होने पर इस ड्राफ़्ट का क्या करें?',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
@@ -234,11 +239,15 @@ class _Report extends State<Report> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, true),
-              child: Text(t('Support and discard draft', 'समर्थन दें और ड्राफ़्ट हटाएँ')),
+              child: Text(
+                t('Support and discard draft', 'समर्थन दें और ड्राफ़्ट हटाएँ'),
+              ),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, false),
-              child: Text(t('Support and keep draft', 'समर्थन दें और ड्राफ़्ट रखें')),
+              child: Text(
+                t('Support and keep draft', 'समर्थन दें और ड्राफ़्ट रखें'),
+              ),
             ),
           ],
         ),
@@ -380,444 +389,472 @@ class _Report extends State<Report> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              if (queued)
-                ListTile(
-                  title: Text(
-                    t('Queued on this device', 'इस डिवाइस पर कतार में'),
+                if (queued)
+                  ListTile(
+                    title: Text(
+                      t('Queued on this device', 'इस डिवाइस पर कतार में'),
+                    ),
+                    trailing: TextButton(
+                      onPressed: () {
+                        setState(() => queued = false);
+                        save();
+                      },
+                      child: Text(t('Move to drafts', 'ड्राफ़्ट में रखें')),
+                    ),
                   ),
-                  trailing: TextButton(
-                    onPressed: () {
-                      setState(() => queued = false);
-                      save();
-                    },
-                    child: Text(t('Move to drafts', 'ड्राफ़्ट में रखें')),
-                  ),
-                ),
-              Text(
-                t('What happened?', 'क्या समस्या है?'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 21,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                t(
-                  'As you type, we check for similar reports. Keep personal details out.',
-                  'लिखते समय मिलती-जुलती रिपोर्टें खोजी जाती हैं। निजी जानकारी न लिखें।',
-                ),
-                style: const TextStyle(fontSize: 13, color: muted),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: problemKey,
-                controller: description,
-                minLines: 3,
-                maxLines: 6,
-                maxLength: 2000,
-                decoration: InputDecoration(
-                  labelText: t('Problem (required)', 'समस्या (अनिवार्य)'),
-                  errorText: showErrors && description.text.trim().isEmpty
-                      ? t('Describe the problem', 'समस्या लिखें') : null,
-                  hintText: t(
-                    'For example, the hand pump near the school is broken.',
-                    'जैसे, स्कूल के पास का हैंडपंप खराब है।',
-                  ),
-                  alignLabelWithHint: true,
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  icon: const Icon(Icons.mic),
-                  label: Text(t('Speak instead', 'बोलकर लिखें')),
-                  onPressed: () async {
-                    try {
-                      final voice = await device.invokeMethod<String>(
-                        'voice',
-                        hi ? 'hi-IN' : 'en-IN',
-                      );
-                      if (mounted && voice != null)
-                        description.text = '${description.text} $voice'.trim();
-                    } catch (_) {
-                      if (context.mounted)
-                        message(
-                          context,
-                          t(
-                            'Voice input unavailable. Use your keyboard.',
-                            'आवाज़ उपलब्ध नहीं है। कीबोर्ड का उपयोग करें।',
-                          ),
-                        );
-                    }
-                  },
-                ),
-              ),
-              if (suggestion != null && suggestion != category)
-                ActionChip(
-                  label: Text(
-                    '${t("Suggested", "सुझाव")} · ${label(suggestion!)}',
-                  ),
-                  onPressed: () {
-                    setState(() => category = suggestion!);
-                    changed();
-                  },
-                ),
-              if (matchFailed)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(t('Could not check for similar reports.', 'मिलती शिकायतें नहीं जाँच पाए।')),
-                  trailing: TextButton(
-                    onPressed: suggest,
-                    child: Text(t('Retry', 'फिर कोशिश करें')),
-                  ),
-                ),
-              if (matches.isNotEmpty) ...[
                 Text(
-                  t('Already reported?', 'क्या यह वही समस्या है?'),
+                  t('What happened?', 'क्या समस्या है?'),
                   style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 21,
                   ),
                 ),
-                for (final x in matches)
-                  Card(
-                    color: peach,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (x['before'] == true)
-                            PublicPhoto(
-                              x['ticket'],
-                              thumbnail: true,
-                              key: ValueKey(x['ticket']),
-                            ),
-                          if (x['place'] != null) Text(x['place']),
-                          Text(
-                            x['description'],
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            '${state(x)} · ${x["affected"]} ${t("affected", "प्रभावित")}',
-                          ),
-                          if (!widget.assisted &&
-                              x['mine'] != true &&
-                              x['supported'] != true)
-                            FilledButton.tonal(
-                              onPressed: () => send(x),
-                              child: Text(
-                                t(
-                                  'I have the same issue',
-                                  'मेरी भी यही समस्या है',
-                                ),
-                              ),
-                            ),
-                          if (x['ref'] != null) SelectableText(x['ref']),
-                        ],
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 6),
                 Text(
                   t(
-                    'Different problem? Continue below.',
-                    'अलग समस्या है? नीचे जारी रखें।',
+                    'As you type, we check for similar reports. Keep personal details out.',
+                    'लिखते समय मिलती-जुलती रिपोर्टें खोजी जाती हैं। निजी जानकारी न लिखें।',
                   ),
+                  style: const TextStyle(fontSize: 13, color: muted),
                 ),
-                const SizedBox(height: 16),
-              ],
-              Text(
-                t('Category', 'श्रेणी'),
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final v in {...widget.cats.take(6), category})
-                    ChoiceChip(
-                      avatar: Icon(iconFor(v), size: 18, color: rust),
-                      showCheckmark: false,
-                      label: Text(label(v)),
-                      selected: v == category,
-                      onSelected: (_) {
-                        setState(() => category = v);
-                        changed();
-                      },
+                const SizedBox(height: 10),
+                TextField(
+                  key: problemKey,
+                  controller: description,
+                  minLines: 3,
+                  maxLines: 6,
+                  maxLength: 2000,
+                  decoration: InputDecoration(
+                    labelText: t('Problem (required)', 'समस्या (अनिवार्य)'),
+                    errorText: showErrors && description.text.trim().isEmpty
+                        ? t('Describe the problem', 'समस्या लिखें')
+                        : null,
+                    hintText: t(
+                      'For example, the hand pump near the school is broken.',
+                      'जैसे, स्कूल के पास का हैंडपंप खराब है।',
                     ),
-                  ActionChip(
-                    label: Text(t('More', 'और')),
-                    avatar: const Icon(Icons.expand_more, size: 18),
-                    onPressed: () async {
-                      final v = await showModalBottomSheet<String>(
-                        context: context,
-                        builder: (c) => SafeArea(
-                          child: ListView(
-                            children: [
-                              for (final v in widget.cats)
-                                ListTile(
-                                  leading: Icon(iconFor(v)),
-                                  title: Text(label(v)),
-                                  onTap: () => Navigator.pop(c, v),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                      if (v != null && mounted) {
-                        setState(() => category = v);
-                        changed();
-                      }
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const SizedBox(height: 8),
-              Text(
-                t('Location', 'स्थान'),
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<int>(
-                initialValue: ward,
-                decoration: InputDecoration(
-                  labelText: t('Village', 'गाँव'),
-                  prefixIcon: const Icon(Icons.location_on_outlined),
-                ),
-                isExpanded: true,
-                items: [
-                  for (final w in widget.wards)
-                    DropdownMenuItem<int>(
-                      value: w['id'],
-                      child: Text(village(w['name'])),
-                    ),
-                ],
-                onChanged: (v) {
-                  setState(() => ward = v!);
-                  api.save('location', {'ward': ward});
-                  changed();
-                },
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                key: landmarkKey,
-                controller: landmark,
-                maxLength: 200,
-                decoration: InputDecoration(
-                  labelText: t(
-                    'Landmark (required)',
-                    'पहचान स्थल (अनिवार्य)',
-                  ),
-                  errorText: showErrors && landmark.text.trim().isEmpty
-                      ? t('Enter a nearby landmark', 'पास का पहचान स्थल लिखें') : null,
-                ),
-              ),
-              if (image != null)
-                Image.memory(base64Decode(image!), height: 140),
-              if (image == null)
-                Wrap(
-                  spacing: 10,
-                  children: [
-                    for (final camera in [true, false])
-                      OutlinedButton.icon(
-                        icon: Icon(
-                          camera
-                              ? Icons.camera_alt_outlined
-                              : Icons.photo_outlined,
-                        ),
-                        label: Text(
-                          camera ? t('Camera', 'कैमरा') : t('Gallery', 'गैलरी'),
-                        ),
-                        onPressed: () async {
-                          try {
-                            final result = await pick(
-                              camera ? 'camera' : 'photo',
-                            );
-                            if (mounted && result != null) {
-                              image = result;
-                              consent = false;
-                              changed();
-                            }
-                          } catch (_) {
-                            if (context.mounted)
-                              message(
-                                context,
-                                t('Try another photo', 'दूसरी फ़ोटो चुनें'),
-                              );
-                          }
-                        },
-                      ),
-                  ],
-                )
-              else ...[
-                TextButton(
-                  onPressed: () {
-                    image = null;
-                    consent = false;
-                    changed();
-                  },
-                  child: Text(t('Remove photo', 'फ़ोटो हटाएँ')),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: consent,
-                  onChanged: (v) {
-                    consent = v == true;
-                    changed();
-                  },
-                  title: Text(
-                    t(
-                      'Show this photo after review',
-                      'समीक्षा के बाद फ़ोटो सबको दिखाएँ',
-                    ),
-                  ),
-                  subtitle: Text(
-                    t(
-                      'Avoid faces and private addresses.',
-                      'चेहरे और निजी पते न दिखाएँ।',
-                    ),
+                    alignLabelWithHint: true,
                   ),
                 ),
-              ],
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  t(
-                    'The description and a reviewed landmark may be public. Leave out personal details. Drafts stay on this device.',
-                    'समीक्षा के बाद विवरण और पहचान स्थल दिख सकते हैं। निजी जानकारी न लिखें। ड्राफ़्ट इस डिवाइस पर रहता है।',
-                  ),
-                  style: const TextStyle(color: muted),
-                ),
-              ),
-              if (!queued)
-                ExpansionTile(
-                  maintainState: true,
-                  title: Text(
-                    t('Private callback · optional', 'निजी संपर्क · वैकल्पिक'),
-                  ),
-                  children: [
-                    TextField(
-                      maxLength: 80,
-                      decoration: InputDecoration(labelText: t('Name', 'नाम')),
-                      onChanged: (v) {
-                        caller = v;
-                        if (pendingKey == null) {
-                          key = uuid();
-                        } else {
-                          contactEdited = true;
-                        }
-                        save();
-                      },
-                    ),
-                    TextField(
-                      maxLength: 10,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: t(
-                          'Mobile for admin only',
-                          'केवल व्यवस्थापक के लिए मोबाइल',
-                        ),
-                      ),
-                      onChanged: (v) {
-                        callback = v;
-                        if (pendingKey == null) {
-                          key = uuid();
-                        } else {
-                          contactEdited = true;
-                        }
-                        save();
-                      },
-                    ),
-                  ],
-                ),
-              ExpansionTile(
-                title: Text(
-                  t('Which office can help?', 'किस विभाग से संपर्क करें?'),
-                ),
-                children: [
-                  Text(
-                    t(
-                      'Power faults and bills: electricity office. Land records: Tehsil. Certificates: e-Mitra. This register does not file an official government complaint.',
-                      'बिजली फ़ॉल्ट और बिल के लिए बिजली विभाग, ज़मीन के रिकॉर्ड के लिए तहसील, प्रमाण पत्र के लिए ई-मित्र। यहाँ दर्ज शिकायत सरकारी पोर्टल पर नहीं भेजी जाती।',
-                    ),
-                  ),
-                  TextButton(
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.mic),
+                    label: Text(t('Speak instead', 'बोलकर लिखें')),
                     onPressed: () async {
                       try {
-                        await device.invokeMethod('dial', '181');
+                        final voice = await device.invokeMethod<String>(
+                          'voice',
+                          hi ? 'hi-IN' : 'en-IN',
+                        );
+                        if (mounted && voice != null)
+                          description.text = '${description.text} $voice'
+                              .trim();
                       } catch (_) {
                         if (context.mounted)
                           message(
                             context,
-                            t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
+                            t(
+                              'Voice input unavailable. Use your keyboard.',
+                              'आवाज़ उपलब्ध नहीं है। कीबोर्ड का उपयोग करें।',
+                            ),
                           );
                       }
                     },
-                    child: Text(
-                      t('Rajasthan Sampark · 181', 'राजस्थान संपर्क · 181'),
+                  ),
+                ),
+                if (suggestion != null && suggestion != category)
+                  ActionChip(
+                    label: Text(
+                      '${t("Suggested", "सुझाव")} · ${label(suggestion!)}',
+                    ),
+                    onPressed: () {
+                      setState(() => category = suggestion!);
+                      changed();
+                    },
+                  ),
+                if (matchFailed)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      t(
+                        'Could not check for similar reports.',
+                        'मिलती शिकायतें नहीं जाँच पाए।',
+                      ),
+                    ),
+                    trailing: TextButton(
+                      onPressed: suggest,
+                      child: Text(t('Retry', 'फिर कोशिश करें')),
+                    ),
+                  ),
+                if (matches.isNotEmpty) ...[
+                  Text(
+                    t('Already reported?', 'क्या यह वही समस्या है?'),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  for (final x in matches)
+                    Card(
+                      color: peach,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (x['before'] == true)
+                              PublicPhoto(
+                                x['ticket'],
+                                thumbnail: true,
+                                key: ValueKey(x['ticket']),
+                              ),
+                            if (x['place'] != null) Text(x['place']),
+                            Text(
+                              x['description'],
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '${state(x)} · ${x["affected"]} ${t("affected", "प्रभावित")}',
+                            ),
+                            if (!widget.assisted &&
+                                x['mine'] != true &&
+                                x['supported'] != true)
+                              FilledButton.tonal(
+                                onPressed: () => send(x),
+                                child: Text(
+                                  t(
+                                    'I have the same issue',
+                                    'मेरी भी यही समस्या है',
+                                  ),
+                                ),
+                              ),
+                            if (x['ref'] != null) SelectableText(x['ref']),
+                          ],
+                        ),
+                      ),
+                    ),
+                  Text(
+                    t(
+                      'Different problem? Continue below.',
+                      'अलग समस्या है? नीचे जारी रखें।',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Text(
+                  t('Category', 'श्रेणी'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final v in {...widget.cats.take(6), category})
+                      ChoiceChip(
+                        avatar: Icon(iconFor(v), size: 18, color: rust),
+                        showCheckmark: false,
+                        label: Text(label(v)),
+                        selected: v == category,
+                        onSelected: (_) {
+                          setState(() => category = v);
+                          changed();
+                        },
+                      ),
+                    ActionChip(
+                      label: Text(t('More', 'और')),
+                      avatar: const Icon(Icons.expand_more, size: 18),
+                      onPressed: () async {
+                        final v = await showModalBottomSheet<String>(
+                          context: context,
+                          builder: (c) => SafeArea(
+                            child: ListView(
+                              children: [
+                                for (final v in widget.cats)
+                                  ListTile(
+                                    leading: Icon(iconFor(v)),
+                                    title: Text(label(v)),
+                                    onTap: () => Navigator.pop(c, v),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                        if (v != null && mounted) {
+                          setState(() => category = v);
+                          changed();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const SizedBox(height: 8),
+                Text(
+                  t('Location', 'स्थान'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<int>(
+                  initialValue: ward,
+                  decoration: InputDecoration(
+                    labelText: t('Village', 'गाँव'),
+                    prefixIcon: const Icon(Icons.location_on_outlined),
+                  ),
+                  isExpanded: true,
+                  items: [
+                    for (final w in widget.wards)
+                      DropdownMenuItem<int>(
+                        value: w['id'],
+                        child: Text(village(w['name'])),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    setState(() => ward = v!);
+                    api.save('location', {'ward': ward});
+                    changed();
+                  },
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: landmarkKey,
+                  controller: landmark,
+                  maxLength: 200,
+                  decoration: InputDecoration(
+                    labelText: t(
+                      'Landmark (required)',
+                      'पहचान स्थल (अनिवार्य)',
+                    ),
+                    errorText: showErrors && landmark.text.trim().isEmpty
+                        ? t(
+                            'Enter a nearby landmark',
+                            'पास का पहचान स्थल लिखें',
+                          )
+                        : null,
+                  ),
+                ),
+                if (image != null)
+                  Image.memory(base64Decode(image!), height: 140),
+                if (image == null)
+                  Wrap(
+                    spacing: 10,
+                    children: [
+                      for (final camera in [true, false])
+                        OutlinedButton.icon(
+                          icon: Icon(
+                            camera
+                                ? Icons.camera_alt_outlined
+                                : Icons.photo_outlined,
+                          ),
+                          label: Text(
+                            camera
+                                ? t('Camera', 'कैमरा')
+                                : t('Gallery', 'गैलरी'),
+                          ),
+                          onPressed: () async {
+                            try {
+                              final result = await pick(
+                                camera ? 'camera' : 'photo',
+                              );
+                              if (mounted && result != null) {
+                                image = result;
+                                consent = false;
+                                changed();
+                              }
+                            } catch (_) {
+                              if (context.mounted)
+                                message(
+                                  context,
+                                  t('Try another photo', 'दूसरी फ़ोटो चुनें'),
+                                );
+                            }
+                          },
+                        ),
+                    ],
+                  )
+                else ...[
+                  TextButton(
+                    onPressed: () {
+                      image = null;
+                      consent = false;
+                      changed();
+                    },
+                    child: Text(t('Remove photo', 'फ़ोटो हटाएँ')),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: consent,
+                    onChanged: (v) {
+                      consent = v == true;
+                      changed();
+                    },
+                    title: Text(
+                      t(
+                        'Show this photo after review',
+                        'समीक्षा के बाद फ़ोटो सबको दिखाएँ',
+                      ),
+                    ),
+                    subtitle: Text(
+                      t(
+                        'Avoid faces and private addresses.',
+                        'चेहरे और निजी पते न दिखाएँ।',
+                      ),
                     ),
                   ),
                 ],
-              ),
-              FilledButton(
-                onPressed: busy ? null : () => send(),
-                child: busy
-                    ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Text(supporting
-                                  ? t('Recording support…', 'समर्थन दर्ज हो रहा है…')
-                                  : t('Submitting report…', 'रिपोर्ट भेजी जा रही है…')),
-                            ),
-                          ),
-                        ],
-                      )
-                    : Text(queued
-                        ? t('Review and send', 'जाँचें और भेजें')
-                        : t('Submit report', 'रिपोर्ट भेजें')),
-              ),
-              if (!widget.assisted && !queued)
-                OutlinedButton.icon(
-                  onPressed: queue,
-                  icon: const Icon(Icons.outbox_outlined),
-                  label: Text(
-                    t('Queue for later', 'बाद में भेजने के लिए रखें'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    t(
+                      'The description and a reviewed landmark may be public. Leave out personal details. Drafts stay on this device.',
+                      'समीक्षा के बाद विवरण और पहचान स्थल दिख सकते हैं। निजी जानकारी न लिखें। ड्राफ़्ट इस डिवाइस पर रहता है।',
+                    ),
+                    style: const TextStyle(color: muted),
                   ),
                 ),
-              TextButton(
-                onPressed: () async {
-                  if (!await confirm(
-                        t('Discard draft?', 'ड्राफ़्ट हटाएँ?'),
-                        t(
-                          'Only this report will be removed.',
-                          'केवल यह रिपोर्ट हटेगी।',
+                if (!queued)
+                  ExpansionTile(
+                    maintainState: true,
+                    title: Text(
+                      t(
+                        'Private callback · optional',
+                        'निजी संपर्क · वैकल्पिक',
+                      ),
+                    ),
+                    children: [
+                      TextField(
+                        maxLength: 80,
+                        decoration: InputDecoration(
+                          labelText: t('Name', 'नाम'),
                         ),
-                        t('Discard', 'हटाएँ'),
-                      ) ||
-                      !context.mounted)
-                    return;
-                  finished = true;
-                  api.removeDraft(slot);
-                  Navigator.pop(context);
-                },
-                child: Text(t('Discard draft', 'ड्राफ़्ट हटाएँ')),
-              ),
+                        onChanged: (v) {
+                          caller = v;
+                          if (pendingKey == null) {
+                            key = uuid();
+                          } else {
+                            contactEdited = true;
+                          }
+                          save();
+                        },
+                      ),
+                      TextField(
+                        maxLength: 10,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          labelText: t(
+                            'Mobile for admin only',
+                            'केवल व्यवस्थापक के लिए मोबाइल',
+                          ),
+                        ),
+                        onChanged: (v) {
+                          callback = v;
+                          if (pendingKey == null) {
+                            key = uuid();
+                          } else {
+                            contactEdited = true;
+                          }
+                          save();
+                        },
+                      ),
+                    ],
+                  ),
+                ExpansionTile(
+                  title: Text(
+                    t('Which office can help?', 'किस विभाग से संपर्क करें?'),
+                  ),
+                  children: [
+                    Text(
+                      t(
+                        'Power faults and bills: electricity office. Land records: Tehsil. Certificates: e-Mitra. This register does not file an official government complaint.',
+                        'बिजली फ़ॉल्ट और बिल के लिए बिजली विभाग, ज़मीन के रिकॉर्ड के लिए तहसील, प्रमाण पत्र के लिए ई-मित्र। यहाँ दर्ज शिकायत सरकारी पोर्टल पर नहीं भेजी जाती।',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        try {
+                          await device.invokeMethod('dial', '181');
+                        } catch (_) {
+                          if (context.mounted)
+                            message(
+                              context,
+                              t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
+                            );
+                        }
+                      },
+                      child: Text(
+                        t('Rajasthan Sampark · 181', 'राजस्थान संपर्क · 181'),
+                      ),
+                    ),
+                  ],
+                ),
+                FilledButton(
+                  onPressed: busy ? null : () => send(),
+                  child: busy && ModalRoute.isCurrentOf(context) == true
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  supporting
+                                      ? t(
+                                          'Recording support…',
+                                          'समर्थन दर्ज हो रहा है…',
+                                        )
+                                      : t(
+                                          'Submitting report…',
+                                          'रिपोर्ट भेजी जा रही है…',
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          queued
+                              ? t('Review and send', 'जाँचें और भेजें')
+                              : t('Submit report', 'रिपोर्ट भेजें'),
+                        ),
+                ),
+                if (!widget.assisted && !queued)
+                  OutlinedButton.icon(
+                    onPressed: queue,
+                    icon: const Icon(Icons.outbox_outlined),
+                    label: Text(
+                      t('Queue for later', 'बाद में भेजने के लिए रखें'),
+                    ),
+                  ),
+                TextButton(
+                  onPressed: () async {
+                    if (!await confirm(
+                          t('Discard draft?', 'ड्राफ़्ट हटाएँ?'),
+                          t(
+                            'Only this report will be removed.',
+                            'केवल यह रिपोर्ट हटेगी।',
+                          ),
+                          t('Discard', 'हटाएँ'),
+                        ) ||
+                        !context.mounted)
+                      return;
+                    finished = true;
+                    api.removeDraft(slot);
+                    Navigator.pop(context);
+                  },
+                  child: Text(t('Discard draft', 'ड्राफ़्ट हटाएँ')),
+                ),
               ],
             ),
           ),

@@ -21,7 +21,12 @@ class ReviewClient extends LocalClient {
     if (action == 'match') {
       return {
         'items': [
-          {'ticket': 'internal', 'ref': 'AG-67', 'description': 'School tap', 'affected': 2},
+          {
+            'ticket': 'internal',
+            'ref': 'AG-67',
+            'description': 'School tap',
+            'affected': 2,
+          },
         ],
       };
     }
@@ -29,8 +34,14 @@ class ReviewClient extends LocalClient {
       return {
         'counts': [],
         'items': [
-          {'id': 'demo', 'kind': 'lost', 'place': '', 'detail': '',
-           'title': 'Bag', 'created': '2026-01-01T00:00:00Z'},
+          {
+            'id': 'demo',
+            'kind': 'lost',
+            'place': '',
+            'detail': '',
+            'title': 'Bag',
+            'created': '2026-01-01T00:00:00Z',
+          },
         ],
       };
     }
@@ -51,14 +62,16 @@ void main() {
   });
 
   Future<void> form(WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Report(wards, ['water'], false, 'draft'),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(home: Report(wards, ['water'], false, 'draft')),
+    );
     await tester.pumpAndSettle();
   }
 
   for (final keep in [true, false]) {
-    testWidgets('support uses the public reference and respects keep=$keep', (tester) async {
+    testWidgets('support uses the public reference and respects keep=$keep', (
+      tester,
+    ) async {
       client.saveDraft('draft-other', {'description': 'Other'}, false);
       await form(tester);
       await tester.enterText(find.byType(TextField).first, 'Tap broken');
@@ -69,12 +82,18 @@ void main() {
       expect(client.supported, isNull);
       expect(client.read('draft')['description'], 'Tap broken');
       await tap(tester, 'I have the same issue');
-      await tap(tester, keep ? 'Support and keep draft' : 'Support and discard draft');
+      await tap(
+        tester,
+        keep ? 'Support and keep draft' : 'Support and discard draft',
+      );
       expect(client.supported, 'internal');
       expect(client.read('draft').isNotEmpty, keep);
       expect(client.read('draft-other')['description'], 'Other');
       final receipt = tester.widget<SelectableText>(
-        find.descendant(of: find.byType(AlertDialog), matching: find.byType(SelectableText)),
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(SelectableText),
+        ),
       );
       expect(receipt.data, startsWith('AG-67'));
       expect(receipt.data, isNot(contains('internal')));
@@ -113,7 +132,9 @@ void main() {
 
   testWidgets('offline board does not imply zero donors', (tester) async {
     client.offline = true;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Board('blood', false, () {}))));
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: Board('blood', false, () {}))),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Could not load the board.'), findsOneWidget);
     expect(find.byType(Chip), findsNothing);
@@ -122,7 +143,9 @@ void main() {
   });
 
   testWidgets('empty filtered board offers a return to all', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Board('lost', false, () {}))));
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: Board('lost', false, () {}))),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Found'));
     await tester.pumpAndSettle();
@@ -141,7 +164,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('switching language updates Material and keeps navigation', (tester) async {
+  testWidgets('switching language updates Material and keeps navigation', (
+    tester,
+  ) async {
     await home(tester);
     await tester.pumpWidget(const SizedBox());
     appLocale.value = const Locale('en');
@@ -151,15 +176,31 @@ void main() {
     expect(find.byTooltip('Report a problem'), findsOneWidget);
     await tap(tester, 'हिन्दी');
     expect(find.byTooltip('समस्या दर्ज करें'), findsOneWidget);
-    expect(Localizations.localeOf(tester.element(find.byType(Home))).languageCode, 'hi');
+    expect(
+      Localizations.localeOf(tester.element(find.byType(Home))).languageCode,
+      'hi',
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('service failure remains visible until a successful retry', (tester) async {
+  testWidgets('service failure remains visible until a successful retry', (
+    tester,
+  ) async {
     client.offline = true;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: Services(false, () {}, initial: 'notice', onSelect: (_) {}, back: () {}, openWard: (_) {}),
-    )));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Services(
+            false,
+            () {},
+            initial: 'notice',
+            onSelect: (_) {},
+            back: () {},
+            openWard: (_) {},
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('No entries yet'), findsNothing);
     expect(find.text('Could not load this service.'), findsOneWidget);
@@ -170,19 +211,24 @@ void main() {
   });
 
   for (final hindi in [true, false]) {
-    testWidgets('large text shortcuts and feed at 320dp Hindi=$hindi', (tester) async {
+    testWidgets('large text shortcuts and feed at 320dp Hindi=$hindi', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(320, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       client.count = 2;
       hi = hindi;
-      await tester.pumpWidget(MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)),
-          child: child!,
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.6)),
+            child: child!,
+          ),
+          home: const Home(),
         ),
-        home: const Home(),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.byType(ServiceIcon), findsNWidgets(5));
       expect(find.text('Report 2'), findsOneWidget);
@@ -190,5 +236,4 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
-
 }

@@ -878,10 +878,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.notifications_none_rounded, color: muted, size: 40),
+                            const Icon(
+                              Icons.notifications_none_rounded,
+                              color: muted,
+                              size: 40,
+                            ),
                             const SizedBox(height: 12),
-                            Text(t('No notifications', 'कोई सूचना नहीं'),
-                                textAlign: TextAlign.center),
+                            Text(
+                              t('No notifications', 'कोई सूचना नहीं'),
+                              textAlign: TextAlign.center,
+                            ),
                           ],
                         ),
                       ),
@@ -919,8 +925,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                           context: context,
                           builder: (c) => AlertDialog(
                             scrollable: true,
-                            title: Text(t('Clear notifications?', 'सूचनाएँ हटाएँ?')),
-                            content: Text(t('This cannot be undone.', 'हटाई गई सूचनाएँ वापस नहीं आएँगी।')),
+                            title: Text(
+                              t('Clear notifications?', 'सूचनाएँ हटाएँ?'),
+                            ),
+                            content: Text(
+                              t(
+                                'This cannot be undone.',
+                                'हटाई गई सूचनाएँ वापस नहीं आएँगी।',
+                              ),
+                            ),
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(c, false),
@@ -1188,8 +1201,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       onPressed: () => load(),
                       child: Text(
                         offline
-                            ? t('Offline · Tap to retry', 'ऑफ़लाइन · फिर कोशिश करें')
-                            : t('Request failed · Tap to retry', 'अनुरोध विफल · फिर कोशिश करें'),
+                            ? t(
+                                'Offline · Tap to retry',
+                                'ऑफ़लाइन · फिर कोशिश करें',
+                              )
+                            : t(
+                                'Request failed · Tap to retry',
+                                'अनुरोध विफल · फिर कोशिश करें',
+                              ),
                       ),
                     ),
                   ),
@@ -1228,7 +1247,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       ),
                     ),
                 if (items.isEmpty &&
-                    !busy && !failed &&
+                    !busy &&
+                    !failed &&
                     !(tab == 0 &&
                         !admin &&
                         search.isEmpty &&
@@ -1473,16 +1493,27 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: color.withAlpha(22),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(state(x), style: TextStyle(
-                      color: color, fontSize: 13, fontWeight: FontWeight.w700,
-                    )),
+                    child: Text(
+                      state(x),
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                  Text(label(x['category']), style: const TextStyle(color: muted)),
+                  Text(
+                    label(x['category']),
+                    style: const TextStyle(color: muted),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -1490,12 +1521,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 x['description'],
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 18, height: 1.35, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 18,
+                  height: 1.35,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
-                [village(x['village']), x['place']].whereType<String>()
-                    .where((s) => s.isNotEmpty).join(' · '),
+                [
+                  village(x['village']),
+                  x['place'],
+                ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
@@ -1565,18 +1602,20 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       ),
                     )
                   else
-                    Flexible(child: TextButton(
-                      onPressed: () => detail(x),
-                      child: Text(
-                        admin && x['visibility'] == 'PENDING_REVIEW'
-                            ? t('Review', 'समीक्षा करें')
-                            : tab == 1 && !admin
-                            ? t('Track status', 'स्थिति देखें')
-                            : x['supported'] == true
-                            ? t('Supported ✓', 'समर्थित ✓')
-                            : t('Details →', 'विवरण →'),
+                    Flexible(
+                      child: TextButton(
+                        onPressed: () => detail(x),
+                        child: Text(
+                          admin && x['visibility'] == 'PENDING_REVIEW'
+                              ? t('Review', 'समीक्षा करें')
+                              : tab == 1 && !admin
+                              ? t('Track status', 'स्थिति देखें')
+                              : x['supported'] == true
+                              ? t('Supported ✓', 'समर्थित ✓')
+                              : t('Details →', 'विवरण →'),
+                        ),
                       ),
-                    )),
+                    ),
                 ],
               ),
             ],

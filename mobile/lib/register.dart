@@ -123,50 +123,60 @@ extension RegisterWidgets on _Home {
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Column(
         children: [
-          LayoutBuilder(builder: (context, bounds) {
-            final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
-            final capacity = (bounds.maxWidth / (64 * scale)).floor();
-            final columns = capacity >= 5 ? 5 : capacity.clamp(1, 3);
-            return Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-              for (final link in [
-                ('blood', Icons.bloodtype_outlined, t('Donors', 'रक्तदाता')),
-                ('contact', Icons.call_outlined, t('Contacts', 'संपर्क')),
-                ('notice', Icons.campaign_outlined, t('Notices', 'सूचना')),
-                (
-                  'scheme',
-                  Icons.account_balance_outlined,
-                  t('Schemes', 'योजनाएँ'),
-                ),
-                ('voter', Icons.how_to_vote_outlined, t('Voter slip', 'पर्ची')),
-              ])
-                SizedBox(
-                  width: bounds.maxWidth / columns,
-                  child: InkWell(
-                    onTap: () => service(link.$1),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      child: Column(
-                        children: [
-                          ServiceIcon(link.$1, link.$2),
-                          const SizedBox(height: 7),
-                          Text(
-                            link.$3,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+              final capacity = (bounds.maxWidth / (64 * scale)).floor();
+              final columns = capacity >= 5 ? 5 : capacity.clamp(1, 3);
+              return Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final link in [
+                    (
+                      'blood',
+                      Icons.bloodtype_outlined,
+                      t('Donors', 'रक्तदाता'),
+                    ),
+                    ('contact', Icons.call_outlined, t('Contacts', 'संपर्क')),
+                    ('notice', Icons.campaign_outlined, t('Notices', 'सूचना')),
+                    (
+                      'scheme',
+                      Icons.account_balance_outlined,
+                      t('Schemes', 'योजनाएँ'),
+                    ),
+                    (
+                      'voter',
+                      Icons.how_to_vote_outlined,
+                      t('Voter slip', 'पर्ची'),
+                    ),
+                  ])
+                    SizedBox(
+                      width: bounds.maxWidth / columns,
+                      child: InkWell(
+                        onTap: () => service(link.$1),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Column(
+                            children: [
+                              ServiceIcon(link.$1, link.$2),
+                              const SizedBox(height: 7),
+                              Text(
+                                link.$3,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-            ],
-            );
-          }),
+                ],
+              );
+            },
+          ),
           if (notice != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -205,117 +215,131 @@ extension RegisterWidgets on _Home {
 
   Widget filters() {
     final options = [
-                (null, t('All', 'सभी')),
-                ('SUBMITTED', t('Open', 'दर्ज')),
-                ('IN_PROGRESS', t('In progress', 'काम जारी')),
-                ('RESOLVED', t('Resolved', 'हल हुईं')),
-                ('late', t('Overdue', 'देरी')),
-                ('referred', t('Referred', 'विभाग को भेजा')),
-                ('shared', t('Multiple people', 'अधिक लोग')),
-                ('photos', t('Before & after', 'पहले और बाद')),
-              ];
-    final count = (filter == null ? 0 : 1) + (area == null ? 0 : 1) + (onlyMine ? 1 : 0);
+      (null, t('All', 'सभी')),
+      ('SUBMITTED', t('Open', 'दर्ज')),
+      ('IN_PROGRESS', t('In progress', 'काम जारी')),
+      ('RESOLVED', t('Resolved', 'हल हुईं')),
+      ('late', t('Overdue', 'देरी')),
+      ('referred', t('Referred', 'विभाग को भेजा')),
+      ('shared', t('Multiple people', 'अधिक लोग')),
+      ('photos', t('Before & after', 'पहले और बाद')),
+    ];
+    final count =
+        (filter == null ? 0 : 1) + (area == null ? 0 : 1) + (onlyMine ? 1 : 0);
     return Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    child: Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: canvas,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: line),
-                ),
-                child: DropdownButton<int>(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  underline: const SizedBox.shrink(),
-                  value: area ?? 0,
-                  isExpanded: true,
-                  items: [
-                    DropdownMenuItem(
-                      value: 0,
-                      child: Text(t('All villages', 'सभी गाँव')),
-                    ),
-                    for (final w in wards)
-                      DropdownMenuItem<int>(
-                        value: w['id'],
-                        child: Text(village(w['name'])),
-                      ),
-                  ],
-                  onChanged: (v) => register(
-                    ward: v == 0 ? null : v,
-                    stage: filter,
-                    mine: onlyMine,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilterChip(
-              label: Text(t('Mine', 'मेरी रिपोर्ट')),
-              selected: onlyMine,
-              onSelected: (v) => register(mine: v, ward: area, stage: filter),
-            ),
-          ],
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: const Icon(Icons.tune),
-            label: Text('${t("Filters", "फ़िल्टर")} ($count)'),
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              useSafeArea: true,
-              builder: (sheet) => SafeArea(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final option in options)
-                      ListTile(
-                        title: Text(option.$2),
-                        selected: option.$1 == filter,
-                        trailing: option.$1 == filter ? const Icon(Icons.check) : null,
-                        onTap: () {
-                          Navigator.pop(sheet);
-                          register(stage: option.$1, ward: area, mine: onlyMine);
-                        },
-                      ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(sheet);
-                        register();
-                      },
-                      child: Text(t('Clear all filters', 'सभी फ़िल्टर हटाएँ')),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
+        children: [
+          Row(
             children: [
-              for (final option in options)
-                Padding(
-                  padding: const EdgeInsets.only(right: 7),
-                  child: ChoiceChip(
-                    showCheckmark: false,
-                    label: Text(option.$2),
-                    selected: filter == option.$1,
-                    onSelected: (_) =>
-                        register(stage: option.$1, ward: area, mine: onlyMine),
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: canvas,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: line),
+                  ),
+                  child: DropdownButton<int>(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    underline: const SizedBox.shrink(),
+                    value: area ?? 0,
+                    isExpanded: true,
+                    items: [
+                      DropdownMenuItem(
+                        value: 0,
+                        child: Text(t('All villages', 'सभी गाँव')),
+                      ),
+                      for (final w in wards)
+                        DropdownMenuItem<int>(
+                          value: w['id'],
+                          child: Text(village(w['name'])),
+                        ),
+                    ],
+                    onChanged: (v) => register(
+                      ward: v == 0 ? null : v,
+                      stage: filter,
+                      mine: onlyMine,
+                    ),
                   ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              FilterChip(
+                label: Text(t('Mine', 'मेरी रिपोर्ट')),
+                selected: onlyMine,
+                onSelected: (v) => register(mine: v, ward: area, stage: filter),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 10),
-      ],
-    ),
-  );
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.tune),
+              label: Text('${t("Filters", "फ़िल्टर")} ($count)'),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                useSafeArea: true,
+                builder: (sheet) => SafeArea(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final option in options)
+                          ListTile(
+                            title: Text(option.$2),
+                            selected: option.$1 == filter,
+                            trailing: option.$1 == filter
+                                ? const Icon(Icons.check)
+                                : null,
+                            onTap: () {
+                              Navigator.pop(sheet);
+                              register(
+                                stage: option.$1,
+                                ward: area,
+                                mine: onlyMine,
+                              );
+                            },
+                          ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(sheet);
+                            register();
+                          },
+                          child: Text(
+                            t('Clear all filters', 'सभी फ़िल्टर हटाएँ'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final option in options)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(option.$2),
+                      selected: filter == option.$1,
+                      onSelected: (_) => register(
+                        stage: option.$1,
+                        ward: area,
+                        mine: onlyMine,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ),
+    );
   }
 }

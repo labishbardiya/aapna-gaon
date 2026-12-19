@@ -378,9 +378,17 @@ class _Board extends State<Board> {
           if (failedAppend != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(loaded
-                  ? t('Update failed. Showing earlier results.', 'नई जानकारी नहीं मिली। पुराने नतीजे दिख रहे हैं।')
-                  : t('Could not load the board.', 'बोर्ड की जानकारी नहीं मिली।')),
+              title: Text(
+                loaded
+                    ? t(
+                        'Update failed. Showing earlier results.',
+                        'नई जानकारी नहीं मिली। पुराने नतीजे दिख रहे हैं।',
+                      )
+                    : t(
+                        'Could not load the board.',
+                        'बोर्ड की जानकारी नहीं मिली।',
+                      ),
+              ),
               trailing: TextButton(
                 onPressed: busy ? null : () => load(failedAppend!),
                 child: Text(t('Retry', 'फिर कोशिश करें')),
@@ -438,9 +446,17 @@ class _Board extends State<Board> {
             if (filter != 'all')
               Column(
                 children: [
-                  Text(more
-                      ? t('No matches on these pages. Load more below.', 'इन पन्नों पर मिलान नहीं मिला। नीचे और देखें।')
-                      : t('No entries match this filter.', 'इस फ़िल्टर में कोई जानकारी नहीं है।')),
+                  Text(
+                    more
+                        ? t(
+                            'No matches on these pages. Load more below.',
+                            'इन पन्नों पर मिलान नहीं मिला। नीचे और देखें।',
+                          )
+                        : t(
+                            'No entries match this filter.',
+                            'इस फ़िल्टर में कोई जानकारी नहीं है।',
+                          ),
+                  ),
                   TextButton(
                     onPressed: () => setState(() => filter = 'all'),
                     child: Text(t('Show all', 'सभी दिखाएँ')),
