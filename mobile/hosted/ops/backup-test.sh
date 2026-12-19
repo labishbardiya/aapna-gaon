@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+unset PGSERVICE PGDATABASE PGHOSTADDR PGOPTIONS
+export PGHOST=$(mktemp -d /tmp/gaon.XXXXXXXX) PGUSER=postgres PGPORT=55487
+export PGSERVICEFILE="$PGHOST/service"
+initdb -D "$PGHOST/data" -U postgres -A trust >/dev/null
+cleanup(){
+  pg_ctl -D "$PGHOST/data" -m fast stop || return
+  if [[ "$PGHOST" == /tmp/gaon.???????? ]]; then rm -rf -- "$PGHOST"; fi
+}
+trap cleanup EXIT
+pg_ctl -D "$PGHOST/data" -l "$PGHOST/log" -o "-k $PGHOST -h '' -p $PGPORT" start
+for d in pilot gaon_restore_drill; do createdb "$d"; printf '[%s]\ndbname=%s\nhost=%s\nport=%s\n' "$d" "$d" "$PGHOST" "$PGPORT" >>"$PGSERVICEFILE"; done
+export GNUPGHOME="$PGHOST/gpg" BACKUP_DIR="$PGHOST/archives" PGSERVICE=pilot
+mkdir -m700 "$GNUPGHOME"
+gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key 'Test only <fixture@example.test>' rsa2048 encr 1d
+export RECIPIENT=$(gpg --list-keys --with-colons |awk -F: '/^fpr/{print $10;exit}')
+psql -X -v ON_ERROR_STOP=1 -c "create schema gaon_trial_01; create table gaon_trial_01.reports(id int primary key,owner_key text); create table gaon_trial_01.report_support(report_id int references gaon_trial_01.reports,reporter_key text); insert into gaon_trial_01.reports values (42,'synthetic1'); insert into gaon_trial_01.report_support values(42,'synthetic2'); create table public.sentinel(i int)"
+archive=$(bash hosted/ops/backup.sh)
+export PGSERVICE=gaon_restore_drill
+bash hosted/ops/restore.sh "$BACKUP_DIR/$archive"
+test "$(psql -XAtc "select owner_key,reporter_key,to_regclass('public.sentinel') is null from gaon_trial_01.reports r join gaon_trial_01.report_support s on r.id=s.report_id")" = 'synthetic1|synthetic2|t'
+if bash hosted/ops/restore.sh "$BACKUP_DIR/$archive"; then exit 1; fi
+echo PASS
