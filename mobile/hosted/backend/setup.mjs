@@ -19,6 +19,7 @@ try {
     await db.query(readFileSync('register.sql', 'utf8'));
   if (!(await db.query("select to_regclass('gaon_trial_01.community_board') present")).rows[0].present)
     await db.query(readFileSync('community.sql', 'utf8'));
+  await db.query(readFileSync('audit.sql','utf8'));
   await db.query(readFileSync('offers.sql','utf8'));
   await db.query(readFileSync('receipts.sql', 'utf8'));
   await db.query(readFileSync('outbox.sql', 'utf8'));

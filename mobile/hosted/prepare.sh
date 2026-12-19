@@ -24,3 +24,4 @@ sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' "$root/supabase/migrati
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190001_blood_receipts.sql" >receipts.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190002_alert_outbox.sql" >outbox.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190004_blood_offers.sql" >offers.sql
+sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190005_admin_audit.sql" >audit.sql

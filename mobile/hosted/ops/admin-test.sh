@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+unset PGSERVICE PGHOSTADDR PGOPTIONS
+base=$PWD
+export PGHOST=$(mktemp -d /tmp/gaon.XXXXXXXX) PGUSER=postgres PGPORT=55587 PGDATABASE=postgres
+initdb -D "$PGHOST/data" -U postgres -A trust -E UTF8 --locale=C >/dev/null
+cleanup(){
+  pg_ctl -D "$PGHOST/data" -m fast stop || return
+  if [[ "$PGHOST" == /tmp/gaon.???????? ]]; then rm -rf -- "$PGHOST"; fi
+}
+trap cleanup EXIT
+pg_ctl -D "$PGHOST/data" -l "$PGHOST/log" -o "-k $PGHOST -h '' -p $PGPORT" start
+export DATABASE_URL="postgresql://postgres@localhost:$PGPORT/postgres?host=$PGHOST"
+export RECEIPT_SECRET=$(openssl rand -hex 32)
+mkdir "$PGHOST/build"
+openssl genpkey -algorithm ED25519 -out "$PGHOST/test.pem"
+bash hosted/prepare.sh "$PGHOST/build" "$PGHOST/test.pem"
+ln -s "$base/../node_modules" "$PGHOST/build/node_modules"
+export OPS="$base/hosted"
+cd "$PGHOST/build"
+node setup.mjs
+node setup.mjs
+node --input-type=module <<'JS'
+import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import {login,admin} from './pilot-session.mjs';
+const db=new pg.Client({connectionString:process.env.DATABASE_URL});
+await db.connect();
+const run=(file,...args)=>execFileSync(process.execPath,[process.env.OPS+'/'+file+'.mjs',...args]);
+const first=randomUUID(),second=randomUUID();
+const signIn=async file=>'Bearer '+(await login(db,{email:'admin@pilot.local',password:readFileSync(file,'utf8')})).token;
+for(const id of [first,second]) {
+  run('owner','--create',id);
+  run('admin','create',id,id);
+}
+const one=await signIn(first),two=await signIn(second);
+assert.equal(await admin(db,one),first);
+assert.equal(await admin(db,two),second);
+run('owner','--create','replacement');
+run('admin','rotate',first,'replacement');
+await assert.rejects(admin(db,one));
+await assert.rejects(signIn(first));
+const next=await signIn('replacement');
+run('admin','revoke',first);
+await assert.rejects(admin(db,next));
+await assert.rejects(signIn('replacement'));
+assert.equal(await admin(db,two),second);
+await db.query("update gaon_trial_01.mobile_sessions set expires_at=now()-interval '1 second'");
+await assert.rejects(admin(db,two));
+await db.end();
+console.log('Admin separation, rotation, revocation and expiry passed');
+JS

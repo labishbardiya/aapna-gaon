@@ -323,6 +323,12 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const {Client}=await import('pg');
   const clock=new Client({connectionString:process.env.DATABASE_URL});
   await clock.connect();
+  const audit = (await clock.query('select * from mysociety.admin_audit')).rows;
+  assert.ok(audit.some(a=>a.action==='approve' && a.actor && a.target));
+  assert.ok(audit.some(a=>a.action==='boardAdmin' && a.actor));
+  assert.equal(audit.filter(a=>a.action==='shareOffer' && a.target===pair.offer && a.actor).length,1);
+  assert.equal(audit.filter(a=>a.action==='matchContact' && a.target===pair.offer).length,2);
+  assert.doesNotMatch(JSON.stringify(audit),/8888888888|9999999999|Private person/);
   try {
     const migrate = await readFile('supabase/migrations/202612190003_public_description.sql','utf8');
     await clock.query('begin');
