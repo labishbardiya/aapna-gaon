@@ -10,6 +10,7 @@
     "test": "node --test mobile/hosted/*.test.mjs && bash mobile/pilot.sh test"
   },
   "dependencies": {
+    "@supabase/storage-js": "2.120.1",
     "pg": "8.23.1",
     "sharp": "0.35.5",
     "zod": "4.6.7"
