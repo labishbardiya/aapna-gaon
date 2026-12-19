@@ -77,3 +77,33 @@ It reports elapsed seconds including initialization and fails above two hours.
 Record the result. An interrupted host or failed shutdown can leave private
 data in /tmp, so destroy the disposable volume after the drill. This does
 not time DNS changes, role grants or application cutover.
+
+## Scheduled Azure Container Apps job
+
+A Consumption job in a WorkloadProfiles environment can run the same snapshot
+and checkpoint scripts without maintaining a Linux VM. Use a separate private
+storage account with shared keys and public blob access disabled. Create a
+production container with 14 days of immutability and a lifecycle rule that
+deletes block blobs with prefix `production/gaon-` after 14 days. An unlocked
+retention policy still permits an operator to change it. Scope Storage Blob
+Data Contributor for the job's managed identity to this container. Give the
+recovery operator Storage Blob Data Reader.
+
+Use a disposable Linux replica with PostgreSQL 18 clients, Python 3, CA
+certificates, Bash, GNU find and GnuPG. The job runs at `15 2 * * *` UTC with
+two retries, one replica, a 20 minute timeout and no persistent volume.
+Bundle azure-backup.sh, backup.sh and backup-checkpoint.sql in a new directory
+alongside the operator-verified public key key.asc and a libpq service file
+named service. Use a direct endpoint, verify-full with the OS trust store,
+and a role restricted to usage and select on the village schema, tables and
+sequences. Set its default transaction mode to read only. Recheck grants
+whenever a migration adds tables. Inject PGPASSWORD from the job secret,
+BACKUP_ACCOUNT from the storage account name and EXPECTED_BINDING from the
+dedicated village/environment/project tuple. Keep the private key off the job.
+
+Run `bash azure-backup.sh` once per replica. Verify a manual execution before
+relying on the schedule. Blob uploads use the managed identity over HTTPS.
+Each write requires an unused name. The dump is published after the checkpoint.
+Ignore incomplete pairs and investigate the job if either file is missing.
+Download both matching files with operator credentials and run the timed
+restore rehearsal above. Alert on failed executions and missing backups.
