@@ -173,14 +173,24 @@ class _Report extends State<Report> {
       ) ==
       true;
 
+  final problemKey = GlobalKey(), landmarkKey = GlobalKey();
+  bool showErrors = false;
+
+  bool validateReport() {
+    final first = description.text.trim().isEmpty
+        ? problemKey
+        : landmark.text.trim().isEmpty ? landmarkKey : null;
+    if (first == null) return true;
+    setState(() => showErrors = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final field = first.currentContext;
+      if (mounted && field != null) Scrollable.ensureVisible(field, alignment: .2);
+    });
+    return false;
+  }
+
   Future<void> queue() async {
-    if (description.text.trim().isEmpty || landmark.text.trim().isEmpty) {
-      message(
-        context,
-        t('Add the problem and a landmark', 'समस्या और पहचान स्थल लिखें'),
-      );
-      return;
-    }
+    if (!validateReport()) return;
     if (!await confirm(
           t('Queue this report?', 'रिपोर्ट कतार में रखें?'),
           t(
@@ -205,14 +215,7 @@ class _Report extends State<Report> {
       message(context, t('Enter a 10 digit number', '10 अंकों का नंबर भरें'));
       return;
     }
-    if (ticket == null &&
-        (description.text.trim().isEmpty || landmark.text.trim().isEmpty)) {
-      message(
-        context,
-        t('Add the problem and a landmark', 'समस्या और पहचान स्थल लिखें'),
-      );
-      return;
-    }
+    if (ticket == null && !validateReport()) return;
     var discard = ticket == null;
     if (ticket != null) {
       final choice = await showDialog<bool>(
@@ -372,9 +375,11 @@ class _Report extends State<Report> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: AbsorbPointer(
           absorbing: busy,
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(18),
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               if (queued)
                 ListTile(
                   title: Text(
@@ -405,11 +410,15 @@ class _Report extends State<Report> {
               ),
               const SizedBox(height: 10),
               TextField(
+                key: problemKey,
                 controller: description,
                 minLines: 3,
                 maxLines: 6,
                 maxLength: 2000,
                 decoration: InputDecoration(
+                  labelText: t('Problem (required)', 'समस्या (अनिवार्य)'),
+                  errorText: showErrors && description.text.trim().isEmpty
+                      ? t('Describe the problem', 'समस्या लिखें') : null,
                   hintText: t(
                     'For example, the hand pump near the school is broken.',
                     'जैसे, स्कूल के पास का हैंडपंप खराब है।',
@@ -599,13 +608,16 @@ class _Report extends State<Report> {
               ),
               const SizedBox(height: 14),
               TextField(
+                key: landmarkKey,
                 controller: landmark,
                 maxLength: 200,
                 decoration: InputDecoration(
                   labelText: t(
-                    'Landmark for review',
-                    'पास का पहचान स्थल (समीक्षा हेतु)',
+                    'Landmark (required)',
+                    'पहचान स्थल (अनिवार्य)',
                   ),
+                  errorText: showErrors && landmark.text.trim().isEmpty
+                      ? t('Enter a nearby landmark', 'पास का पहचान स्थल लिखें') : null,
                 ),
               ),
               if (image != null)
@@ -806,7 +818,8 @@ class _Report extends State<Report> {
                 },
                 child: Text(t('Discard draft', 'ड्राफ़्ट हटाएँ')),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
