@@ -52,28 +52,45 @@ class _Board extends State<Board> {
     load();
   }
 
-  Future<void> load([bool append = false]) async {
+  int generation = 0, nextOffset = 0;
+  Future<void> refreshVisible() async {
+    if (!busy) await load(false, true);
+  }
+
+  Future<void> load([bool append = false, bool background = false]) async {
+    if (append && busy) return;
+    final request = ++generation;
+    bool current() => mounted && generation == request;
     setState(() => busy = true);
     try {
-      final data = await api.call(widget.admin ? 'boardAdmin' : 'board', {
-        'section': widget.section,
-        'offset': append ? items.length : 0,
-      });
+      final page = await _pages(
+        widget.admin ? 'boardAdmin' : 'board',
+        {'section': widget.section},
+        append ? nextOffset : 0,
+        nextOffset,
+        current,
+      );
+      if (!current()) return;
       final old = blood || append
           ? legacy
           : (await api.call('village', {'kind': 'lost'}))['items'];
-      if (mounted)
-        setState(() {
-          items = [if (append) ...items, ...data['items']];
-          counts = data['counts'];
-          more = data['items'].length == 30;
-          legacy = old;
-          if (blood) expire();
-        });
+      if (!current()) return;
+      final seen = <dynamic>{};
+      setState(() {
+        items = [
+          for (final row in [if (append) ...items, ...page.rows])
+            if (seen.add(row['id'])) row,
+        ];
+        counts = page.first['counts'];
+        nextOffset = page.next;
+        more = page.more;
+        legacy = old;
+        if (blood) expire();
+      });
     } catch (e) {
-      if (mounted) message(context, e);
+      if (current() && !background) message(context, e);
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (current()) setState(() => busy = false);
     }
   }
 
@@ -145,154 +162,153 @@ class _Board extends State<Board> {
   @override
   Widget build(BuildContext context) {
     final choices = blood ? ['need', 'donor'] : ['lost', 'found'];
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Row(
-          children: [
-            BackButton(onPressed: widget.back),
-            Expanded(
-              child: Text(
-                blood
-                    ? t('Blood donors', 'रक्तदाता')
-                    : t('Lost & found', 'खोया पाया'),
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
+    return RefreshIndicator(
+      onRefresh: () => load(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              BackButton(onPressed: widget.back),
+              Expanded(
+                child: Text(
+                  blood
+                      ? t('Blood donors', 'रक्तदाता')
+                      : t('Lost & found', 'खोया पाया'),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
+            ],
+          ),
+          if (blood)
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final g in groups)
+                  Chip(
+                    label: Text(
+                      '$g  ·  ${counts.where((x) => x["name"] == g).firstOrNull?["total"] ?? 0}',
+                    ),
+                  ),
+              ],
             ),
-            IconButton(
-              onPressed: busy ? null : () => load(),
-              icon: const Icon(Icons.refresh),
-              tooltip: t('Refresh', 'फिर देखें'),
+          Text(
+            blood
+                ? t(
+                    'Blood requests appear immediately. Register as a donor so the Panchayat can contact you.',
+                    'खून की ज़रूरत तुरंत दिखाई जाती है। मदद के लिए रक्तदाता बनें ताकि पंचायत आपसे संपर्क कर सके।',
+                  )
+                : t(
+                    'Contact the Panchayat to claim an item. Only the admin sees contact numbers.',
+                    'वस्तु के लिए पंचायत से संपर्क करें। फ़ोन नंबर सिर्फ़ व्यवस्थापक देखेंगे।',
+                  ),
+          ),
+          const SizedBox(height: 12),
+          if (!widget.admin)
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final c in choices)
+                  FilledButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: Text(boardLabel(c)),
+                    onPressed: () => add(c),
+                  ),
+              ],
             ),
-          ],
-        ),
-        if (blood)
           Wrap(
             spacing: 6,
             children: [
-              for (final g in groups)
-                Chip(
-                  label: Text(
-                    '$g  ·  ${counts.where((x) => x["name"] == g).firstOrNull?["total"] ?? 0}',
-                  ),
-                ),
-            ],
-          ),
-        Text(
-          blood
-              ? t(
-                  'Blood requests appear immediately. Register as a donor so the Panchayat can contact you.',
-                  'खून की ज़रूरत तुरंत दिखाई जाती है। मदद के लिए रक्तदाता बनें ताकि पंचायत आपसे संपर्क कर सके।',
-                )
-              : t(
-                  'Contact the Panchayat to claim an item. Only the admin sees contact numbers.',
-                  'वस्तु के लिए पंचायत से संपर्क करें। फ़ोन नंबर सिर्फ़ व्यवस्थापक देखेंगे।',
-                ),
-        ),
-        const SizedBox(height: 12),
-        if (!widget.admin)
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final c in choices)
-                FilledButton.icon(
-                  icon: const Icon(Icons.add),
+              for (final c in ['all', ...choices])
+                ChoiceChip(
                   label: Text(boardLabel(c)),
-                  onPressed: () => add(c),
+                  selected: filter == c,
+                  onSelected: (_) => setState(() => filter = c),
                 ),
             ],
           ),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final c in ['all', ...choices])
-              ChoiceChip(
-                label: Text(boardLabel(c)),
-                selected: filter == c,
-                onSelected: (_) => setState(() => filter = c),
-              ),
-          ],
-        ),
-        if (busy) const LinearProgressIndicator(),
-        if (!busy && items.isEmpty && legacy.isEmpty)
-          Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
-        for (final x in items.where(
-          (x) => filter == 'all' || x['kind'] == filter,
-        ))
-          Card(
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${boardLabel(x["kind"])} · ${x["title"]}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+          if (busy && items.isEmpty) const LinearProgressIndicator(),
+          if (!busy && items.isEmpty && legacy.isEmpty)
+            Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
+          for (final x in items.where(
+            (x) => filter == 'all' || x['kind'] == filter,
+          ))
+            Card(
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${boardLabel(x["kind"])} · ${x["title"]}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  Text(
-                    [
-                      if (x['place'] != '') x['place'],
-                      whenPosted(x['created']),
-                      if (x['expires'] != null) expiryLabel(x),
-                    ].join(' · '),
-                  ),
-                  if (x['detail'] != '') Text(x['detail']),
-                  if (x['state'] == 'pending')
-                    Text(t('Under review', 'समीक्षाधीन')),
-                  if (x['photo'] == true)
-                    BoardImage(x['id'], widget.admin, key: ValueKey(x['id'])),
-                  if (widget.admin) ...[
-                    Text(x['person']),
-                    TextButton.icon(
-                      icon: const Icon(Icons.phone),
-                      label: Text(x['phone']),
-                      onPressed: () async {
-                        try {
-                          await device.invokeMethod('dial', x['phone']);
-                        } catch (_) {
-                          if (context.mounted)
-                            message(
-                              context,
-                              t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
-                            );
-                        }
-                      },
+                    Text(
+                      [
+                        if (x['place'] != '') x['place'],
+                        whenPosted(x['created']),
+                        if (x['expires'] != null) expiryLabel(x),
+                      ].join(' · '),
+                    ),
+                    if (x['detail'] != '') Text(x['detail']),
+                    if (x['state'] == 'pending')
+                      Text(t('Under review', 'समीक्षाधीन')),
+                    if (x['photo'] == true)
+                      BoardImage(x['id'], widget.admin, key: ValueKey(x['id'])),
+                    if (widget.admin) ...[
+                      Text(x['person']),
+                      TextButton.icon(
+                        icon: const Icon(Icons.phone),
+                        label: Text(x['phone']),
+                        onPressed: () async {
+                          try {
+                            await device.invokeMethod('dial', x['phone']);
+                          } catch (_) {
+                            if (context.mounted)
+                              message(
+                                context,
+                                t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
+                              );
+                          }
+                        },
+                      ),
+                    ],
+                    Wrap(
+                      children: [
+                        if (widget.admin && x['state'] == 'pending')
+                          TextButton(
+                            onPressed: () => change(x, true),
+                            child: Text(t('Approve', 'मंज़ूर करें')),
+                          ),
+                        if (widget.admin || x['mine'] == true)
+                          TextButton(
+                            onPressed: () => change(x, false),
+                            child: Text(t('Remove', 'हटाएँ')),
+                          ),
+                      ],
                     ),
                   ],
-                  Wrap(
-                    children: [
-                      if (widget.admin && x['state'] == 'pending')
-                        TextButton(
-                          onPressed: () => change(x, true),
-                          child: Text(t('Approve', 'मंज़ूर करें')),
-                        ),
-                      if (widget.admin || x['mine'] == true)
-                        TextButton(
-                          onPressed: () => change(x, false),
-                          child: Text(t('Remove', 'हटाएँ')),
-                        ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        if (more && !busy)
-          TextButton(
-            onPressed: () => load(true),
-            child: Text(t('More', 'और देखें')),
-          ),
-        if (filter == 'all')
-          for (final x in legacy)
-            ListTile(title: Text(x['title']), subtitle: Text(x['detail'])),
-      ],
+          if (more && !busy)
+            TextButton(
+              onPressed: () => load(true),
+              child: Text(t('More', 'और देखें')),
+            ),
+          if (filter == 'all')
+            for (final x in legacy)
+              ListTile(title: Text(x['title']), subtitle: Text(x['detail'])),
+        ],
+      ),
     );
   }
 }

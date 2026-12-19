@@ -4,6 +4,7 @@ part of 'main.dart';
 // the views that share the home scaffold and its phone/tablet navigation.
 class _Visit {
   // PageStorage should retain only an offset key, never the report list.
+  final serviceKey = GlobalKey<_Services>();
   final scrollKey = UniqueKey();
   final int tab;
   final String? section;
