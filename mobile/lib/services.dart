@@ -117,6 +117,10 @@ Future<RowData?> fields(
           ),
           FilledButton(
             onPressed: () {
+              if (names.containsKey('q') && (data['q'] as String? ?? '').length > 120) {
+                update(() => error = t('Use at most 120 characters', 'अधिकतम 120 अक्षर लिखें'));
+                return;
+              }
               if (names.keys.any(
                     (k) =>
                         k != 'place' &&

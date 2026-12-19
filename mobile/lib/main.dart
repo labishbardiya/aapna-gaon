@@ -220,6 +220,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   final scroll = ScrollController();
   bool newItems = false;
   String search = "";
+  bool offline = false;
   bool popular = false, busy = false, more = false, failed = false;
   List items = [],
       wards = api.read('init')['wards'] ?? [],
@@ -605,6 +606,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (mounted && seq == stamp)
         setState(() {
           failed = true;
+          offline = e is SocketException || e is TimeoutException;
           if (!background && !append) more = false;
           if (!append && !background)
             items = mode == 0 && !admin && search.isEmpty
@@ -1141,7 +1143,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     child: TextButton(
                       onPressed: () => load(),
                       child: Text(
-                        t('Offline · Tap to retry', 'ऑफ़लाइन · फिर कोशिश करें'),
+                        offline
+                            ? t('Offline · Tap to retry', 'ऑफ़लाइन · फिर कोशिश करें')
+                            : t('Request failed · Tap to retry', 'अनुरोध विफल · फिर कोशिश करें'),
                       ),
                     ),
                   ),
@@ -1180,7 +1184,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       ),
                     ),
                 if (items.isEmpty &&
-                    !busy &&
+                    !busy && !failed &&
                     !(tab == 0 &&
                         !admin &&
                         search.isEmpty &&
@@ -1190,12 +1194,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     child: Padding(
                       padding: const EdgeInsets.all(36),
                       child: Text(
-                        failed
-                            ? t(
-                                'Connect to the village server.',
-                                'सर्वर से जुड़ें।',
-                              )
-                            : tab != 1
+                        tab != 1
                             ? t(
                                 'No matching public reports yet. Check My issues for pending reports.',
                                 'यहाँ कोई प्रकाशित शिकायत नहीं है। समीक्षा के लिए भेजी शिकायत मेरी रिपोर्ट में देखें।',
