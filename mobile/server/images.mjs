@@ -3,7 +3,42 @@ import { StorageClient } from '@supabase/storage-js';
 const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
 const bucket='gaon-private-images';
 
+async function neonStore(env) {
+  const endpoint=env.AWS_ENDPOINT_URL_S3;
+  if (!/^https:\/\/[a-z0-9.-]+\.storage\.[a-z0-9.-]+\.aws\.neon\.tech\/?$/.test(endpoint) ||
+      !env.AWS_REGION || !env.AWS_ACCESS_KEY_ID || !env.AWS_SECRET_ACCESS_KEY)
+    throw Error('Missing Neon storage configuration');
+  const {S3}=await import('@aws-sdk/client-s3');
+  const s3=new S3({
+    endpoint,region:env.AWS_REGION,forcePathStyle:true,requestChecksumCalculation:'WHEN_REQUIRED',
+    credentials:{accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY},
+  });
+  const options=()=>({abortSignal:AbortSignal.timeout(6000)});
+  const {PublicAccessBlockConfiguration:policy}=await s3.getPublicAccessBlock({Bucket:bucket},options());
+  if (!['BlockPublicAcls','IgnorePublicAcls','BlockPublicPolicy','RestrictPublicBuckets'].every(k=>policy?.[k]===true))
+    throw Error('Private bucket required');
+  return {
+    async upload(Key,Body) {
+      await s3.putObject({Bucket:bucket,Key,Body,ContentType:'image/jpeg',IfNoneMatch:'*'},options());
+      return {};
+    },
+    async download(Key) {
+      const {Body,ContentLength}=await s3.getObject({Bucket:bucket,Key},options());
+      if (!Number.isSafeInteger(ContentLength) || ContentLength>350000) {
+        Body.destroy();
+        throw Error('Image too large');
+      }
+      return {data:new Blob([await Body.transformToByteArray()])};
+    },
+    async remove([Key]) {
+      await s3.deleteObject({Bucket:bucket,Key},options());
+      return {};
+    },
+  };
+}
+
 export async function privateStore(client) {
+  if (!client && process.env.GAON_STORAGE_PROVIDER==='neon') return neonStore(process.env);
   if (!client) {
     const {GAON_STORAGE_ORIGIN:origin,GAON_STORAGE_TOKEN:token}=process.env;
     if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(origin) || !token) throw Error('Missing storage configuration');
