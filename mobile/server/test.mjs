@@ -73,7 +73,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     key: randomUUID(),
     ward: 1,
     category: 'water',
-    description: 'Water pipeline broken near school 9876543210',
+    description: 'Water pipeline broken near school FictionalSurname 9876543210',
     landmark: 'Private house',
     caller: 'Callback name',
     callback: '9999999999',
@@ -97,11 +97,20 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(second,'adminHistory',{ticket},401);
   await call(boss,'adminHistory',{ticket},403,publicApi);
   assert.ok((await call(boss, 'original', { ticket })).image);
-  await call(boss, 'approve', { ticket, version: 1, showPhoto: true }, 400);
+  await call(boss, 'approve', { ticket, version: 1, publicDescription:'Water', showPhoto: true }, 400);
   const activity = async who => (await call(who, 'feed', {mine:true,activity:true})).activity;
   assert.deepEqual(await activity(second), []);
   assert.equal((await activity(first))[0].topic, issueTopic);
-  const approved = await call(boss, 'approve', { ticket, version: 1, place: 'School gate' });
+  await call(boss,'approve',{ticket,version:1,publicDescription:'  '},400);
+  const reviewed = 'Water pipeline broken near school';
+  const approved = await call(boss, 'approve', {
+    ticket, version: 1, place: 'School gate', publicDescription:reviewed,
+  });
+  assert.equal((await call(boss,'queue')).items[0].description,report.description);
+  assert.equal((await call(second,'feed',{ref})).items[0].description,reviewed);
+  assert.deepEqual((await call(second,'feed',{search:'FictionalSurname'})).items,[]);
+  assert.deepEqual((await call(second,'match',{ward:1,category:'water',text:'FictionalSurname'})).items,[]);
+  assert.equal((await call(first,'feed',{mine:true})).items[0].description,reviewed);
   assert.deepEqual(approved._issueDispatch, {action:'approve', ref, topics:[issueTopic]});
   assert.equal((await activity(first))[0].event,'APPROVE');
   assert.deepEqual(await activity(second), []);
@@ -206,7 +215,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   assert.equal((await call(second,'summary')).notice.title,'Public hall');
   const other = await call(first, 'file', { ...report, key: randomUUID(), sharePhoto: true });
   await call(second, 'before', other, 404);
-  await call(boss, 'approve', { ...other, version: 1, showPhoto: true });
+  await call(boss, 'approve', { ...other, version: 1, showPhoto: true, publicDescription:reviewed });
   assert.ok((await call(second, 'before', other, 200, publicApi)).image);
   await call(boss, 'start', { ...other, version: 2, note: 'Started', due: '2020-01-01' });
   assert.equal((await call(first, 'feed', { stage: 'late' })).items[0].ref, other.ref);
@@ -282,6 +291,15 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const clock=new Client({connectionString:process.env.DATABASE_URL});
   await clock.connect();
   try {
+    const migrate = await readFile('supabase/migrations/202612190003_public_description.sql','utf8');
+    await clock.query('begin');
+    try {
+      await clock.query('update mysociety.reports set public_description=null where ticket_code=$1',[other.ticket]);
+      await clock.query(migrate);
+      const {rows} = await clock.query('select ticket_code,public_description from mysociety.reports where ticket_code in ($1,$2)',[ticket,other.ticket]);
+      assert.equal(rows.find(x=>x.ticket_code===ticket).public_description,reviewed);
+      assert.match(rows.find(x=>x.ticket_code===other.ticket).public_description,/\[phone\]/);
+    } finally { await clock.query('rollback'); }
     const {bloodExpiry}=await import('./community.mjs');
     const {outbox}=await import('./outbox.mjs');
     const work = payload=>outbox(clock,payload);
@@ -315,7 +333,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(first, 'withdrawEntry', { ...volunteer, state: 'closed' });
   assert.deepEqual((await call(second, 'board', { section: 'blood' })).counts, []);
   const routeItem = await call(second, 'file', { ...report, key: randomUUID() });
-  await call(boss, 'approve', { ...routeItem, version: 1 });
+  await call(boss, 'approve', { ...routeItem, version: 1, publicDescription:reviewed });
   const referral = await call(boss, 'refer', { ...routeItem, version: 2, note: 'Water office' });
   assert.deepEqual(referral._issueDispatch.topics,[routeItem.issueTopic]);
   assert.equal(routeItem.issueTopic,secondTopic);
