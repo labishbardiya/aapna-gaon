@@ -15,7 +15,7 @@ jobs:
       - name: Set up Flutter and run widget tests
         working-directory: mobile
         run: |
-          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get
           flutter test --reporter expanded
