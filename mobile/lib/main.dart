@@ -246,9 +246,21 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   Timer? timer;
   bool get admin => api.admin != null;
+
+  void resetSession() {
+    if (!mounted) return;
+    ++seq;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    serviceKind = filter = null;
+    area = null;
+    popular = onlyMine = false;
+    navigate(0);
+  }
+
   @override
   void initState() {
     super.initState();
+    api.onSessionEnded = resetSession;
     WidgetsBinding.instance.addObserver(this);
     device.setMethodCallHandler((call) async {
       if (call.method == 'facility') await openFacility(call.arguments);
@@ -464,6 +476,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    api.onSessionEnded = null;
     timer?.cancel();
     bloodExpiryTimer?.cancel();
     scroll.dispose();
@@ -666,11 +679,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> access() async {
     if (admin) {
       try {
-        await api.call('logout');
+        await api.logout();
       } catch (e) {
         if (mounted) message(context, e);
       }
-      api.admin = null;
+      return;
     } else {
       final result = await fields(
         context,
@@ -1423,7 +1436,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
               FutureBuilder(
-                future: api.call('history', {'ticket': ticket}),
+                future: api.call(admin ? 'adminHistory' : 'history', {
+                  'ticket': ticket,
+                }),
                 builder: (_, s) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1507,14 +1522,32 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           'प्रकाशन से पहले निजी जानकारी जाँचें',
         ),
         {
+          'publicDescription': t('Public description', 'सार्वजनिक विवरण'),
           'place': t(
             'Public landmark (optional)',
             'सार्वजनिक पहचान स्थल (वैकल्पिक)',
           ),
         },
+        initial: {'publicDescription': x['preview'] ?? x['description']},
         reviewPhoto: x['consent'] == true ? ticket : null,
       );
-      if (review == null) return;
+      if (review == null || !mounted) return;
+      final publish = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          scrollable: true,
+          title: Text(t('Public preview', 'सार्वजनिक पूर्वावलोकन')),
+          content: Text([review['publicDescription'], review['place']]
+              .whereType<String>().join('\n')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false),
+                child: Text(t('Cancel', 'रद्द करें'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true),
+                child: Text(t('Publish', 'प्रकाशित करें'))),
+          ],
+        ),
+      );
+      if (publish != true || !mounted) return;
       args.addAll(review);
     }
     if (!['approve', 'confirm', 'reopen'].contains(action)) {

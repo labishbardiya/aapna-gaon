@@ -51,9 +51,17 @@ FCM delivery is best effort. The sender retries a transient 503 once when no Ret
 
 ## Issue activity from Preview 0.3.5
 
-A successful file or support response returns the same opaque topic for that complaint. My issues refreshes subscriptions for earlier reports and support on that installation, independent of pagination. Topic IDs derive from the server secret and internal ticket. Treat them as private routing identifiers. They grant no API access. The app uses its existing installation key to open the matching My issues record from a push.
+Each installation follows one opaque recipient topic. The server calculates
+membership from the surviving complaint owner and distinct supporters after
+each merge. Only the protected gateway receives the dispatch list. This
+prevents overlapping complaint subscriptions matching different FCM batches.
 
-The protected backend builds a dispatch only on a successful workflow change. The gateway removes the internal dispatch before returning JSON and sends a bilingual reference and action, with no notes, images or contact details. Merged complaints include previous topics for devices that have not reopened the app. Large merges split into conditions of up to five topics. Overlapping subscriptions across batches may produce duplicate alerts. New support does not trigger an alert. Push is best effort. The bell shows the latest change per report between refreshes. The detail timeline contains the history.
+For existing installations first set ISSUE_TOPIC_WARMUP=1 on the protected API.
+During this transition the old dispatch path remains active and My issues
+registers the new topic alongside the old one. Allow active devices to refresh,
+then remove the flag and redeploy. Dormant installations must reconnect once
+to receive push again. The in-app history remains available. Measure fanout
+latency for large groups before expanding the pilot.
 
 Deploy the gateway before enabling backend dispatch. Test with node --test mobile/hosted/*.test.mjs and bash mobile/pilot.sh test. Use isolated topics for live delivery checks. Never send a test to a resident's actual topic.
 
@@ -81,3 +89,22 @@ remain available. For repeated 503s verify gateway rollout and edge headers, or
 roll back the protected API first. Investigate unusually high shared network
 rejection rates before adjusting budgets. Test only with disposable data and
 mocked notifications. Keep incident evidence in private operator channels.
+
+### Blood alert recovery
+
+Set a new shared OUTBOX_SECRET on the protected backend and the gateway. Set
+CRON_SECRET on the gateway and verify the plan supports a one minute cron or
+use an equivalent authenticated external scheduler. Deploy the backend first,
+then the gateway. Only the new gateway opts into durable dispatch. Keep the
+backend and recovery worker running to drain queued events during a rollback.
+Verify in an isolated staging environment using mocked FCM only.
+
+The immediate worker and scheduled recovery use a 90 second lease. Each run
+of /api/drain claims up to four jobs. Check aggregate counts by state and the
+oldest available_at in gaon_trial_01.alert_outbox. Monitor failed jobs, overdue
+pending jobs and 503 responses. Investigate identity, scheduler and provider
+errors before retrying. After five claims, failure is terminal. Do not replay
+the submission. A withdrawn request cascades its job away. The worker checks
+eligibility again before dispatch. FCM acceptance followed by lost acknowledgement
+can still cause another delivery attempt with the same notification tag. No
+worker can recall a message already accepted by the provider.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -17,16 +18,22 @@ class LocalClient extends Client {
   final calls = <String>[];
   RowData lastFeed = {};
   bool offline = false;
+  bool recovered = false;
   int count = 0;
+  Completer<RowData>? pendingQueue;
+  @override
+  Future<void> logout() async => endSession(admin);
   @override
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     calls.add(action);
+    if (action == 'queue' && pendingQueue != null) return pendingQueue!.future;
     if (offline) throw const SocketException('offline');
     if (action == 'init')
       return {
         'wards': wards,
         'categories': ['water', 'roads'],
       };
+    if (action == 'receipt' && recovered) return {'ref':'AG-42'};
     if (action == 'file') {
       files.add(fields);
       if (files.length == 1) throw const SocketException('lost response');
@@ -77,6 +84,37 @@ void main() {
     'ward': 1,
     'key': 'saved-key',
   };
+  testWidgets('expiry purges privileged routes and rejects late queue responses', (t) async {
+    client.admin = 'first';
+    await home(t);
+    final dynamic state = t.state(find.byType(Home));
+    client.pendingQueue = Completer<RowData>();
+    final pending = state.load(background: true);
+    showDialog<void>(
+      context: t.element(find.byType(Home)),
+      builder: (_) => const AlertDialog(title: Text('Staff only')),
+    );
+    await t.pump();
+    client.endSession('first');
+    client.pendingQueue!.complete({'items': [{'description': 'Staff only'}]});
+    await pending;
+    await t.pumpAndSettle();
+    expect(state.items, isEmpty);
+    expect(find.text('Staff only'), findsNothing);
+    expect(find.byIcon(Icons.logout), findsNothing);
+    expect(client.calls, contains('feed'));
+    client.pendingQueue = null;
+    client.admin = 'second';
+    state.navigate(0);
+    await t.pumpAndSettle();
+    client.endSession('first');
+    expect(client.admin, 'second');
+    await t.tap(find.byIcon(Icons.logout));
+    await t.pumpAndSettle();
+    expect(client.admin, isNull);
+    expect(find.byIcon(Icons.logout), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
   test('personal, legacy and assisted drafts survive independently without callback data', () {
     client.save('draft', example);
     final slot = 'draft-${uuid()}';
@@ -256,6 +294,31 @@ void main() {
       await t.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('callback retry recovers a committed report after restart', (t) async {
+    t.view.physicalSize = const Size(900, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    client.saveDraft('draft', example, false);
+    const form = MaterialApp(home: Report(wards, ['water'], false, null, 'draft'));
+    await t.pumpWidget(form);
+    await t.pump(const Duration(seconds: 1));
+    await tap(t, 'Private callback · optional');
+    await t.enterText(find.widgetWithText(TextField, 'Mobile for admin only'), '9999999999');
+    await tap(t, 'Submit report');
+    final draft = client.read('draft');
+    expect(draft['pendingKey'], client.files.single['key']);
+    expect(draft.containsKey('callback'), isFalse);
+    expect(draft.containsKey('caller'), isFalse);
+    await t.pumpWidget(const SizedBox());
+    client.recovered = true;
+    await t.pumpWidget(form);
+    await t.pump(const Duration(seconds: 1));
+    await tap(t, 'Submit report');
+    expect(client.files, hasLength(1));
+    expect(find.text('Report received'), findsOneWidget);
+    expect(client.read('draft'), isEmpty);
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'background refresh preserves a second page through failure and recovery',
     (t) async {

@@ -45,7 +45,7 @@ function terms(value) {
       .match(/[\p{L}\p{M}\p{N}]+/gu) || [];
   return new Set(words.filter((w) => !skip.has(w)).map((w) => aliases.get(w) || w));
 }
-export function rank(text, issues, search = false) {
+export function rank(text, issues, search = false, keep = search ? issues.length : 3) {
   const q = terms(text);
   if (!q.size) return [];
   const locations=[...q].filter(w=>landmarks.has(w));
@@ -77,6 +77,6 @@ export function rank(text, issues, search = false) {
           (m.score >= 0.28 || (m.shared >= 2 && m.shared / q.size >= 0.5)),
     )
     .sort((a, b) => Number(b.locationMatch) - Number(a.locationMatch) || b.score - a.score || b.issue.affected - a.issue.affected)
-    .slice(0, search ? 3000 : 3)
+    .slice(0, keep)
     .map((m) => m.issue);
 }

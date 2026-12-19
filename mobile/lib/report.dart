@@ -32,6 +32,8 @@ class _Report extends State<Report> {
   late String category;
   String? image;
   String key = uuid();
+  String? pendingKey;
+  bool contactEdited = false;
   Timer? timer;
   int revision = 0;
   String caller = '', callback = '';
@@ -47,6 +49,8 @@ class _Report extends State<Report> {
         ? api.read(slot)
         : <String, dynamic>{};
     queued = draft['queued'] == true;
+    pendingKey = draft['pendingKey'] as String?;
+    contactEdited = draft['contactEdited'] == true;
     final id =
         widget.facility?['ward'] ??
         draft['ward'] ??
@@ -119,7 +123,13 @@ class _Report extends State<Report> {
   }
 
   void save() {
-    if (!finished) api.saveDraft(slot, values, queued);
+    if (!finished) {
+      api.saveDraft(slot, {
+        ...values,
+        if (pendingKey != null) 'pendingKey': pendingKey,
+        if (contactEdited) 'contactEdited': true,
+      }, queued);
+    }
   }
 
   void suggest() {
@@ -240,10 +250,36 @@ class _Report extends State<Report> {
           return;
         }
       }
+      RowData? receipt;
+      if (pendingKey != null) {
+        final prior = await api.call('receipt', {'key': pendingKey});
+        if (!mounted) return;
+        if (prior['ref'] != null) {
+          if (key != pendingKey || contactEdited || ticket != null) {
+            final proceed = await confirm(
+              t('Earlier report received', 'पहली रिपोर्ट दर्ज हुई'),
+              '${prior["ref"]}\n${t("Changes were not applied. Continue as a separate action?", "बदलाव दर्ज नहीं हुए। अलग से आगे बढ़ें?")}',
+              t('Continue separately', 'अलग से आगे बढ़ें'),
+            );
+            if (!mounted) return;
+            if (!proceed) {
+              setState(() => busy = false);
+              return;
+            }
+            key = uuid();
+          } else {
+            receipt = prior;
+          }
+        }
+      }
+      if (ticket == null && receipt == null) {
+        pendingKey = key;
+        contactEdited = false;
+      }
       save();
-      final result = ticket == null
+      final result = receipt ?? (ticket == null
           ? await api.call(widget.assisted ? 'assist' : 'file', values)
-          : await api.call('support', {'ticket': ticket});
+          : await api.call('support', {'ticket': ticket}));
       finished = true;
       api.removeDraft(slot);
       if (!mounted) return;
@@ -587,7 +623,12 @@ class _Report extends State<Report> {
                       decoration: InputDecoration(labelText: t('Name', 'नाम')),
                       onChanged: (v) {
                         caller = v;
-                        key = uuid();
+                        if (pendingKey == null) {
+                          key = uuid();
+                        } else {
+                          contactEdited = true;
+                        }
+                        save();
                       },
                     ),
                     TextField(
@@ -601,7 +642,12 @@ class _Report extends State<Report> {
                       ),
                       onChanged: (v) {
                         callback = v;
-                        key = uuid();
+                        if (pendingKey == null) {
+                          key = uuid();
+                        } else {
+                          contactEdited = true;
+                        }
+                        save();
                       },
                     ),
                   ],
