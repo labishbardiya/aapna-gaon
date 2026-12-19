@@ -325,6 +325,31 @@ void main() {
       expect(history.last['read'], true);
     }
   });
+  test('only complete snapshots prune stale notifications', () {
+    final live = {
+      'ref': 'AG-1',
+      'event': 'UPDATE',
+      'ticket': 'one',
+      'version': 2,
+      'read': true,
+    };
+    final saved = [
+      live,
+      {...live, 'version': 1},
+      {'ref': 'AG-2'},
+      {'ref': 'blood', 'ticket': 'gone'},
+    ];
+    expect(currentAlerts(saved, {}), saved);
+    expect(
+      currentAlerts(saved, {
+        'activity': [live],
+        'offerUpdates': [],
+      }),
+      [live],
+    );
+    expect(currentAlerts(saved, {'activity': [], 'offerUpdates': []}), isEmpty);
+  });
+
   testWidgets(
     'phone drawer preserves the underlying tab and individual read state',
     (t) async {
@@ -397,11 +422,11 @@ void main() {
           {...blood, 'expires': '2020-01-01T10:00:00Z'},
         ],
       });
-      expect(state.unread(state.alerts.first), false);
+      expect(state.alerts.length, 1);
       await t.pumpAndSettle();
       await t.tap(find.byIcon(Icons.notifications_outlined));
       await t.pumpAndSettle();
-      expect(find.textContaining('No longer listed'), findsOneWidget);
+      expect(find.textContaining('No longer listed'), findsNothing);
       expect(find.text('AG-9 · Water · Approved'), findsOneWidget);
       expect(find.byType(Drawer), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
@@ -425,7 +450,7 @@ void main() {
       expect(find.text('AG-9 · पानी · मंज़ूर हुई'), findsOneWidget);
       await tap(t, 'इतिहास हटाएँ');
       await tap(t, 'रद्द करें');
-      expect(client.read('alerts')['items'], hasLength(2));
+      expect(client.read('alerts')['items'], hasLength(1));
       await tap(t, 'इतिहास हटाएँ');
       await tap(t, 'हटाएँ');
       expect(find.text('कोई सूचना नहीं'), findsOneWidget);
