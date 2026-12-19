@@ -537,3 +537,18 @@ test('distinct descriptions share a scan but keep separate results across cursor
   assert.deepEqual(replies.map(r=>r.items.map(x=>x.ticket)),[['T0'],['T1'],[]]);
   assert.equal(scans,1);
 });
+
+test('pending match cap covers partially filled batches and still admits duplicates',async()=>{
+  const {createMatcher}=await import('./issues.mjs');
+  const match=createMatcher({
+    async connect(){
+      return {async query(){return {rows:[]};},release(){}};
+    },
+  });
+  const run=(ward,i)=>match({action:'match',text:'water pipe '+i,ward,category:'water'},'fixture');
+  const pending=Array.from({length:1023},(_,i)=>run(1,i));
+  pending.push(run(2,0),run(2,0));
+  await assert.rejects(run(2,1),/retry shortly/);
+  await Promise.all(pending);
+  assert.deepEqual(await run(2,1),{items:[]});
+});

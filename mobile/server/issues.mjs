@@ -176,11 +176,11 @@ export function createMatcher(pool) {
     const id = JSON.stringify([ward,category,query]);
     let batch = pending.get(id);
     if (!batch) {
+      if (pending.size >= 1024) check(false,'Please retry shortly',503);
       const group = JSON.stringify([ward,category]);
       batch = collecting.get(group);
       if (!batch || batch.results.size >= 32) {
         // Bound temporary query state without reserving a connection for each waiter.
-        if (pending.size >= 1024) check(false,'Please retry shortly',503);
         batch = {results:new Map(),ids:[]};
         collecting.set(group,batch);
         batch.done = candidates(ward,category,group,batch).finally(()=>{
