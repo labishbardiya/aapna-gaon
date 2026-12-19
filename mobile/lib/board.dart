@@ -94,6 +94,192 @@ class _Board extends State<Board> {
     }
   }
 
+  bool exchanging = false;
+  Future<void> exchange(String action, RowData request, [dynamic offer]) async {
+    if (exchanging) return;
+    exchanging = true;
+    try {
+      final data = <String, dynamic>{
+        'id': request['id'],
+        if (offer != null) 'offer': offer['id'],
+      };
+      if (action == 'matchContact') {
+        final reply = await api.call(action, data);
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(t('Private contact', 'निजी संपर्क')),
+            content: Text(reply['phone']),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(t('Close', 'बंद करें')),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    await device.invokeMethod('dial', reply['phone']);
+                  } catch (_) {
+                    if (mounted)
+                      message(
+                        context,
+                        t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
+                      );
+                  }
+                },
+                child: Text(t('Call', 'फ़ोन करें')),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      final volunteer = action == 'offerBlood';
+      final withdraw = action == 'withdrawOffer';
+      final share = action == 'shareOffer';
+      final form = GlobalKey<FormState>();
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(
+            '${request["title"]} · ${whenPosted(request["created"])}',
+          ),
+          content: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (volunteer)
+                  TextFormField(
+                    keyboardType: TextInputType.phone,
+                    maxLength: 10,
+                    decoration: InputDecoration(
+                      labelText: t('Your mobile number', 'आपका मोबाइल नंबर'),
+                    ),
+                    validator: (v) =>
+                        RegExp(r'^[0-9]{10}$').hasMatch(v?.trim() ?? '')
+                        ? null
+                        : t('Enter 10 digits', '10 अंक दर्ज करें'),
+                    onSaved: (v) => data['phone'] = v!.trim(),
+                  ),
+                Text(
+                  withdraw
+                      ? t(
+                          'Stop sharing this contact? Numbers already viewed cannot be recalled.',
+                          'संपर्क हटाएँ? पहले देखे गए नंबर वापस नहीं लिए जा सकते।',
+                        )
+                      : share
+                      ? t(
+                          'Share both numbers with this pair only?',
+                          'दोनों नंबर केवल इन दोनों को दिखाएँ?',
+                        )
+                      : volunteer
+                      ? t(
+                          'Notify the requester now. I agree to let an admin exchange our numbers after the requester agrees.',
+                          'अभी सूचना भेजें। अनुरोधकर्ता की सहमति के बाद व्यवस्थापक हम दोनों के नंबर साझा कर सकते हैं।',
+                        )
+                      : t(
+                          'I agree to let an admin exchange my number with this volunteer.',
+                          'मैं इस रक्तदाता के साथ अपना नंबर साझा करने की अनुमति देता हूँ।',
+                        ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t('Cancel', 'रद्द करें')),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!form.currentState!.validate()) return;
+                form.currentState!.save();
+                Navigator.pop(ctx, true);
+              },
+              child: Text(
+                withdraw
+                    ? t('Remove', 'हटाएँ')
+                    : share
+                    ? t('Share', 'साझा करें')
+                    : t('I agree', 'सहमत हूँ'),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      if (!withdraw && !share) data['consent'] = true;
+      await api.call(action, data);
+      if (mounted) await load();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      exchanging = false;
+    }
+  }
+
+  Widget matches(RowData x) {
+    final offers = x['offers'] as List? ?? [];
+    final mine = x['mine'] == true;
+    if (offers.isEmpty && !mine && !widget.admin) {
+      return FilledButton(
+        onPressed: () => exchange('offerBlood', x),
+        child: Text(t('I can donate', 'मैं रक्तदान कर सकता हूँ')),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final o in offers) ...[
+          const Divider(),
+          Text(
+            widget.admin
+                ? "${t('Volunteer', 'रक्तदाता')} · ${o['phone']}"
+                : mine
+                ? t('A volunteer is ready', 'एक रक्तदाता तैयार है')
+                : t('You offered to donate', 'आपने रक्तदान की पेशकश की है'),
+          ),
+          if (o['shared'] == true)
+            if (widget.admin)
+              Text(t('Numbers shared', 'नंबर साझा किए गए'))
+            else
+              TextButton(
+                onPressed: () => exchange('matchContact', x, o),
+                child: Text(t('View phone number', 'फ़ोन नंबर देखें')),
+              )
+          else if (o['accepted'] == true)
+            if (widget.admin)
+              FilledButton(
+                onPressed: () => exchange('shareOffer', x, o),
+                child: Text(t('Share both numbers', 'दोनों नंबर साझा करें')),
+              )
+            else
+              Text(t('Waiting for admin', 'व्यवस्थापक की मंज़ूरी बाकी है'))
+          else if (mine && !widget.admin)
+            FilledButton(
+              onPressed: () => exchange('acceptOffer', x, o),
+              child: Text(t('Allow number exchange', 'नंबर साझा करने दें')),
+            )
+          else
+            Text(t('Waiting for requester', 'अनुरोधकर्ता की सहमति बाकी है')),
+          if (!widget.admin)
+            TextButton(
+              onPressed: () => exchange('withdrawOffer', x, o),
+              child: Text(
+                mine
+                    ? t('Decline volunteer', 'प्रस्ताव हटाएँ')
+                    : t('Withdraw offer', 'प्रस्ताव वापस लें'),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
   Future<void> change(RowData x, bool publish) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -281,6 +467,7 @@ class _Board extends State<Board> {
                         },
                       ),
                     ],
+                    if (x['kind'] == 'need') matches(x),
                     Wrap(
                       children: [
                         if (widget.admin && x['state'] == 'pending')

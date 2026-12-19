@@ -1,3 +1,4 @@
+import { exchange, offerActivity } from './offers.mjs';
 import { community, bloodExpiry } from './community.mjs';
 import sharp from 'sharp';
 import { createServer } from 'node:http';
@@ -17,6 +18,7 @@ pool.on('error', () => console.error('Idle database connection lost'));
 const text = (n) => z.string().trim().min(1).max(n);
 const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area']);
 const protectedActions = new Set([
+  'shareOffer',
   'adminHistory',
   'queue',
   'refer',
@@ -37,6 +39,12 @@ const protectedActions = new Set([
 ]);
 async function execute(db, b, key, user, network, durable) {
   switch (b.action) {
+    case 'offerBlood':
+    case 'shareOffer':
+    case 'withdrawOffer':
+    case 'matchContact':
+    case 'acceptOffer':
+      return exchange(db,b,key,user,network);
     case 'board':
     case 'boardAdmin':
     case 'submitEntry':
@@ -71,7 +79,10 @@ async function execute(db, b, key, user, network, durable) {
       return file(db, b, key, user, network);
     case 'feed': {
       const result = await feed(db, b, key, user);
-      if (b.mine === true && b.activity === true) result.activity = await followed(db, key);
+      if (b.mine === true && b.activity === true) {
+        result.activity = await followed(db,key);
+        result.offerUpdates = await offerActivity(db,key);
+      }
       // Keep emergency notices independent of complaint pagination and ranking.
       if (!b.offset && !b.search && !b.ref && !b.stage && !b.ward) {
         result.bloodRequests = (
@@ -215,6 +226,7 @@ async function execute(db, b, key, user, network, durable) {
   }
 }
 const citizenActions = new Set([
+  'offerBlood','withdrawOffer','matchContact','acceptOffer',
   'init',
   'board',
   'boardImage',
@@ -265,7 +277,7 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
     ? await sessions.admin(pool, req.headers.authorization)
     : null;
   let network;
-  if (['file', 'support', 'submitEntry'].includes(b.action)) {
+  if (['file', 'support', 'submitEntry', 'offerBlood'].includes(b.action)) {
     if (gateway) {
       network = req.headers['x-gaon-network'];
       if (typeof network !== 'string' || !/^[0-9a-f]{64}$/.test(network)) {
@@ -281,6 +293,9 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
     await db.query('begin');
     const data = await execute(db, b, key, user, network,
       !gateway || req.headers['x-gaon-outbox'] === 'v1');
+    if (!dispatch || req.headers['x-issue-dispatch'] !== 'v1') delete data._issueDispatch;
+    if ((b.action === 'submitEntry' && b.kind === 'need') || (b.action==='board' && b.section==='blood'))
+      data.issueTopic = recipientTopic(key);
     if (b.action === 'file' || b.action === 'assist' || b.action === 'support')
       data.issueTopic = issueTopic(b.action === 'support' ? b.ticket : data.ticket, key);
     if (b.action === 'feed' && data.activity?.length && process.env.ISSUE_TOPIC_WARMUP === '1')
