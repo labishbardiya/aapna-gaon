@@ -8,7 +8,6 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:qr/qr.dart';
 
 import 'client.dart';
 part 'report.dart';
@@ -43,7 +42,6 @@ const labels = {
   'notice': 'सूचनाएँ',
   'power': 'बिजली',
   'scheme': 'सरकारी योजनाएँ',
-  'facility': 'सार्वजनिक स्थान',
   'refer': 'विभाग को भेजा',
   'approve': 'प्रकाशित करें',
   'reject': 'अस्वीकार',
@@ -287,7 +285,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     api.onSessionEnded = resetSession;
     WidgetsBinding.instance.addObserver(this);
     device.setMethodCallHandler((call) async {
-      if (call.method == 'facility') await openFacility(call.arguments);
+      if (call.method == 'launchRoute') await openDestination(call.arguments);
     });
     init();
     timer = Timer.periodic(const Duration(seconds: 60), (_) => refreshOnline());
@@ -444,11 +442,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     await fetchInfo();
     await load();
     await checkUpdates();
-    final id = await device.invokeMethod<String>('facility');
-    if (id != null) await openFacility(id);
+    final id = await device.invokeMethod<String>('launchRoute');
+    if (id != null) await openDestination(id);
   }
 
-  Future<void> openFacility(String id) async {
+  Future<void> openDestination(String id) async {
     if (!mounted) return;
     if (id == 'report') {
       await compose();
@@ -483,13 +481,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     if (id == 'contact') {
       service('contact');
       return;
-    }
-    if (!RegExp(r'^\d+$').hasMatch(id)) return;
-    try {
-      final x = await api.call('facility', {'id': id});
-      if (mounted) compose(x);
-    } catch (e) {
-      if (mounted) message(context, e);
     }
   }
 
@@ -684,7 +675,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   int queuedCount = api.drafts(false).where((x) => x['queued'] == true).length;
-  Future<void> compose([RowData? facility]) async {
+  Future<void> compose() async {
     if (wards.isEmpty) {
       await init();
       if (wards.isEmpty || !mounted) {
@@ -704,7 +695,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final drafts = api.drafts(assisted);
     final fresh = "${assisted ? 'assistedDraft' : 'draft'}-${uuid()}";
     String? slot = fresh;
-    if (facility == null && drafts.isNotEmpty) {
+    if (drafts.isNotEmpty) {
       slot = await showModalBottomSheet<String>(
         context: context,
         useSafeArea: true,
@@ -747,7 +738,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => Report(wards, cats, assisted, facility, selected),
+        builder: (_) => Report(wards, cats, assisted, selected),
       ),
     );
     if (mounted)
@@ -956,7 +947,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           markRead(item);
           if (target == null) return;
           scaffoldKey.currentState?.closeEndDrawer();
-          openFacility(target);
+          openDestination(target);
         },
       ),
     );
@@ -1012,7 +1003,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   excluding: entry != visit,
                   child: Services(
                     admin,
-                    wards,
                     access,
                     initial: entry.section,
                     onSelect: service,

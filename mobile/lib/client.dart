@@ -117,7 +117,6 @@ class Client {
       'boardAdmin',
       'localities',
       'village',
-      'facility',
     };
     try {
       return await _send(action, fields, session);

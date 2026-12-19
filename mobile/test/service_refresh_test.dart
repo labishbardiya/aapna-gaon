@@ -30,7 +30,7 @@ void main() {
     });
     await t.pumpWidget(MaterialApp(home: Scaffold(
       body: Services(
-        false, const [], () {},
+        false, () {},
         onSelect: (_) {},
         back: () {},
         openWard: (_) {},

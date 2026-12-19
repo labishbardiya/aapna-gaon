@@ -11,16 +11,8 @@ Future<String?> pick([String source = "photo"]) async {
 class Report extends StatefulWidget {
   final List wards, cats;
   final bool assisted;
-  final RowData? facility;
   final String slot;
-  const Report(
-    this.wards,
-    this.cats,
-    this.assisted,
-    this.facility,
-    this.slot, {
-    super.key,
-  });
+  const Report(this.wards, this.cats, this.assisted, this.slot, {super.key});
   @override
   State<Report> createState() => _Report();
 }
@@ -45,25 +37,20 @@ class _Report extends State<Report> {
   @override
   void initState() {
     super.initState();
-    final draft = widget.facility == null
-        ? api.read(slot)
-        : <String, dynamic>{};
+    final draft = api.read(slot);
     queued = draft['queued'] == true;
     pendingKey = draft['pendingKey'] as String?;
     contactEdited = draft['contactEdited'] == true;
-    final id =
-        widget.facility?['ward'] ??
-        draft['ward'] ??
-        api.read('location')['ward'];
+    final id = draft['ward'] ?? api.read('location')['ward'];
     ward = widget.wards.any((w) => w['id'] == id)
         ? id
         : widget.wards.first['id'];
     category = draft['category'] ?? 'water';
     description.text = draft['description'] ?? '';
-    landmark.text = widget.facility?['title'] ?? draft['landmark'] ?? '';
+    landmark.text = draft['landmark'] ?? '';
     image = draft['photo'];
     consent = draft['sharePhoto'] == true;
-    if (draft['key'] != null && widget.facility == null) key = draft['key'];
+    if (draft['key'] != null) key = draft['key'];
     previous = jsonEncode([
       ward,
       category,

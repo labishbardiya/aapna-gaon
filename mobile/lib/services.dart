@@ -6,14 +6,12 @@ Future<RowData?> fields(
   Map<String, String> names, {
   bool photo = false,
   String? reviewPhoto,
-  List wards = const [],
   RowData initial = const {},
 }) async {
   final data = <String, dynamic>{...initial};
 
   String? image, error;
   bool publish = false;
-  if (wards.isNotEmpty) data['ward'] = wards.first['id'];
   return showDialog<RowData>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -23,19 +21,6 @@ Future<RowData?> fields(
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (wards.isNotEmpty)
-              DropdownButtonFormField<int>(
-                isExpanded: true,
-                initialValue: data['ward'],
-                items: [
-                  for (final w in wards)
-                    DropdownMenuItem<int>(
-                      value: w['id'],
-                      child: Text(village(w['name'])),
-                    ),
-                ],
-                onChanged: (v) => data['ward'] = v,
-              ),
             for (final k in names.keys)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -163,7 +148,6 @@ Future<RowData?> fields(
 
 class Services extends StatefulWidget {
   final bool admin;
-  final List wards;
   final VoidCallback access;
   final String? initial;
   final ValueChanged<String> onSelect;
@@ -172,7 +156,6 @@ class Services extends StatefulWidget {
   final ValueChanged<int> openWard;
   const Services(
     this.admin,
-    this.wards,
     this.access, {
     this.initial,
     required this.onSelect,
@@ -206,7 +189,6 @@ class _Services extends State<Services> {
     'office': Icons.business_outlined,
     'lost': Icons.search,
     'event': Icons.event_outlined,
-    'facility': Icons.qr_code,
     'scheme': Icons.account_balance_outlined,
   };
   String title(String k) => switch (k) {
@@ -216,7 +198,6 @@ class _Services extends State<Services> {
     'lost' => t('Lost & found', 'खोया पाया'),
     'event' => t('Village events & meetings', 'कार्यक्रम और ग्राम सभा'),
     'scheme' => t('Government schemes', 'सरकारी योजनाएँ'),
-    'facility' => t('Facility QR codes', 'सार्वजनिक स्थान QR'),
     'voter' => t('Voter & family slips · Demo', 'मतदाता व परिवार पर्ची · डेमो'),
     'blood' => t('Blood donors & requests', 'रक्तदाता और ज़रूरत'),
     _ => t('Announcements', 'सूचनाएँ'),
@@ -291,7 +272,6 @@ class _Services extends State<Services> {
                   ? t('Phone number, digits only', 'फ़ोन नंबर, केवल अंक')
                   : t('Public details', 'सार्वजनिक जानकारी'),
             },
-            wards: k == 'facility' ? widget.wards : [],
             initial: post == null
                 ? {}
                 : {'title': post['title'], 'detail': post['detail']},
@@ -367,7 +347,7 @@ class _Services extends State<Services> {
               ),
               (
                 t('Services & documents', 'सेवाएँ और दस्तावेज़'),
-                ['scheme', 'voter', 'facility'],
+                ['scheme', 'voter'],
               ),
             ]) ...[
               Padding(
@@ -459,13 +439,6 @@ class _Services extends State<Services> {
             t(
               'Village news, water supply and electricity updates',
               'गाँव की खबरें, जल आपूर्ति और बिजली की सूचनाएँ',
-            ),
-          ),
-        if (k == 'facility')
-          Text(
-            t(
-              'Scan the code at a public facility to fill in its village and landmark. You review and submit the complaint.',
-              'सार्वजनिक स्थान का QR स्कैन करें। गाँव और स्थान अपने आप भर जाएँगे। जाँच कर शिकायत भेजें।',
             ),
           ),
         if (widget.admin)
@@ -579,13 +552,6 @@ class _Services extends State<Services> {
                         ),
                       ],
                     ),
-                  if (k == 'facility')
-                    Center(
-                      child: CustomPaint(
-                        size: const Size.square(184),
-                        painter: CodePainter(x['id'].toString()),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -598,29 +564,4 @@ class _Services extends State<Services> {
       ],
     );
   }
-}
-
-class CodePainter extends CustomPainter {
-  final String id;
-  CodePainter(this.id);
-  @override
-  void paint(Canvas canvas, Size size) {
-    final qr = QrImage(
-      QrCode.fromData(
-        data: 'aapnogaon://facility/$id',
-        errorCorrectLevel: QrErrorCorrectLevel.M,
-      ),
-    );
-    final unit = size.width / (qr.moduleCount + 8);
-    for (int y = 0; y < qr.moduleCount; y++)
-      for (int x = 0; x < qr.moduleCount; x++)
-        if (qr.isDark(y, x))
-          canvas.drawRect(
-            Rect.fromLTWH((x + 4) * unit, (y + 4) * unit, unit, unit),
-            Paint()..isAntiAlias = false,
-          );
-  }
-
-  @override
-  bool shouldRepaint(CodePainter old) => id != old.id;
 }

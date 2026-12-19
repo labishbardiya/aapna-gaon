@@ -19,13 +19,13 @@ Replace the serial and APK path as needed. Without those environment variables t
 2. Submit a different problem with a landmark. Its ticket is private until an admin approves it. Save the ticket for reference. My issues relies on this installation, so a ticket alone cannot unlock private data.
 3. Open Village → Admin sign in. Use the temporary credentials printed in Terminal. Open a pending report and approve it. Start work, add a note and optionally a date. Resolve with a public note and a reviewed repair photo. A referral records the destination department locally. It does not dispatch a message to a government office.
 4. Sign out. The original device can confirm or reopen the resolution. Admins can merge a duplicate by entering an approved open target ticket in the same village and category. Tap the ticket in Details to select and copy it.
-5. Use Announcements for water and electricity updates. Schemes, localities, offices, events, contacts and facilities have separate lists. A facility QR contains only the public facility ID in an app link. For the school hand pump, scan the printed code with a compatible scanner and select the preview. Confirm the village and prefilled landmark, describe the fault, review similar issues and support or submit. Scanning does not create a complaint.
+5. Use Announcements for water and electricity updates. Schemes, localities, offices, events and contacts have separate lists.
 6. Test the board using fictional data. Sign in to approve a pending lost-and-found post or donor registration. Check that another installation sees reviewed items and donor group totals only. Consented blood requests publish immediately. Check that only the group, time and request ID are public. Keep names and phone numbers private. A volunteer can withdraw their own entry. Contact is mediated manually and requires renewed permission before disclosing a number.
 7. The electoral slip screen searches five fictional examples on device. Try Deepa or दीपा, switch to family mode and test the labelled image export, share sheet and print preview. No real voter directory is included. A real deployment needs authorized data, access controls and an agreed data lifecycle. Never use a public directory as a source of production data.
 
 ## Drafts and queued reports
 
-After the first online connection, use Report to start a new draft or resume a saved one. A facility QR opens a separate form. Assisted reports stay separate from resident drafts. Photos stay with their own draft. Callback names and numbers are excluded from local drafts.
+After the first online connection, use Report to start a new draft or resume a saved one. Assisted reports stay separate from resident drafts. Photos stay with their own draft. Callback names and numbers are excluded from local drafts.
 
 Choose **Queue for later** to set a report aside. Reconnecting never sends it. Open the queue on Home or My issues, choose a report and tap **Review and send**. The app checks for similar complaints again before asking for confirmation. Cancel to support a match, or confirm to file the report. Retrying an unchanged queued report uses the same submission key. Blood requests always require an online connection.
 
@@ -37,7 +37,7 @@ Run `flutter pub get` and `flutter test` from `mobile/` with Flutter 3.50.3. The
 
 ## Build for staging
 
-Use Flutter 3.50.3 with Dart 3.14.3, JDK 17 and the Flutter-compatible Android SDK. iOS requires macOS with full Xcode. The repository contains the Android and iOS host projects. The native bridges handle dictation, image selection, downsampling, private storage paths and QR links. Review signing credentials and bundle IDs before distribution. The Gradle release template uses a debug signing key for development.
+Use Flutter 3.50.3 with Dart 3.14.3, JDK 17 and the Flutter-compatible Android SDK. iOS requires macOS with full Xcode. The repository contains the Android and iOS host projects. The native bridges handle dictation, image selection, downsampling, private storage paths and notification links. Review signing credentials and bundle IDs before distribution. The Gradle release template uses a debug signing key for development.
 
 ```sh
 cd mobile
