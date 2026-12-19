@@ -32,6 +32,7 @@ class _Report extends State<Report> {
   bool consent = false;
   bool busy = false, finished = false;
   List matches = [];
+  bool matchFailed = false;
   String get slot => widget.slot;
   bool queued = false;
   @override
@@ -122,7 +123,12 @@ class _Report extends State<Report> {
   void suggest() {
     timer?.cancel();
     final current = ++revision;
-    if (matches.isNotEmpty) setState(() => matches = []);
+    if (matches.isNotEmpty || matchFailed) {
+      setState(() {
+        matches = [];
+        matchFailed = false;
+      });
+    }
     if (description.text.trim().length < 3) return;
     timer = Timer(const Duration(milliseconds: 450), () async {
       try {
@@ -133,7 +139,9 @@ class _Report extends State<Report> {
         });
         if (mounted && revision == current)
           setState(() => matches = data['items']);
-      } catch (_) {}
+      } catch (_) {
+        if (mounted && revision == current) setState(() => matchFailed = true);
+      }
     });
   }
 
@@ -246,7 +254,10 @@ class _Report extends State<Report> {
           'text': description.text.trim(),
         });
         if (!mounted) return;
-        setState(() => matches = data['items']);
+        setState(() {
+          matches = data['items'];
+          matchFailed = false;
+        });
         final proceed = await confirm(
           t('Send queued report?', 'कतार की रिपोर्ट भेजें?'),
           matches.isEmpty
@@ -438,6 +449,15 @@ class _Report extends State<Report> {
                     setState(() => category = suggestion!);
                     changed();
                   },
+                ),
+              if (matchFailed)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t('Could not check for similar reports.', 'मिलती शिकायतें नहीं जाँच पाए।')),
+                  trailing: TextButton(
+                    onPressed: suggest,
+                    child: Text(t('Retry', 'फिर कोशिश करें')),
+                  ),
                 ),
               if (matches.isNotEmpty) ...[
                 Text(
