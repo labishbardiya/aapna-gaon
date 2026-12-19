@@ -12,6 +12,7 @@ import 'package:qr/qr.dart';
 
 import 'client.dart';
 part 'report.dart';
+part 'navigation.dart';
 part 'services.dart';
 part 'art.dart';
 part 'register.dart';
@@ -167,13 +168,13 @@ class Home extends StatefulWidget {
 
 class _Home extends State<Home> with WidgetsBindingObserver {
   RowData stats = api.read('summary');
-  String? filter, serviceKind;
+  String? filter;
+  String? get serviceKind => visit.section;
   int? area;
   bool onlyMine = false;
-  void service(String k) {
-    serviceKind = k;
-    navigate(2);
-  }
+  final List<_Visit> history = [];
+  var visit = _Visit(0);
+  void service(String k) => navigate(2, section: k);
 
   Future<void> summary() async {
     try {
@@ -183,7 +184,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  int tab = 0, seq = 0;
+  int get tab => visit.tab;
+  int seq = 0;
   final scroll = ScrollController();
   bool newItems = false;
   String search = "";
@@ -572,11 +574,74 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
-  void navigate(int i) {
+  void remember() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    visit
+      ..filter = filter
+      ..area = area
+      ..onlyMine = onlyMine
+      ..popular = popular
+      ..search = search
+      ..items = items
+      ..more = more
+      ..failed = failed
+      ..newItems = newItems;
+    history.add(visit);
+  }
+
+  void back() {
+    if (!mounted || history.isEmpty) return;
+    if (visit.admin != admin || history.last.admin != admin) {
+      navigate(0, reset: true);
+      return;
+    }
+    if (visit.voterKey?.currentState?.closeDetail() == true) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      ++seq; // Ignore responses still arriving for the view being left.
+      visit = history.removeLast();
+      filter = visit.filter;
+      area = visit.area;
+      onlyMine = visit.onlyMine;
+      popular = visit.popular;
+      search = visit.search;
+      items = visit.items;
+      more = visit.more;
+      failed = visit.failed;
+      newItems = visit.newItems;
+      busy = false;
+    });
+    if (tab != 2) load(background: true);
+  }
+
+  void register({String? stage, int? ward, bool mine = false}) {
+    if (tab != 3) {
+      remember();
+      visit = _Visit(3);
+      search = '';
+    }
+    filter = stage;
+    area = ward;
+    onlyMine = mine;
+    items = [];
+    more = newItems = false;
+    load();
+  }
+
+  void navigate(int i, {String? section, bool reset = false}) {
+    if (reset || i == 0 && tab != 0) {
+      history.clear();
+      visit = _Visit(0);
+      filter = null;
+      area = null;
+      onlyMine = popular = false;
+    } else if (tab != i || section != serviceKind) {
+      remember();
+      visit = _Visit(i, section: section);
+    }
     setState(() {
       items = [];
       newItems = false;
-      tab = i;
       search = '';
       more = false;
     });
@@ -696,7 +761,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         return;
       }
     }
-    if (mounted) navigate(0);
+    if (mounted) navigate(0, reset: true);
   }
 
   Future<void> notifications() async {
@@ -775,11 +840,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         compose();
         return;
       }
+      if (target == tab) {
+        if (serviceKind != null || search.isNotEmpty) back();
+        return;
+      }
       if (target == 3) {
         register();
         return;
       }
-      serviceKind = null;
       navigate(target);
     }
 
@@ -797,18 +865,36 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       Icons.list_alt,
       Icons.add,
     ];
-    final body = tab == 2
-        ? Services(
-            admin,
-            wards,
-            access,
-            initial: serviceKind,
-            openWard: (ward) => register(ward: ward),
-            key: ValueKey(serviceKind),
-          )
-        : RefreshIndicator(
+    final body = Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final entry in [...history, visit])
+          if (entry.tab == 2)
+            Offstage(
+              key: ObjectKey(entry),
+              offstage: entry != visit,
+              child: TickerMode(
+                enabled: entry == visit,
+                child: ExcludeFocus(
+                  excluding: entry != visit,
+                  child: Services(
+                    admin,
+                    wards,
+                    access,
+                    initial: entry.section,
+                    onSelect: service,
+                    back: back,
+                    voterKey: entry.voterKey,
+                    openWard: (ward) => register(ward: ward),
+                  ),
+                ),
+              ),
+            ),
+        if (tab != 2)
+          RefreshIndicator(
             onRefresh: () => load(),
             child: CustomScrollView(
+              key: PageStorageKey(visit.scrollKey),
               controller: scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
@@ -903,7 +989,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       leading: const Icon(Icons.search),
                       trailing: IconButton(
                         icon: const Icon(Icons.close),
-                        onPressed: () => navigate(tab),
+                        onPressed: back,
                       ),
                     ),
                   ),
@@ -1007,7 +1093,26 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 const SliverToBoxAdapter(child: SizedBox(height: 20)),
               ],
             ),
-          );
+          ),
+      ],
+    );
+    return PopScope<Object?>(
+      canPop: history.isEmpty,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) back();
+      },
+      child: _scaffold(body, wide, order, go, names, icons),
+    );
+  }
+
+  Widget _scaffold(
+    Widget body,
+    bool wide,
+    List<int> order,
+    ValueChanged<int> go,
+    List<String> names,
+    List<IconData> icons,
+  ) {
     return Scaffold(
       floatingActionButton: newItems && tab != 2
           ? FloatingActionButton.extended(
@@ -1057,6 +1162,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   },
                 );
                 if (input != null && mounted) {
+                  if (search.isEmpty) {
+                    remember();
+                    visit = _Visit(tab);
+                  }
                   search = input['q'];
                   items = [];
                   load();
@@ -1542,7 +1651,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
     try {
       await api.call(action, args);
-      if (mounted) navigate(tab);
+      if (mounted) load();
     } catch (e) {
       if (mounted) message(context, e);
     }
