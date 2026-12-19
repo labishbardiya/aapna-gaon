@@ -81,3 +81,22 @@ remain available. For repeated 503s verify gateway rollout and edge headers, or
 roll back the protected API first. Investigate unusually high shared network
 rejection rates before adjusting budgets. Test only with disposable data and
 mocked notifications. Keep incident evidence in private operator channels.
+
+### Blood alert recovery
+
+Set a new shared OUTBOX_SECRET on the protected backend and the gateway. Set
+CRON_SECRET on the gateway and verify the plan supports a one minute cron or
+use an equivalent authenticated external scheduler. Deploy the backend first,
+then the gateway. Only the new gateway opts into durable dispatch. Keep the
+backend and recovery worker running to drain queued events during a rollback.
+Verify in an isolated staging environment using mocked FCM only.
+
+The immediate worker and scheduled recovery use a 90 second lease. Each run
+of /api/drain claims up to four jobs. Check aggregate counts by state and the
+oldest available_at in gaon_trial_01.alert_outbox. Monitor failed jobs, overdue
+pending jobs and 503 responses. Investigate identity, scheduler and provider
+errors before retrying. After five claims, failure is terminal. Do not replay
+the submission. A withdrawn request cascades its job away. The worker checks
+eligibility again before dispatch. FCM acceptance followed by lost acknowledgement
+can still cause another delivery attempt with the same notification tag. No
+worker can recall a message already accepted by the provider.

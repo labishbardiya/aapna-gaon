@@ -1,7 +1,8 @@
 {
   "framework": null,
   "outputDirectory": "public",
-  "functions": {"api/v1.mjs":{"maxDuration":30}},
+  "functions": {"api/v1.mjs":{"maxDuration":60},"api/drain.mjs":{"maxDuration":60}},
+  "crons": [{"path":"/api/drain","schedule":"* * * * *"}],
   "headers": [
     {"source":"/preview.json","headers":[{"key":"Cache-Control","value":"no-store"}]},
     {"source":"/Gaon-Preview.apk","headers":[

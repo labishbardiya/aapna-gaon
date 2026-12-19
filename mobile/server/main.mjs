@@ -34,7 +34,7 @@ const protectedActions = new Set([
   'editNotice',
   'withdrawNotice',
 ]);
-async function execute(db, b, key, user, network) {
+async function execute(db, b, key, user, network, durable) {
   switch (b.action) {
     case 'board':
     case 'boardAdmin':
@@ -43,7 +43,7 @@ async function execute(db, b, key, user, network) {
     case 'withdrawEntry':
     case 'boardImage':
     case 'inspectImage':
-      return community(db, b, key, user, network);
+      return community(db, b, key, user, network, durable);
     case 'localities':
       return {
         items: (
@@ -266,7 +266,8 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
   const db = await pool.connect();
   try {
     await db.query('begin');
-    const data = await execute(db, b, key, user, network);
+    const data = await execute(db, b, key, user, network,
+      !gateway || req.headers['x-gaon-outbox'] === 'v1');
     if (b.action === 'file' || b.action === 'assist' || b.action === 'support')
       data.issueTopic = issueTopic(b.action === 'support' ? b.ticket : data.ticket);
     if (dispatch && req.headers['x-issue-dispatch'] === 'v1' && updates.has(b.action))

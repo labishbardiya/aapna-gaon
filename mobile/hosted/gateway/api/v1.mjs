@@ -1,3 +1,4 @@
+import { deliver, remote } from '../lib/outbox.mjs';
 import { networkTag } from '../lib/network.mjs';
 import { issueAlerts } from '../lib/activity.mjs';
 import { waitUntil } from '@vercel/functions';
@@ -23,6 +24,7 @@ export default async function handler(req, res) {
       'x-installation': installation,
       ...(network ? { 'x-gaon-network': network } : {}),
       'x-issue-dispatch': 'v1',
+      'x-gaon-outbox': 'v1',
       ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
       'x-vercel-protection-bypass': process.env.PILOT_UPSTREAM,
     },
@@ -47,13 +49,8 @@ export default async function handler(req, res) {
   }
   const alert = alertFor(req.body, upstream.status, result);
   if (alert) {
-    // The upstream only returns the request ID after commit. Never retry the submission.
-    waitUntil((async () => {
-      try { await send(alert, await getVercelOidcToken()); }
-      catch (error) {
-        console.error('Blood push failed', /^(FCM|STS) [0-9]+$/.test(error.message) ? error.message : 'transport');
-      }
-    })());
+    waitUntil(deliver(remote,getVercelOidcToken,send,result.id)
+      .catch(()=>console.error('Blood alert deferred to worker')));
   }
   return res.status(upstream.status).json(result);
 }
