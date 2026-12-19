@@ -1,8 +1,10 @@
+import {verifyDatabase} from '../isolation.mjs';
 import { randomInt, createHash, verify, createPublicKey } from 'node:crypto';
 import pg from 'pg';
 import jwk from '../public-key.json' with { type: 'json' };
 const key = createPublicKey({ key: jwk, format: 'jwk' });
 const pool = new pg.Pool({
+  onConnect: verifyDatabase,
   connectionString: process.env.DATABASE_URL,
   max: 1,
   connectionTimeoutMillis: 5000,

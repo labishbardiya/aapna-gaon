@@ -38,7 +38,7 @@ run_village() (
     export GAON_VILLAGE=$village GAON_TARGET=staging VERCEL_PROJECT_ID="prj_$village"
     export GAON_GATEWAY_SECRET=$(cat "../$village.gateway")
   fi
-  if [[ "$step" != rollback && "$step" != verify ]]; then node setup.mjs || return 1; fi
+  if [[ "$step" != rollback && "$step" != verify && "$step" != swapped ]]; then node setup.mjs || return 1; fi
   node --input-type=module - "$village" "$step" <<'JS'
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -61,7 +61,14 @@ async function call(action, fields={}, token, status=200, gateway=access){
   assert.equal(res.statusCode,status,name+' '+action);
   return res.data;
 }
-try {
+async function exercise(){
+  if (step==='swapped'){
+    const foreign=JSON.parse(read(other+'.json'));
+    await call('feed',{},null,503);
+    await call('receipt',{key:foreign.key},null,503);
+    await call('original',{ticket:foreign.ticket},foreign.token,503);
+    return;
+  }
   if (step==='seed'){
     const {token}=await call('login',login(read(name+'.key')));
     const key=randomUUID();
@@ -91,7 +98,8 @@ try {
     const rows=await call('feed',{village:other});
     assert.deepEqual(rows.items.map(x=>x.description),['Synthetic report '+name]);
   }
-} finally {await close();}
+}
+try {await exercise();} finally {await close();}
 JS
 )
 run_village alpha pilot seed
@@ -99,6 +107,8 @@ run_village beta beta seed
 bash hosted/copy-schema.sh pilot alpha
 run_village alpha alpha bind
 if run_village beta alpha bind 2>/dev/null; then echo 'Cross-binding allowed'; exit 1; fi
+run_village alpha beta swapped
+run_village beta alpha swapped
 run_village alpha alpha verify
 run_village beta beta verify
 # Simulate routing back before reopening writes. No copy in the reverse direction.

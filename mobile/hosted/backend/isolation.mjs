@@ -28,3 +28,13 @@ export async function bindDatabase(db,env){
   const {rows:[row]}=await db.query('select name from gaon_trial_01.deployment');
   if(row?.name!==name)throw Error('Database already belongs to another deployment');
 }
+
+// Awaited by pg before the pool lends out a new physical connection.
+// Runtime credentials must be able to read the binding, never create it.
+export async function verifyDatabase(client, env = process.env) {
+  const expected = binding(env);
+  if (!expected) return;
+  const {rows} = await client.query('select name from gaon_trial_01.deployment');
+  if (rows.length !== 1 || rows[0].name !== expected)
+    throw Error('Unexpected deployment database');
+}

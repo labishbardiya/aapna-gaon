@@ -223,3 +223,10 @@ queue for terminal failures or work delayed by more than three minutes.
 Never resubmit a resident request. Confirm a fresh heartbeat after recovery.
 The view does not configure a paging destination. For Azure use its separate
 Application Insights monitor.
+
+Dedicated deployments check the database binding on every new physical
+connection to the API, monitor and delivery pools. Grant the runtime role
+SELECT on gaon_trial_01.deployment and keep provisioning privileges separate.
+Recycle connection pools after any routing change. A mismatch must stop
+cutover. Verify the database, village, target and project settings before
+retrying. Never repair a mismatch by editing the binding to match a new URL.

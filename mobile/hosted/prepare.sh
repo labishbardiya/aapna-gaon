@@ -7,7 +7,8 @@ node -e 'const fs=require("fs"),crypto=require("crypto");const key=crypto.create
 if [[ -n "${3:-}" ]]; then
   node "$root/mobile/hosted/owner.mjs" --stage "$3"
 fi
-mkdir -p mobile/server public
+mkdir -p mobile/server mobile/hosted/backend public
+cp "$root/mobile/hosted/backend/isolation.mjs" mobile/hosted/backend/
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190003_public_description.sql" >descriptions.sql
 cp -R "$root/mobile/hosted/backend/." .
 echo "Aapna Gaon mobile pilot" > public/index.html
