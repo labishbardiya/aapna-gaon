@@ -117,6 +117,16 @@ Future<RowData?> fields(
           ),
           FilledButton(
             onPressed: () {
+              if (names.containsKey('q') &&
+                  (data['q'] as String? ?? '').length > 120) {
+                update(
+                  () => error = t(
+                    'Use at most 120 characters',
+                    'अधिकतम 120 अक्षर लिखें',
+                  ),
+                );
+                return;
+              }
               if (names.keys.any(
                     (k) =>
                         k != 'place' &&
@@ -211,6 +221,7 @@ class _Services extends State<Services> {
   String? kind;
   List items = [];
   bool busy = false;
+  bool? failedAppend;
   List locations = [];
   bool more = false;
   final options = {
@@ -259,6 +270,7 @@ class _Services extends State<Services> {
     final separate = ['lost', 'blood', 'voter'].contains(k);
     setState(() {
       if (kind != k) {
+        failedAppend = null;
         items = [];
         locations = [];
         more = false;
@@ -287,12 +299,13 @@ class _Services extends State<Services> {
           for (final row in [if (append) ...items, ...page])
             if (seen.add(row['id'])) row,
         ];
+        failedAppend = null;
         nextOffset = res.next;
         more = res.more;
         locations = wards;
       });
     } catch (e) {
-      if (!background && current()) message(context, e);
+      if (current()) setState(() => failedAppend = append);
     } finally {
       if (current()) setState(() => busy = false);
     }
@@ -536,9 +549,31 @@ class _Services extends State<Services> {
                 leading: const Icon(Icons.location_on_outlined),
                 title: Text(village(w['name'])),
               ),
+          if (failedAppend != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                items.isEmpty && locations.isEmpty
+                    ? t(
+                        'Could not load this service.',
+                        'सेवा की जानकारी नहीं मिली।',
+                      )
+                    : t(
+                        'Update failed. Showing earlier results.',
+                        'नई जानकारी नहीं मिली। पुराने नतीजे दिख रहे हैं।',
+                      ),
+              ),
+              trailing: TextButton(
+                onPressed: busy ? null : () => load(k, append: failedAppend!),
+                child: Text(t('Retry', 'फिर कोशिश करें')),
+              ),
+            ),
           if (busy && items.isEmpty)
             const LinearProgressIndicator()
-          else if (items.isEmpty && k != "contact" && k != "area")
+          else if (failedAppend == null &&
+              items.isEmpty &&
+              k != "contact" &&
+              k != "area")
             Padding(
               padding: const EdgeInsets.all(30),
               child: Text(

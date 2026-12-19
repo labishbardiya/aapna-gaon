@@ -23,6 +23,8 @@ class _Board extends State<Board> {
   List items = [], counts = [], legacy = [];
   String filter = 'all';
   bool busy = false, more = false;
+  bool loaded = false;
+  bool? failedAppend;
   Timer? expiryTimer;
   @override
   void dispose() {
@@ -81,6 +83,8 @@ class _Board extends State<Board> {
           for (final row in [if (append) ...items, ...page.rows])
             if (seen.add(row['id'])) row,
         ];
+        failedAppend = null;
+        loaded = true;
         counts = page.first['counts'];
         nextOffset = page.next;
         more = page.more;
@@ -88,7 +92,7 @@ class _Board extends State<Board> {
         if (blood) expire();
       });
     } catch (e) {
-      if (current() && !background) message(context, e);
+      if (current()) setState(() => failedAppend = append);
     } finally {
       if (current()) setState(() => busy = false);
     }
@@ -347,6 +351,7 @@ class _Board extends State<Board> {
 
   @override
   Widget build(BuildContext context) {
+    final visible = items.where((x) => filter == 'all' || x['kind'] == filter);
     final choices = blood ? ['need', 'donor'] : ['lost', 'found'];
     return RefreshIndicator(
       onRefresh: () => load(),
@@ -370,7 +375,26 @@ class _Board extends State<Board> {
               ),
             ],
           ),
-          if (blood)
+          if (failedAppend != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                loaded
+                    ? t(
+                        'Update failed. Showing earlier results.',
+                        'नई जानकारी नहीं मिली। पुराने नतीजे दिख रहे हैं।',
+                      )
+                    : t(
+                        'Could not load the board.',
+                        'बोर्ड की जानकारी नहीं मिली।',
+                      ),
+              ),
+              trailing: TextButton(
+                onPressed: busy ? null : () => load(failedAppend!),
+                child: Text(t('Retry', 'फिर कोशिश करें')),
+              ),
+            ),
+          if (blood && loaded)
             Wrap(
               spacing: 6,
               children: [
@@ -418,11 +442,30 @@ class _Board extends State<Board> {
             ],
           ),
           if (busy && items.isEmpty) const LinearProgressIndicator(),
-          if (!busy && items.isEmpty && legacy.isEmpty)
-            Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
-          for (final x in items.where(
-            (x) => filter == 'all' || x['kind'] == filter,
-          ))
+          if (!busy && failedAppend == null && visible.isEmpty)
+            if (filter != 'all')
+              Column(
+                children: [
+                  Text(
+                    more
+                        ? t(
+                            'No matches on these pages. Load more below.',
+                            'इन पन्नों पर मिलान नहीं मिला। नीचे और देखें।',
+                          )
+                        : t(
+                            'No entries match this filter.',
+                            'इस फ़िल्टर में कोई जानकारी नहीं है।',
+                          ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => filter = 'all'),
+                    child: Text(t('Show all', 'सभी दिखाएँ')),
+                  ),
+                ],
+              )
+            else if (legacy.isEmpty)
+              Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
+          for (final x in visible)
             Card(
               color: Colors.white,
               child: Padding(

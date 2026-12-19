@@ -95,8 +95,22 @@ Future<void> main() async {
   api = Client(Directory((await device.invokeMethod<String>('directory'))!));
   hi = api.read('prefs')['hi'] ?? true;
   observeSession();
-  runApp(
-    MaterialApp(
+  appLocale.value = Locale(hi ? 'hi' : 'en');
+  runApp(const VillageApp());
+}
+
+final appLocale = ValueNotifier<Locale>(const Locale('hi'));
+
+class VillageApp extends StatelessWidget {
+  const VillageApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
+    valueListenable: appLocale,
+    builder: (_, language, child) => MaterialApp(
+      locale: language,
+      supportedLocales: const [Locale('hi'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       title: 'Aapna Gaon',
       theme: ThemeData(
@@ -222,6 +236,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   final scroll = ScrollController();
   bool newItems = false;
   String search = "";
+  bool offline = false;
   bool popular = false, busy = false, more = false, failed = false;
   List items = [],
       wards = api.read('init')['wards'] ?? [],
@@ -607,6 +622,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (mounted && seq == stamp)
         setState(() {
           failed = true;
+          offline = e is SocketException || e is TimeoutException;
           if (!background && !append) more = false;
           if (!append && !background)
             items = mode == 0 && !admin && search.isEmpty
@@ -859,11 +875,23 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             Expanded(
               child: alerts.isEmpty
                   ? Center(
-                      child: Icon(
-                        Icons.notifications_none_rounded,
-                        color: const Color(0xffb8c2ca),
-                        size: 40,
-                        semanticLabel: t('No notifications', 'कोई सूचना नहीं'),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.notifications_none_rounded,
+                              color: muted,
+                              size: 40,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              t('No notifications', 'कोई सूचना नहीं'),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
                     )
                   : ListView.separated(
@@ -893,10 +921,39 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         child: Text(t('Mark all read', 'सभी को पढ़ा मानें')),
                       ),
                     TextButton(
-                      onPressed: () => setState(() {
-                        alerts.clear();
-                        recordAlerts([]);
-                      }),
+                      onPressed: () async {
+                        final snapshot = alerts.toList();
+                        final clear = await showDialog<bool>(
+                          context: context,
+                          builder: (c) => AlertDialog(
+                            scrollable: true,
+                            title: Text(
+                              t('Clear notifications?', 'सूचनाएँ हटाएँ?'),
+                            ),
+                            content: Text(
+                              t(
+                                'This cannot be undone.',
+                                'हटाई गई सूचनाएँ वापस नहीं आएँगी।',
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(c, false),
+                                child: Text(t('Cancel', 'रद्द करें')),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(c, true),
+                                child: Text(t('Clear', 'हटाएँ')),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (!mounted || clear != true) return;
+                        setState(() {
+                          alerts.removeWhere(snapshot.contains);
+                          recordAlerts([]);
+                        });
+                      },
                       child: Text(
                         t('Clear history', 'इतिहास हटाएँ'),
                         style: const TextStyle(color: muted),
@@ -1118,6 +1175,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         if (tab == 1 && !admin)
                           IconButton(
                             onPressed: () => compose(),
+                            tooltip: t('Report a problem', 'समस्या दर्ज करें'),
                             icon: const Icon(Icons.add_circle_outline),
                           ),
                       ],
@@ -1131,6 +1189,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       title: Text(search),
                       leading: const Icon(Icons.search),
                       trailing: IconButton(
+                        tooltip: t('Clear search', 'खोज हटाएँ'),
                         icon: const Icon(Icons.close),
                         onPressed: back,
                       ),
@@ -1143,7 +1202,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     child: TextButton(
                       onPressed: () => load(),
                       child: Text(
-                        t('Offline · Tap to retry', 'ऑफ़लाइन · फिर कोशिश करें'),
+                        offline
+                            ? t(
+                                'Offline · Tap to retry',
+                                'ऑफ़लाइन · फिर कोशिश करें',
+                              )
+                            : t(
+                                'Request failed · Tap to retry',
+                                'अनुरोध विफल · फिर कोशिश करें',
+                              ),
                       ),
                     ),
                   ),
@@ -1183,6 +1250,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     ),
                 if (items.isEmpty &&
                     !busy &&
+                    !failed &&
                     !(tab == 0 &&
                         !admin &&
                         search.isEmpty &&
@@ -1192,12 +1260,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     child: Padding(
                       padding: const EdgeInsets.all(36),
                       child: Text(
-                        failed
-                            ? t(
-                                'Connect to the village server.',
-                                'सर्वर से जुड़ें।',
-                              )
-                            : tab != 1
+                        tab != 1
                             ? t(
                                 'No matching public reports yet. Check My issues for pending reports.',
                                 'यहाँ कोई प्रकाशित शिकायत नहीं है। समीक्षा के लिए भेजी शिकायत मेरी रिपोर्ट में देखें।',
@@ -1323,6 +1386,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           TextButton(
             onPressed: () {
               setState(() => hi = !hi);
+              appLocale.value = Locale(hi ? 'hi' : 'en');
               api.save('prefs', {'hi': hi});
             },
             child: Text(
@@ -1425,38 +1489,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: color.withAlpha(20),
-                    child: Icon(iconFor(x['category']), color: color, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label(x['category']),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
-                        ),
-                        Text(
-                          [
-                            village(x['village']),
-                            whenPosted(x['created']),
-                          ].join(' · '),
-                          style: const TextStyle(fontSize: 12, color: muted),
-                        ),
-                      ],
-                    ),
-                  ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
+                      horizontal: 10,
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
@@ -1467,33 +1507,45 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       state(x),
                       style: TextStyle(
                         color: color,
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
+                  Text(
+                    label(x['category']),
+                    style: const TextStyle(color: muted),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 x['description'],
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 17,
-                  height: 1.38,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 18,
+                  height: 1.35,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
+              Text(
+                [
+                  village(x['village']),
+                  x['place'],
+                ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
               Text(
                 [
                   if (tab == 1 && !admin && x['mine'] == true)
                     t('Reported by you', 'आपकी शिकायत')
                   else if (tab == 1 && !admin && x['supported'] == true)
                     t('Supported by you', 'आपका समर्थन'),
-                  x['place'],
                   x['ref'],
+                  whenPosted(x['created']),
                 ].whereType<String>().join(' · '),
                 style: const TextStyle(color: muted, fontSize: 13),
               ),
@@ -1552,16 +1604,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       ),
                     )
                   else
-                    TextButton(
-                      onPressed: () => detail(x),
-                      child: Text(
-                        admin && x['visibility'] == 'PENDING_REVIEW'
-                            ? t('Review', 'समीक्षा करें')
-                            : tab == 1 && !admin
-                            ? t('Track status', 'स्थिति देखें')
-                            : x['supported'] == true
-                            ? t('Supported ✓', 'समर्थित ✓')
-                            : t('Details →', 'विवरण →'),
+                    Flexible(
+                      child: TextButton(
+                        onPressed: () => detail(x),
+                        child: Text(
+                          admin && x['visibility'] == 'PENDING_REVIEW'
+                              ? t('Review', 'समीक्षा करें')
+                              : tab == 1 && !admin
+                              ? t('Track status', 'स्थिति देखें')
+                              : x['supported'] == true
+                              ? t('Supported ✓', 'समर्थित ✓')
+                              : t('Details →', 'विवरण →'),
+                        ),
                       ),
                     ),
                 ],
