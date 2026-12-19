@@ -4,6 +4,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val hostedPilot = System.getenv("GAON_SIGN_PILOT") == "1"
+
 android {
     namespace = "in.aapnogaon.mobile"
     compileSdk = flutter.compileSdkVersion
@@ -15,8 +17,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "in.aapnogaon.mobile"
+        applicationId = if (hostedPilot) "in.aapnogaon.preview" else "in.aapnogaon.mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 28
@@ -29,11 +30,18 @@ android {
         versionName = flutter.versionName
     }
 
+    if (hostedPilot) {
+        signingConfigs.create("pilot") {
+            storeFile = file(requireNotNull(System.getenv("GAON_KEYSTORE")))
+            storePassword = requireNotNull(System.getenv("GAON_STORE_PASSWORD"))
+            keyAlias = requireNotNull(System.getenv("GAON_KEY_ALIAS"))
+            keyPassword = requireNotNull(System.getenv("GAON_KEY_PASSWORD"))
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hostedPilot) "pilot" else "debug")
         }
     }
 }
