@@ -323,6 +323,25 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const {Client}=await import('pg');
   const clock=new Client({connectionString:process.env.DATABASE_URL});
   await clock.connect();
+  const {privateStore,migrateOne,verifiedBytes}=await import('./images.mjs');
+  await assert.rejects(privateStore({getBucket:async id=>({data:{id,public:true}})}));
+  const files=new Map();
+  const store={
+    upload:async(path,bytes)=>{files.set(path,bytes);return {};},
+    download:async path=>({data:new Blob([files.get(path)])}),
+    remove:async ([path])=>{files.delete(path);return {};},
+  };
+  await clock.query('begin');
+  try {
+    assert.equal(await migrateOne(clock,store),true);
+    const [path,bytes]=[...files.entries()][0];
+    assert.deepEqual(await verifiedBytes(store,path),bytes);
+    files.set(path,Buffer.from('corrupt'));
+    await assert.rejects(verifiedBytes(store,path),/integrity/);
+    await clock.query('delete from mysociety.report_photos where image_key=$1',[path]);
+    assert.equal(await migrateOne(clock,store),true);
+    assert.equal(files.size,0);
+  } finally {await clock.query('rollback');}
   const audit = (await clock.query('select * from mysociety.admin_audit')).rows;
   assert.ok(audit.some(a=>a.action==='approve' && a.actor && a.target));
   assert.ok(audit.some(a=>a.action==='boardAdmin' && a.actor));

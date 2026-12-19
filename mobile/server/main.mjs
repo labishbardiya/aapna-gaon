@@ -1,3 +1,4 @@
+import {imageBytes} from './images.mjs';
 import { exchange, offerActivity } from './offers.mjs';
 import { community, bloodExpiry } from './community.mjs';
 import sharp from 'sharp';
@@ -120,21 +121,22 @@ async function execute(db, b, key, user, network, durable) {
         rows: [image],
       } = await db.query(
         user
-          ? `select image from mysociety.reports r join mysociety.report_photos p on p.report_id=r.id where ticket_code=$1`
+          ? `select image,image_key from mysociety.reports r join mysociety.report_photos p on p.report_id=r.id where ticket_code=$1`
           : b.action === 'before'
-            ? `select image from mysociety.reports r join mysociety.report_photos p on p.report_id=r.id where ticket_code=$1 and visibility='APPROVED' and public_photo and share_photo and merged_into is null`
-            : `select image from mysociety.reports r join mysociety.resolution_evidence e on e.report_id=r.id
+            ? `select image,image_key from mysociety.reports r join mysociety.report_photos p on p.report_id=r.id where ticket_code=$1 and visibility='APPROVED' and public_photo and share_photo and merged_into is null`
+            : `select image,image_key from mysociety.reports r join mysociety.resolution_evidence e on e.report_id=r.id
          where ticket_code=$1 and visibility='APPROVED' and status='RESOLVED'`,
         [text(32).parse(b.ticket)],
       );
       check(image, 'Image unavailable', 404);
+      const source = await imageBytes(image);
       const bytes =
         b.action === 'before' && b.thumbnail === true
-          ? await sharp(image.image)
+          ? await sharp(source)
               .resize({ width: 480, withoutEnlargement: true })
               .jpeg({ quality: 65 })
               .toBuffer()
-          : image.image;
+          : source;
       return { image: bytes.toString('base64') };
     }
     case 'adminHistory':

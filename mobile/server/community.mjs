@@ -1,3 +1,4 @@
+import {imageBytes} from './images.mjs';
 import { attachOffers } from './offers.mjs';
 import { z } from 'zod';
 import { check, limit, fingerprint } from './auth.mjs';
@@ -57,11 +58,11 @@ export async function community(db, b, key, admin, network, durable = true) {
   }
   if (b.action === 'boardImage' || b.action === 'inspectImage') {
     const { rows } = await db.query(
-      `select image from ${table} where id=$1 and image is not null and (state='active' or $2)`,
+      `select image,image_key from ${table} where id=$1 and image is not null and (state='active' or $2)`,
       [z.uuid().parse(b.id), !!admin],
     );
     check(rows.length, 'Unavailable', 404);
-    return { image: rows[0].image.toString('base64') };
+    return { image: (await imageBytes(rows[0])).toString('base64') };
   }
   if (b.action === 'moderateEntry' || b.action === 'withdrawEntry') {
     const id = z.uuid().parse(b.id);
