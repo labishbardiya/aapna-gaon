@@ -346,7 +346,7 @@ void main() {
 
       await open();
       await tap(t, 'First update');
-      expect(find.text('1 unread'), findsOneWidget);
+      expect(find.byTooltip('Unread · Mark as read'), findsOneWidget);
       expect(client.read('alerts')['items'].last['read'], false);
       await back(t);
       expect(state.tab, 3);
@@ -406,14 +406,16 @@ void main() {
       expect(find.byType(Drawer), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
       expect(t.getRect(find.byType(Drawer)).right, 800);
-      expect(find.text('1 unread'), findsOneWidget);
+      expect(find.byTooltip('Unread · Mark as read'), findsOneWidget);
       await back(t);
       expect(client.read('alerts')['items'].last['read'], false);
       await t.tap(find.byIcon(Icons.notifications_outlined));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Unread · Mark as read'));
       await t.pumpAndSettle();
-      expect(find.text('All caught up'), findsOneWidget);
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('All caught up'), findsNothing);
+      expect(find.byTooltip('Unread · Mark as read'), findsNothing);
       expect(client.read('alerts')['items'].last['read'], true);
       await t.pumpWidget(const SizedBox());
       hi = true;
@@ -422,7 +424,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('AG-9 · पानी · मंज़ूर हुई'), findsOneWidget);
       await tap(t, 'इतिहास हटाएँ');
-      expect(find.text('कोई सूचना नहीं'), findsOneWidget);
+      expect(find.text('सूचनाएँ'), findsOneWidget);
+      expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
+      expect(find.text('सभी सूचनाएँ पढ़ ली हैं'), findsNothing);
       expect(client.read('alerts')['items'], isEmpty);
       await t.pumpWidget(const SizedBox());
     },
