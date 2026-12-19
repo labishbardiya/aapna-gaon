@@ -1,9 +1,11 @@
 import pg from 'pg';
+import { verifyDatabase } from '../backend/isolation.mjs';
 import { migrateOne, privateStore } from '../../server/images.mjs';
 if (!process.env.DATABASE_URL || process.env.GAON_COPY_IMAGES!=='yes') throw Error('Configure the dedicated database and opt in');
-const store=await privateStore();
 const db=new pg.Client({connectionString:process.env.DATABASE_URL});
 await db.connect();
+await verifyDatabase(db);
+const store=await privateStore();
 try {
   for(let i=0;i<100;i++){
     await db.query('begin');

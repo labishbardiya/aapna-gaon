@@ -58,14 +58,16 @@ if (import.meta.main) {
   const {default:pg} = await import('pg');
   const {createHash} = await import('node:crypto');
   const {privateStore,verifiedBytes} = await import('../../server/images.mjs');
+  const {verifyDatabase} = await import('../backend/isolation.mjs');
   const db = new pg.Client({connectionString:DATABASE_URL,connectionTimeoutMillis:10000});
   try {
     const args = process.argv.slice(2);
     if (args.length && (args.length !== 1 || args[0] !== '--inventory'))
       throw Error('Invalid audit arguments');
     const keys = args.length ? await inventory(createInterface({input:process.stdin})) : undefined;
-    const store = await privateStore();
     await db.connect();
+    await verifyDatabase(db);
+    const store = await privateStore();
     const totals = await audit(db, async key =>
       createHash('sha256').update(await verifiedBytes(store,key)).digest(), keys);
     console.log(JSON.stringify(totals));

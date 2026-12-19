@@ -163,6 +163,9 @@ correct dedicated DATABASE_URL set, run
 privately and use the existing admin sign-in field. Never commit key files.
 Use rotate with a new file or revoke with just the UUID. Both invalidate that
 account's sessions and codes. Ownership stays intact. Do not reuse UUIDs.
+All operator tools that open a database connection (admin.mjs, images.mjs and
+image-audit.mjs) verify the pinned deployment binding before any work, so a
+wrong target fails closed instead of mutating or reading another village.
 
 Inspect gaon_trial_01.admin_audit as a restricted operator. It records
 successful actions, actor UUID, time and selected target UUIDs. Resident
