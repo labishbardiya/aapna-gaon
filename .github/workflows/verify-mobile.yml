@@ -19,3 +19,4 @@ jobs:
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get
           flutter test --reporter expanded
+          flutter analyze
