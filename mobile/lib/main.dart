@@ -1101,6 +1101,40 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   SliverToBoxAdapter(
                     child: BannerArt(admin: admin, onTap: () => compose()),
                   ),
+                if (tab == 0 && !admin && search.isEmpty && !failed)
+                  for (final x in bloodRequests)
+                    SliverToBoxAdapter(
+                      child: Card(
+                        color: const Color(0xffffeee9),
+                        margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.bloodtype,
+                            color: rust,
+                            size: 32,
+                          ),
+                          title: Text(
+                            bloodTitle(x),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: navy,
+                            ),
+                          ),
+                          subtitle: Text(
+                            [
+                              whenPosted(x['created']),
+                              if (x['expires'] != null) expiryLabel(x),
+                              t(
+                                'View request and help',
+                                'अनुरोध देखें और मदद करें',
+                              ),
+                            ].join(' · '),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => service('blood'),
+                        ),
+                      ),
+                    ),
                 if (!admin && queuedCount > 0 && (tab == 0 || tab == 1))
                   SliverToBoxAdapter(
                     child: ListTile(
@@ -1214,40 +1248,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                if (tab == 0 && !admin && search.isEmpty && !failed)
-                  for (final x in bloodRequests)
-                    SliverToBoxAdapter(
-                      child: Card(
-                        color: const Color(0xffffeee9),
-                        margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-                        child: ListTile(
-                          leading: const Icon(
-                            Icons.bloodtype,
-                            color: rust,
-                            size: 32,
-                          ),
-                          title: Text(
-                            bloodTitle(x),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: navy,
-                            ),
-                          ),
-                          subtitle: Text(
-                            [
-                              whenPosted(x['created']),
-                              if (x['expires'] != null) expiryLabel(x),
-                              t(
-                                'View request and help',
-                                'अनुरोध देखें और मदद करें',
-                              ),
-                            ].join(' · '),
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => service('blood'),
-                        ),
-                      ),
-                    ),
                 if (items.isEmpty &&
                     !busy &&
                     !failed &&
