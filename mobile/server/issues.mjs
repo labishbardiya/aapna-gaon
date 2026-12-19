@@ -98,8 +98,8 @@ export async function followed(db, key) {
   const { rows } = await db.query(
     `select r.ticket_code ticket,'AG-'||r.public_number ref,r.version,r.category,
       (select event_type from mysociety.report_events e where e.report_id=r.id order by e.id desc limit 1) event
-    from mysociety.reports r where r.owner_key=$1 or (r.visibility='APPROVED' and exists
-      (select 1 from mysociety.report_support s where s.report_id=r.id and s.reporter_key=$1))
+    from mysociety.reports r where r.merged_into is null and (r.owner_key=$1 or (r.visibility='APPROVED' and exists
+      (select 1 from mysociety.report_support s where s.report_id=r.id and s.reporter_key=$1)))
     order by r.updated_at desc`, [key],
   );
   return rows.map(row => ({ ...row, topic: issueTopic(row.ticket) }));
@@ -156,10 +156,12 @@ export async function feed(db, b, key, actor) {
     from mysociety.reports r join mysociety.wards w on r.ward_id=w.id
     left join mysociety.reports parent on parent.id=r.merged_into
     where ($8::int is null or r.ward_id=$8)
-    and ($9::text is null or r.status=$9 or ($9='late' and r.status<>'RESOLVED' and r.due_on<(now() at time zone 'Asia/Kolkata')::date)
+    and not (r.ticket_code = any($11::text[]))
+    and ($9::text is null or (r.visibility<>'REJECTED' and r.merged_into is null and (
+      r.status=$9 or ($9='late' and r.status<>'RESOLVED' and r.due_on<(now() at time zone 'Asia/Kolkata')::date)
       or ($9='referred' and r.department is not null and r.status<>'RESOLVED')
       or ($9='shared' and ${affected}>0)
-      or ($9='photos' and r.public_photo and r.status='RESOLVED' and exists(select 1 from mysociety.resolution_evidence e where e.report_id=r.id)))
+      or ($9='photos' and r.public_photo and r.status='RESOLVED' and exists(select 1 from mysociety.resolution_evidence e where e.report_id=r.id)))))
     and ($10::text is null or 'AG-'||r.public_number=$10)
     and case $2
       when 'admin' then r.merged_into is null and r.visibility<>'REJECTED'
@@ -186,6 +188,7 @@ export async function feed(db, b, key, actor) {
             .regex(/^AG-[0-9]{1,18}$/)
             .parse(b.ref)
         : null,
+      b.exclude ? z.array(z.string().max(40)).max(10000).parse(b.exclude) : [],
     ],
   );
   if (search) return { items: rank(search, rows, true).slice(offset, offset + 30) };
@@ -260,6 +263,8 @@ export async function change(db, b, key, actor) {
       where id=$1 or merged_into=$1`,
       [r.id, dest.id],
     );
+    await db.query('update mysociety.reports set version=version+1,updated_at=now() where id=$1',[dest.id]);
+    await event(db,dest.id,actor,'MERGE');
     note = dest.ticket_code;
   } else {
     const allowed = visible
@@ -293,7 +298,6 @@ export async function change(db, b, key, actor) {
       `update mysociety.reports set version=version+1,updated_at=now(),
       visibility=case $2 when 'approve' then 'APPROVED' when 'reject' then 'REJECTED' else visibility end,
       status=case $2 when 'start' then 'IN_PROGRESS' when 'resolve' then 'RESOLVED' else status end,
-      department=case when $2='start' then null else department end,
       due_on=coalesce($3::date,due_on), resolved_at=case when $2='resolve' then now() else resolved_at end
       where id=$1`,
       [r.id, action, due],

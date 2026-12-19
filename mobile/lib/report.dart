@@ -12,11 +12,13 @@ class Report extends StatefulWidget {
   final List wards, cats;
   final bool assisted;
   final RowData? facility;
+  final String slot;
   const Report(
     this.wards,
     this.cats,
     this.assisted,
-    this.facility, {
+    this.facility,
+    this.slot, {
     super.key,
   });
   @override
@@ -36,11 +38,15 @@ class _Report extends State<Report> {
   bool consent = false;
   bool busy = false, finished = false;
   List matches = [];
-  String get slot => widget.assisted ? 'assistedDraft' : 'draft';
+  String get slot => widget.slot;
+  bool queued = false;
   @override
   void initState() {
     super.initState();
-    final draft = api.read(slot);
+    final draft = widget.facility == null
+        ? api.read(slot)
+        : <String, dynamic>{};
+    queued = draft['queued'] == true;
     final id =
         widget.facility?['ward'] ??
         draft['ward'] ??
@@ -113,13 +119,7 @@ class _Report extends State<Report> {
   }
 
   void save() {
-    if (!finished)
-      api.save(
-        slot,
-        {...values}
-          ..remove('caller')
-          ..remove('callback'),
-      );
+    if (!finished) api.saveDraft(slot, values, queued);
   }
 
   void suggest() {
@@ -148,6 +148,49 @@ class _Report extends State<Report> {
     super.dispose();
   }
 
+  Future<bool> confirm(String title, String detail, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(title),
+          content: SingleChildScrollView(child: Text(detail)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(t('Cancel', 'रद्द करें')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> queue() async {
+    if (description.text.trim().isEmpty || landmark.text.trim().isEmpty) {
+      message(
+        context,
+        t('Add the problem and a landmark', 'समस्या और पहचान स्थल लिखें'),
+      );
+      return;
+    }
+    if (!await confirm(
+          t('Queue this report?', 'रिपोर्ट कतार में रखें?'),
+          t(
+            'Review and send it when online. Callback details will not be saved.',
+            'ऑनलाइन होने पर जाँचकर भेजें। संपर्क विवरण नहीं सहेजे जाएँगे।',
+          ),
+          t('Queue', 'कतार में रखें'),
+        ) ||
+        !mounted)
+      return;
+    queued = true;
+    save();
+    Navigator.pop(context);
+  }
+
   Future<void> send([String? ticket]) async {
     if (busy) return;
     if (ticket == null &&
@@ -166,11 +209,43 @@ class _Report extends State<Report> {
     }
     setState(() => busy = true);
     try {
+      if (queued && ticket == null) {
+        timer?.cancel();
+        revision++;
+        final data = await api.call('match', {
+          'ward': ward,
+          'category': category,
+          'text': description.text.trim(),
+        });
+        if (!mounted) return;
+        setState(() => matches = data['items']);
+        final proceed = await confirm(
+          t('Send queued report?', 'कतार की रिपोर्ट भेजें?'),
+          matches.isEmpty
+              ? t(
+                  'No similar reports found. Send now?',
+                  'मिलती-जुलती रिपोर्ट नहीं मिली। अभी भेजें?',
+                )
+              : t(
+                      'Similar reports found. Cancel to review and support one, or submit separately.',
+                      'मिलती-जुलती रिपोर्ट मिलीं। समर्थन देने के लिए रद्द करें या अलग रिपोर्ट भेजें।',
+                    ) +
+                    '\n\n' +
+                    matches.map((x) => x['description']).join('\n'),
+          t('Submit report', 'रिपोर्ट भेजें'),
+        );
+        if (!mounted) return;
+        if (!proceed) {
+          setState(() => busy = false);
+          return;
+        }
+      }
+      save();
       final result = ticket == null
           ? await api.call(widget.assisted ? 'assist' : 'file', values)
           : await api.call('support', {'ticket': ticket});
       finished = true;
-      api.save(slot, {});
+      api.removeDraft(slot);
       if (!mounted) return;
       await showDialog(
         context: context,
@@ -225,6 +300,19 @@ class _Report extends State<Report> {
           child: ListView(
             padding: const EdgeInsets.all(18),
             children: [
+              if (queued)
+                ListTile(
+                  title: Text(
+                    t('Queued on this device', 'इस डिवाइस पर कतार में'),
+                  ),
+                  trailing: TextButton(
+                    onPressed: () {
+                      setState(() => queued = false);
+                      save();
+                    },
+                    child: Text(t('Move to drafts', 'ड्राफ़्ट में रखें')),
+                  ),
+                ),
               Text(
                 t('Village', 'गाँव'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
@@ -487,36 +575,37 @@ class _Report extends State<Report> {
                   style: const TextStyle(color: muted),
                 ),
               ),
-              ExpansionTile(
-                maintainState: true,
-                title: Text(
-                  t('Private callback · optional', 'निजी संपर्क · वैकल्पिक'),
-                ),
-                children: [
-                  TextField(
-                    maxLength: 80,
-                    decoration: InputDecoration(labelText: t('Name', 'नाम')),
-                    onChanged: (v) {
-                      caller = v;
-                      key = uuid();
-                    },
+              if (!queued)
+                ExpansionTile(
+                  maintainState: true,
+                  title: Text(
+                    t('Private callback · optional', 'निजी संपर्क · वैकल्पिक'),
                   ),
-                  TextField(
-                    maxLength: 10,
-                    keyboardType: TextInputType.phone,
-                    decoration: InputDecoration(
-                      labelText: t(
-                        'Mobile for admin only',
-                        'केवल व्यवस्थापक के लिए मोबाइल',
-                      ),
+                  children: [
+                    TextField(
+                      maxLength: 80,
+                      decoration: InputDecoration(labelText: t('Name', 'नाम')),
+                      onChanged: (v) {
+                        caller = v;
+                        key = uuid();
+                      },
                     ),
-                    onChanged: (v) {
-                      callback = v;
-                      key = uuid();
-                    },
-                  ),
-                ],
-              ),
+                    TextField(
+                      maxLength: 10,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: t(
+                          'Mobile for admin only',
+                          'केवल व्यवस्थापक के लिए मोबाइल',
+                        ),
+                      ),
+                      onChanged: (v) {
+                        callback = v;
+                        key = uuid();
+                      },
+                    ),
+                  ],
+                ),
               ExpansionTile(
                 title: Text(
                   t('Which office can help?', 'किस विभाग से संपर्क करें?'),
@@ -548,11 +637,36 @@ class _Report extends State<Report> {
               ),
               FilledButton(
                 onPressed: () => send(),
-                child: Text(busy ? '…' : t('Submit report', 'रिपोर्ट भेजें')),
+                child: Text(
+                  busy
+                      ? '…'
+                      : queued
+                      ? t('Review and send', 'जाँचें और भेजें')
+                      : t('Submit report', 'रिपोर्ट भेजें'),
+                ),
               ),
+              if (!widget.assisted && !queued)
+                OutlinedButton.icon(
+                  onPressed: queue,
+                  icon: const Icon(Icons.outbox_outlined),
+                  label: Text(
+                    t('Queue for later', 'बाद में भेजने के लिए रखें'),
+                  ),
+                ),
               TextButton(
-                onPressed: () {
-                  api.save(slot, {});
+                onPressed: () async {
+                  if (!await confirm(
+                        t('Discard draft?', 'ड्राफ़्ट हटाएँ?'),
+                        t(
+                          'Only this report will be removed.',
+                          'केवल यह रिपोर्ट हटेगी।',
+                        ),
+                        t('Discard', 'हटाएँ'),
+                      ) ||
+                      !context.mounted)
+                    return;
+                  finished = true;
+                  api.removeDraft(slot);
                   Navigator.pop(context);
                 },
                 child: Text(t('Discard draft', 'ड्राफ़्ट हटाएँ')),

@@ -53,6 +53,44 @@ class Client {
     file('$name.tmp').renameSync(file(name).path);
   }
 
+  // Keep photos in separate draft files. The original single draft still works.
+  List<RowData> drafts(bool assisted) {
+    final base = assisted ? 'assistedDraft' : 'draft';
+    final prefix = file(base).path;
+    final result = <RowData>[];
+    for (final f in directory.listSync(followLinks: false).whereType<File>()) {
+      if (!f.path.startsWith(prefix)) continue;
+      final suffix = f.path.substring(prefix.length);
+      if (suffix.isNotEmpty && !RegExp(r'^-[0-9a-f-]{36}$').hasMatch(suffix))
+        continue;
+      final slot = base + suffix;
+      final d = read(slot);
+      if (d.isNotEmpty)
+        result.add({
+          'slot': slot,
+          'description': d['description'],
+          'queued': d['queued'] == true,
+          'modified': f.lastModifiedSync(),
+        });
+    }
+    result.sort((a, b) => b['modified'].compareTo(a['modified']));
+    return result;
+  }
+
+  void saveDraft(String slot, RowData values, bool queued) {
+    save(
+      slot,
+      {...values, 'queued': queued}
+        ..remove('caller')
+        ..remove('callback'),
+    );
+  }
+
+  void removeDraft(String slot) {
+    final f = file(slot);
+    if (f.existsSync()) f.deleteSync();
+  }
+
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     const reads = {
       'init',

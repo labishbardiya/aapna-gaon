@@ -2,7 +2,7 @@ const project = 'aapno-gaon-push-152467ab';
 const audience = '//iam.googleapis.com/projects/601102324416/locations/global/workloadIdentityPools/gaon-vercel/providers/pilot';
 
 export function alertFor(input, status, result) {
-  if (status !== 200 || input?.action !== 'submitEntry' || input.kind !== 'need' ||
+  if (status !== 200 || result?.replayed || input?.action !== 'submitEntry' || input.kind !== 'need' ||
       input.consent !== true || input.publishGroup !== true ||
       !/^(AB|A|B|O)[+-]$/.test(input.title) || !/^[a-f0-9-]{36}$/.test(result?.id)) return;
   return {

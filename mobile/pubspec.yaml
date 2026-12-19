@@ -1,7 +1,7 @@
 name: aapna_gaon
 description: Bilingual village issues and Panchayat services
 publish_to: none
-version: 0.3.5+8
+version: 0.4.0+9
 environment:
   sdk: '>=3.13.0 <4.0.0'
 dependencies:
@@ -10,3 +10,7 @@ dependencies:
   qr: 3.0.2
 flutter:
   uses-material-design: true
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

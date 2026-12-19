@@ -16,6 +16,16 @@ test('Hindi and Hinglish match English without forcing a duplicate', () => {
     assert.deepEqual(rank(t, list), [list[0]]);
   assert.deepEqual(rank('Streetlight near market', list), []);
 });
+test('matching uses the public landmark across languages and ignores private locations',()=>{
+  const school={description:'Water pipeline broken near school',place:'School gate'};
+  const temple={description:'No water supply near temple',landmark:'School gate'};
+  for(const query of ['water supply near school','स्कूल के पास पानी सप्लाई','skool pani supply']){
+    assert.equal(rank(query,[temple,school])[0],school);
+    assert.equal(rank(query,[temple,school],true)[0],school);
+  }
+  assert.equal(rank('mandir pani supply',[school,temple])[0],temple);
+  assert.deepEqual(rank('school gate',[temple]),[]);
+});
 test('phone installation, admin, feed, merge, closure and village services', async (t) => {
   const url = new URL(process.env.DATABASE_URL);
   assert.ok(
@@ -89,6 +99,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(second, 'before', { ticket }, 404);
   const publicRow = (await call(second, 'feed', { stage: 'SUBMITTED', ward: 1 })).items[0];
   assert.equal(publicRow.ref, ref);
+  assert.deepEqual((await call(second,'feed',{exclude:[ticket]})).items,[]);
   assert.equal((await call(boss, 'queue')).items[0].callback, '9999999999');
   assert.doesNotMatch(JSON.stringify(publicRow), /Callback name|9999999999/);
   assert.equal(publicRow.place, 'School gate');
@@ -113,29 +124,41 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const merged = await call(boss, 'merge', { ...copy, target: ticket, version: 1 });
   assert.deepEqual(merged._issueDispatch.topics,[issueTopic,copy.issueTopic]);
   assert.equal((await call(first, 'feed')).items[0].affected, 2);
-  const started = await call(boss, 'start', { ticket, version: 2, note: 'Repair scheduled' });
+  for(const who of [first,second]){
+    const change=(await activity(who)).find(i=>i.ref===ref);
+    assert.equal(change.version,3);
+    assert.equal(change.event,'MERGE');
+    assert.equal((await activity(who)).filter(i=>i.event==='MERGE').length,1);
+    assert.deepEqual((await activity(who)).find(i=>i.ref===ref),change);
+    assert.equal((await call(who,'history',{ticket})).items.filter(x=>x.event==='MERGE').length,1);
+  }
+  const mineOpen={mine:true,ward:1,stage:'SUBMITTED'};
+  assert.deepEqual((await call(second,'feed',mineOpen)).items.map(x=>x.ref),[ref]);
+  assert.equal((await call(second,'feed',{mine:true})).items.find(x=>x.ref===copy.ref).merged,ticket);
+  const started = await call(boss, 'start', { ticket, version: 3, note: 'Repair scheduled' });
   assert.deepEqual(started._issueDispatch.topics,[issueTopic,copy.issueTopic]);
   for (const who of [first,second]) assert.equal((await activity(who)).find(i=>i.ref===ref).event,'START');
-  await call(boss, 'resolve', { ticket, version: 3, note: 'Fixed', photo }, 400);
+  await call(boss, 'resolve', { ticket, version: 4, note: 'Fixed', photo }, 400);
   await call(boss, 'resolve', {
     ticket,
-    version: 3,
+    version: 4,
     note: 'Fixed',
     photo,
     publish: true,
   });
   assert.ok((await call(second, 'evidence', { ticket })).image);
-  await call(second, 'confirm', { ticket, version: 4 }, 403);
-  await call(first, 'reopen', { ticket, version: 4 });
+  await call(second, 'confirm', { ticket, version: 5 }, 403);
+  await call(first, 'reopen', { ticket, version: 5 });
   await call(second, 'evidence', { ticket }, 404);
-  await call(boss, 'resolve', { ticket, version: 5, note: 'Repaired again' }, 400);
-  await call(boss, 'resolve', { ticket, version: 5, note: 'Repaired again', photo, publish: true });
-  await call(first, 'confirm', { ticket, version: 6 });
+  await call(boss, 'resolve', { ticket, version: 6, note: 'Repaired again' }, 400);
+  await call(boss, 'resolve', { ticket, version: 6, note: 'Repaired again', photo, publish: true });
+  await call(first, 'confirm', { ticket, version: 7 });
   assert.equal((await call(second, 'feed')).items[0].confirmed, true);
   const assisted = await call(boss, 'assist', { ...report, key: randomUUID() });
   await call(boss, 'reject', { ...assisted, version: 1, note: 'Incomplete' });
   assert.equal((await call(first, 'history', assisted)).items.length, 0);
   assert.ok((await call(boss, 'feed', { mine: true })).items.some((x) => x.latest === 'Incomplete'));
+  assert.equal((await call(boss,'feed',mineOpen)).items.length,0);
   await call(first, 'village', { kind: 'expense' }, 400);
   await call(boss, 'publish', { kind: 'expense', title: 'Test', detail: 'Test', amount: 500 }, 400);
   for (const kind of ['notice', 'scheme', 'facility', 'office', 'area', 'lost', 'event']) {
@@ -148,8 +171,24 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     });
     const post = (await call(first, 'village', { kind })).items[0];
     assert.equal(post.title, 'Public hall');
+    assert.equal(post.date,kind==='event'?'2026-12-17':null);
+    if(kind==='scheme') await call(boss,'withdrawNotice',{id:post.id},404);
     if (kind === 'facility') assert.equal((await call(first, 'facility', { id: post.id })).ward, 1);
   }
+  await call(boss,'publish',{kind:'event',date:'2027-02-29',title:'Hall',detail:'Test'},400);
+  await call(boss,'publish',{kind:'event',title:'Hall',detail:'Test'});
+  assert.equal((await call(first,'village',{kind:'event'})).items[0].date,null);
+  await call(boss,'publish',{kind:'notice',title:'Supply',detail:'Monday'});
+  const latestNotice=async()=> (await call(first,'village',{kind:'notice'})).items[0];
+  const correction={id:(await latestNotice()).id,title:'Supply',detail:'Tuesday'};
+  for(const action of ['editNotice','withdrawNotice']) await call(first,action,correction,401);
+  await call(boss,'editNotice',correction);
+  assert.equal((await latestNotice()).id,correction.id);
+  assert.equal((await latestNotice()).detail,'Tuesday');
+  assert.equal((await call(second,'summary')).notice.detail,'Tuesday');
+  await call(boss,'withdrawNotice',correction);
+  assert.equal((await latestNotice()).title,'Public hall');
+  assert.equal((await call(second,'summary')).notice.title,'Public hall');
   const other = await call(first, 'file', { ...report, key: randomUUID(), sharePhoto: true });
   await call(second, 'before', other, 404);
   await call(boss, 'approve', { ...other, version: 1, showPhoto: true });
@@ -193,7 +232,21 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(boss, 'moderateEntry', { ...volunteer, state: 'active' });
   const need = { ...donor, kind: 'need' };
   await call(first, 'submitEntry', need, 400);
-  const request = await call(first, 'submitEntry', { ...need, publishGroup: true });
+  const submission = {...need, publishGroup:true, submissionKey:randomUUID()};
+  const replies = await Promise.all(Array.from({length:3},()=>call(first,'submitEntry',submission)));
+  const request = replies.find(r=>!r.replayed);
+  assert.equal(new Set(replies.map(r=>r.id)).size,1);
+  const {alertFor,send} = await import('../hosted/gateway/lib/blood.mjs');
+  const messages = replies.map(r=>alertFor({...submission,action:'submitEntry'},200,r)).filter(Boolean);
+  assert.equal(messages.length,1);
+  const dispatched=[];
+  for(const message of messages) await send(message,'fake',false,async(url,init)=>{
+    const host=new URL(url).hostname;
+    if(host==='fcm.googleapis.com') dispatched.push(JSON.parse(init.body).message);
+    return Response.json({access_token:'fake',accessToken:'fake',name:'accepted'});
+  });
+  assert.deepEqual(dispatched.map(m=>m.android.notification.tag),[request.id]);
+  await call(first,'submitEntry',{...submission,title:'O+'},409);
   const blood = await call(second, 'board', { section: 'blood' });
   assert.deepEqual(blood.counts, [{ name: 'A+', total: 1 }]);
   assert.equal(blood.items.length, 1);
@@ -201,12 +254,31 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   assert.doesNotMatch(JSON.stringify(blood), /Private person|9999999999|Bus stop|Blue ring/);
   const live = (await call(second, 'feed')).bloodRequests;
   assert.equal(live.length, 1);
-  assert.deepEqual(live[0], { id: request.id, title: 'A+', created: blood.items[0].created });
+  assert.deepEqual(live[0], { id: request.id, title: 'A+', created: blood.items[0].created, expires:blood.items[0].expires });
   assert.deepEqual((await call(second, 'feed', { mine: true })).bloodRequests, live);
   await call(second, 'withdrawEntry', { ...request, state: 'closed' }, 404);
   await call(first, 'withdrawEntry', { ...request, state: 'closed' });
   assert.deepEqual((await call(second, 'feed')).bloodRequests, []);
-  const nextRequest = await call(first, 'submitEntry', { ...need, publishGroup: true });
+  assert.equal((await call(first,'submitEntry',submission)).replayed,true);
+  assert.deepEqual((await call(second,'feed')).bloodRequests,[]);
+  const nextRequest = await call(first, 'submitEntry', {...submission,submissionKey:randomUUID()});
+  assert.notEqual(nextRequest.id,request.id);
+  const {Client}=await import('pg');
+  const clock=new Client({connectionString:process.env.DATABASE_URL});
+  await clock.connect();
+  try {
+    const {bloodExpiry}=await import('./community.mjs');
+    for (const ms of [-1,0,1]) {
+      const {rows:[r]}=await clock.query(
+        `select ${bloodExpiry} > created_at + interval '24 hours' + $2 * interval '1 millisecond' active
+         from mysociety.community_board where id=$1`,[nextRequest.id,ms]);
+      assert.equal(r.active,ms<0);
+    }
+    await clock.query("update mysociety.community_board set created_at=now()-interval '24 hours' where id=$1",[nextRequest.id]);
+    assert.deepEqual((await call(second,'feed')).bloodRequests,[]);
+    assert.deepEqual((await call(second,'board',{section:'blood'})).items,[]);
+    await clock.query("update mysociety.community_board set created_at=now() where id=$1",[nextRequest.id]);
+  } finally { await clock.end(); }
   const adminBlood = await call(boss, 'boardAdmin', { section: 'blood' });
   assert.equal(adminBlood.items.find((x) => x.id === nextRequest.id).phone, entry.phone);
   await call(boss, 'moderateEntry', { ...nextRequest, state: 'closed' });
@@ -225,6 +297,13 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   assert.equal((await call(first, 'feed', { stage: 'referred' })).items[0].department, 'Water office');
   assert.equal((await call(first, 'feed', { stage: 'shared' })).items[0].ticket, ticket);
   assert.equal((await call(first, 'localities')).items[0].pending, 1);
+  await call(boss,'start',{...routeItem,version:4,note:'Work started'});
+  const inProgress=(await call(first,'feed',{stage:'referred'})).items[0];
+  assert.equal(inProgress.department,'Water office');
+  assert.equal(inProgress.status,'IN_PROGRESS');
+  await call(boss,'resolve',{...routeItem,version:5,photo,publish:true,note:'Done'});
+  assert.equal((await call(first,'feed',{stage:'referred'})).items.length,0);
+  assert.equal((await call(first,'feed',{ref:routeItem.ref})).items[0].department,'Water office');
   await call(boss, 'logout');
   await call(boss, 'queue', {}, 401);
 });

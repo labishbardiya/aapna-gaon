@@ -66,10 +66,10 @@ String state(RowData x) => x['merged'] != null
     ? t('Confirmed', 'पुष्टि हुई')
     : x['status'] == 'RESOLVED'
     ? t('Resolved', 'हल हुआ')
-    : x['department'] != null
-    ? t('Referred', 'विभाग को भेजा')
     : x['status'] == 'IN_PROGRESS'
     ? t('In progress', 'काम जारी')
+    : x['department'] != null
+    ? t('Referred', 'विभाग को भेजा')
     : t('Open', 'दर्ज');
 void message(BuildContext c, Object e) {
   if (!c.mounted) return;
@@ -126,6 +126,39 @@ Future<void> main() async {
   );
 }
 
+String expiryLabel(dynamic x) {
+  final end = DateTime.parse(x['expires'])
+      .toLocal()
+      .toString()
+      .substring(0, 16);
+  return t('Expires $end', 'समाप्ति $end');
+}
+
+bool currentBlood(dynamic x) =>
+    x['expires'] == null ||
+    DateTime.parse(x['expires']).isAfter(DateTime.now());
+List restoreAlerts(List saved) => [
+  for (final x in saved.take(50))
+    x is String ? {'legacy': x, 'read': false} : x,
+];
+String alertLabel(dynamic x) {
+  if (x['legacy'] != null) return x['legacy'];
+  final event = x['event'];
+  final action = switch (event) {
+    'APPROVE' => t('Approved', 'मंज़ूर हुई'),
+    'START' => t('Work started', 'काम शुरू हुआ'),
+    'UPDATE' => t('Progress update', 'नई जानकारी'),
+    'REFER' => t('Referred', 'विभाग को भेजी गई'),
+    'MERGE' => t('Merged', 'शिकायतें जोड़ी गईं'),
+    'REJECT' => t('Declined', 'अस्वीकृत'),
+    'RESOLVE' => t('Resolved', 'हल हुआ'),
+    'CONFIRM' => t('Resolution confirmed', 'समाधान की पुष्टि हुई'),
+    'REOPEN' => t('Reopened', 'फिर से खोला गया'),
+    _ => state(x),
+  };
+  return "${x['ref']} · ${label(x['category'])} · $action";
+}
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -151,27 +184,63 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   int tab = 0, seq = 0;
+  final scroll = ScrollController();
+  bool newItems = false;
   String search = "";
   bool popular = false, busy = false, more = false, failed = false;
   List items = [],
       wards = api.read('init')['wards'] ?? [],
       cats = api.read('init')['categories'] ?? [];
-  List alerts = api.read('alerts')['items'] ?? [];
+  List alerts = restoreAlerts(api.read('alerts')['items'] ?? []);
   List bloodRequests = [];
-  final Set<String> readBlood = Set<String>.from(
-    api.read('readBlood')['ids'] ?? [],
-  );
-  List get unreadBlood =>
-      bloodRequests.where((x) => !readBlood.contains(x['id'])).toList();
+  Timer? bloodExpiryTimer;
+  void recordAlerts(List news) {
+    alerts = [...news, ...alerts].take(50).toList();
+    api.save('alerts', {'items': alerts});
+  }
+
+  bool activeBlood(dynamic x) =>
+      bloodRequests.any((r) => r['id'] == x['blood'] && currentBlood(r));
+  bool unread(dynamic x) =>
+      x['read'] != true && (x['blood'] == null || activeBlood(x));
   String bloodTitle(dynamic x) =>
       t("${x['title']} blood needed", "${x['title']} खून की ज़रूरत है");
   void syncBlood(RowData data) {
     if (!mounted || data['bloodRequests'] == null) return;
-    final previous = bloodRequests.map((x) => x['id']).toSet();
-    setState(() => bloodRequests = data['bloodRequests']);
-    final fresh = unreadBlood.where((x) => !previous.contains(x['id']));
-    if (fresh.isNotEmpty && ModalRoute.of(context)?.isCurrent == true) {
-      message(context, bloodTitle(fresh.first));
+    final live = (data['bloodRequests'] as List).where(currentBlood).toList();
+    final known = Set<String>.from(api.read('readBlood')['ids'] ?? [])
+      ..addAll(alerts.map((x) => x['blood']).whereType<String>());
+    final news = [
+      for (final x in live)
+        if (!known.contains(x['id']))
+          {
+            'blood': x['id'],
+            'title': x['title'],
+            'created': x['created'],
+            'read': false,
+          },
+    ];
+    setState(() {
+      bloodRequests = live;
+      if (news.isNotEmpty) recordAlerts(news);
+    });
+    api.save('readBlood', {
+      'ids': [for (final x in live) x['id']],
+    });
+    bloodExpiryTimer?.cancel();
+    final ends =
+        live
+            .where((x) => x['expires'] != null)
+            .map((x) => DateTime.parse(x['expires']))
+            .toList()
+          ..sort();
+    if (ends.isNotEmpty)
+      bloodExpiryTimer = Timer(
+        ends.first.difference(DateTime.now()),
+        () => syncBlood({'bloodRequests': live}),
+      );
+    if (news.isNotEmpty && ModalRoute.of(context)?.isCurrent == true) {
+      message(context, bloodTitle(news.first));
     }
   }
 
@@ -313,8 +382,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (mounted &&
           !busy &&
           tab != 2 &&
-          ModalRoute.of(context)?.isCurrent == true &&
-          (failed || items.length <= 30))
+          ModalRoute.of(context)?.isCurrent == true)
         await load(background: true);
       await checkUpdates();
     } finally {
@@ -397,6 +465,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   @override
   void dispose() {
     timer?.cancel();
+    bloodExpiryTimer?.cancel();
+    scroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -415,39 +485,37 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       for (final x in res['activity'] ?? res['items']) {
         final id = x['ticket'];
         final event = x['event'];
-        if ((seen[id] != null && seen[id] != x['version']) ||
+        if (seen[id] != null && seen[id] >= x['version']) continue;
+        if ((seen[id] != null) ||
             (seen[id] == null && event != null && event != 'REPORT_CREATED')) {
-          final action = switch (event) {
-            'APPROVE' => t('Approved', 'मंज़ूर हुई'),
-            'START' => t('Work started', 'काम शुरू हुआ'),
-            'UPDATE' => t('Progress update', 'नई जानकारी'),
-            'REFER' => t('Referred', 'विभाग को भेजी गई'),
-            'MERGE' => t('Merged', 'शिकायतें जोड़ी गईं'),
-            'REJECT' => t('Declined', 'अस्वीकृत'),
-            'RESOLVE' => t('Resolved', 'हल हुआ'),
-            'CONFIRM' => t('Resolution confirmed', 'समाधान की पुष्टि हुई'),
-            'REOPEN' => t('Reopened', 'फिर से खोला गया'),
-            _ => state(x),
-          };
-          news.add('${x['ref']} · ${label(x['category'])} · $action');
+          news.add({
+            'ref': x['ref'],
+            'category': x['category'],
+            'event': event,
+            'read': false,
+          });
         }
         seen[id] = x['version'];
       }
       api.save('seen', seen);
       if (news.isNotEmpty && mounted) {
-        setState(() => alerts = [...news, ...alerts].take(30).toList());
-        api.save('alerts', {'items': alerts});
-        message(context, news.first);
-        if (tab != 2) load();
+        setState(() => recordAlerts(news));
+        message(context, alertLabel(news.first));
+        if (tab != 2 && !busy) load(background: true);
       }
     } catch (_) {}
   }
 
-  Future<void> load({bool append = false, bool background = false}) async {
+  Future<void> load({
+    bool append = false,
+    bool background = false,
+    bool showUpdates = false,
+  }) async {
     final stamp = ++seq;
     if (!mounted) return;
     setState(() {
       busy = true;
+      if (!append && !background) newItems = false;
       failed = false;
     });
     final mode = tab;
@@ -464,12 +532,26 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           else
             'search': search,
         'popular': popular,
-        'offset': append ? items.length : 0,
+        if (append) 'exclude': [for (final row in items) row['ticket']],
       });
       if (!mounted || seq != stamp) return;
+      final page = data['items'] as List;
       setState(() {
-        items = [if (append) ...items, ...data['items']];
-        more = data['items'].length == 30;
+        if (background && !showUpdates && items.length > 30) {
+          // Leave the visible list anchored until the reader chooses to refresh.
+          newItems = jsonEncode(items.take(30).toList()) != jsonEncode(page);
+        } else {
+          if (!append) newItems = false;
+          final existing = append
+              ? items.map((x) => x['ticket']).toSet()
+              : <dynamic>{};
+          items = [
+            if (append) ...items,
+            for (final x in page)
+              if (existing.add(x['ticket'])) x,
+          ];
+          more = page.length == 30;
+        }
       });
       if (!admin && mode == 0 && !append && search.isEmpty) {
         syncBlood(data);
@@ -479,7 +561,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (mounted && seq == stamp)
         setState(() {
           failed = true;
-          more = false;
+          if (!background && !append) more = false;
           if (!append && !background)
             items = mode == 0 && !admin && search.isEmpty
                 ? api.read('feed')['items'] ?? []
@@ -493,6 +575,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   void navigate(int i) {
     setState(() {
       items = [];
+      newItems = false;
       tab = i;
       search = '';
       more = false;
@@ -500,6 +583,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     load();
   }
 
+  int queuedCount = api.drafts(false).where((x) => x['queued'] == true).length;
   Future<void> compose([RowData? facility]) async {
     if (wards.isEmpty) {
       await init();
@@ -516,10 +600,63 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       }
     }
     if (!mounted) return;
+    final assisted = admin;
+    final drafts = api.drafts(assisted);
+    final fresh = "${assisted ? 'assistedDraft' : 'draft'}-${uuid()}";
+    String? slot = fresh;
+    if (facility == null && drafts.isNotEmpty) {
+      slot = await showModalBottomSheet<String>(
+        context: context,
+        useSafeArea: true,
+        builder: (c) => ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: Text(t('New report', 'नई रिपोर्ट')),
+              onTap: () => Navigator.pop(c, fresh),
+            ),
+            for (final draft in drafts)
+              ListTile(
+                leading: Icon(
+                  draft['queued'] ? Icons.outbox_outlined : Icons.edit_note,
+                ),
+                title: Text(
+                  draft['description'] == ''
+                      ? t('Untitled', 'बिना शीर्षक')
+                      : draft['description'] ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  draft['queued']
+                      ? t(
+                          'Queued · Review before sending',
+                          'कतार में · भेजने से पहले जाँचें',
+                        )
+                      : t('Draft', 'ड्राफ़्ट'),
+                ),
+                onTap: () => Navigator.pop(c, draft['slot']),
+              ),
+          ],
+        ),
+      );
+    }
+    if (!mounted || slot == null || assisted != admin) return;
+    final selected = slot;
     final saved = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => Report(wards, cats, admin, facility)),
+      MaterialPageRoute(
+        builder: (_) => Report(wards, cats, assisted, facility, selected),
+      ),
     );
+    if (mounted)
+      setState(
+        () => queuedCount = api
+            .drafts(false)
+            .where((x) => x['queued'] == true)
+            .length,
+      );
     if (mounted && saved == true) {
       navigate(admin ? 0 : 1);
       checkUpdates();
@@ -563,31 +700,51 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> notifications() async {
-    final requests = unreadBlood;
     final shown = [...alerts];
-    await showDialog(
+    final route = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t('Village updates', 'गाँव की सूचनाएँ')),
-        content: SingleChildScrollView(
-          child: Text(
-            requests.isEmpty && shown.isEmpty
-                ? t('No new updates', 'नई सूचना नहीं')
-                : [
-                    for (final x in requests)
-                      '${bloodTitle(x)} · ${whenPosted(x["created"])}',
-                    ...shown,
-                  ].join('\n\n'),
-          ),
+        content: SizedBox(
+          width: 420,
+          child: shown.isEmpty
+              ? Text(t('No updates', 'कोई सूचना नहीं'))
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final x in shown)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          unread(x)
+                              ? Icons.mark_email_unread_outlined
+                              : Icons.drafts_outlined,
+                        ),
+                        title: Text(
+                          x['blood'] == null
+                              ? alertLabel(x)
+                              : t('Blood request · ', 'रक्त अनुरोध · ') +
+                                    x['title'],
+                        ),
+                        subtitle: x['blood'] == null
+                            ? null
+                            : Text(
+                                "${whenPosted(x['created'])} · ${activeBlood(x) ? t('View board', 'बोर्ड देखें') : t('No longer listed', 'सूची में नहीं है')}",
+                              ),
+                        onTap: x['blood'] != null
+                            ? () => Navigator.pop(ctx, 'blood')
+                            : x['ref'] == null
+                            ? null
+                            : () => Navigator.pop(ctx, x['ref']),
+                      ),
+                  ],
+                ),
         ),
         actions: [
-          if (requests.isNotEmpty)
+          if (shown.isNotEmpty)
             TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                service('blood');
-              },
-              child: Text(t('Blood requests', 'खून की ज़रूरत')),
+              onPressed: () => Navigator.pop(ctx, 'clear'),
+              child: Text(t('Clear history', 'इतिहास हटाएँ')),
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -596,14 +753,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         ],
       ),
     );
-    if (mounted) {
-      setState(() {
+    if (!mounted) return;
+    setState(() {
+      if (route == 'clear') {
         alerts.removeWhere(shown.contains);
-        readBlood.addAll(requests.map<String>((x) => x['id'] as String));
-      });
-      api.save('readBlood', {'ids': readBlood.toList()});
-      api.save('alerts', {'items': alerts});
-    }
+      } else {
+        for (final x in shown) x['read'] = true;
+      }
+      recordAlerts([]);
+    });
+    if (route != null && route != 'clear') await openFacility(route);
   }
 
   @override
@@ -650,11 +809,25 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         : RefreshIndicator(
             onRefresh: () => load(),
             child: CustomScrollView(
+              controller: scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 if (tab == 0)
                   SliverToBoxAdapter(
                     child: BannerArt(admin: admin, onTap: () => compose()),
+                  ),
+                if (!admin && queuedCount > 0 && (tab == 0 || tab == 1))
+                  SliverToBoxAdapter(
+                    child: ListTile(
+                      leading: const Icon(Icons.outbox_outlined),
+                      title: Text(
+                        t(
+                          '$queuedCount queued · Review before sending',
+                          '$queuedCount कतार में · भेजने से पहले जाँचें',
+                        ),
+                      ),
+                      onTap: () => compose(),
+                    ),
                   ),
                 if (tab == 0 && !admin) SliverToBoxAdapter(child: overview()),
                 SliverPadding(
@@ -767,6 +940,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                           subtitle: Text(
                             [
                               whenPosted(x['created']),
+                              if (x['expires'] != null) expiryLabel(x),
                               t(
                                 'View request and help',
                                 'अनुरोध देखें और मदद करें',
@@ -823,10 +997,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         )
                       : card(items[i]),
                 ),
-                if (more && !busy)
+                if (more)
                   SliverToBoxAdapter(
                     child: TextButton(
-                      onPressed: () => load(append: true),
+                      onPressed: busy ? null : () => load(append: true),
                       child: Text(t('More', 'और देखें')),
                     ),
                   ),
@@ -835,6 +1009,20 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             ),
           );
     return Scaffold(
+      floatingActionButton: newItems && tab != 2
+          ? FloatingActionButton.extended(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      // Only reset position once a replacement page has arrived.
+                      await load(background: true, showUpdates: true);
+                      if (mounted && !failed && scroll.hasClients)
+                        scroll.jumpTo(0);
+                    },
+              icon: const Icon(Icons.refresh),
+              label: Text(t('Show updates', 'नई जानकारी देखें')),
+            )
+          : null,
       appBar: AppBar(
         titleSpacing: 16,
         title: Row(
@@ -889,8 +1077,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             tooltip: admin ? t('Sign out', 'लॉग आउट') : t('Updates', 'सूचनाएँ'),
             onPressed: admin ? access : notifications,
             icon: Badge(
-              isLabelVisible:
-                  (alerts.isNotEmpty || unreadBlood.isNotEmpty) && !admin,
+              isLabelVisible: alerts.any(unread) && !admin,
               child: Icon(admin ? Icons.logout : Icons.notifications_outlined),
             ),
           ),

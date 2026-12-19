@@ -1,6 +1,6 @@
 # Android upload pilot
 
-Gaon Preview 0.3.5 uses `https://aapno-gaon-mobile-pilot.vercel.app/api/v1`. The public gateway forwards JSON and the app session header to the pinned mobile endpoint. It does not forward caller URLs or cookies. The protected deployment uses the existing mysociety project's database and an isolated schema named `gaon_trial_01`. The app uses a separate receipt signing context. No reports, residents or staff were imported.
+Aapna Gaon 0.4.0 uses `https://aapno-gaon-mobile-pilot.vercel.app/api/v1`. The public gateway forwards JSON and the app session header to the pinned mobile endpoint. It does not forward caller URLs or cookies. The protected deployment uses the existing mysociety project's database and an isolated schema named `gaon_trial_01`. The app uses a separate receipt signing context. No reports, residents or staff were imported.
 
 Use synthetic data only. Reports start in review. The isolated pilot has one administrator with a reusable owner password and optional temporary codes. Ordinary deployments retain Supabase authentication. The read-only viewer shows the latest eight complaints, including photos and private landmarks, with a 30-second refresh. Only approved reports appear publicly. Do not collect real personal documents. This pilot has no automatic cleanup or production abuse controls beyond the API's built-in limits.
 
@@ -28,6 +28,12 @@ Review the full description for private data before approval. Decline unsafe rep
 Build the ARM64 Android preview with package in.aapnogaon.preview, the same pilot signing key, a higher version code, GAON_PREVIEW=true and API_URL=https://aapno-gaon-mobile-pilot.vercel.app/api/v1. Keep cleartext traffic disabled. Check the package, version and signing certificate before publishing. Stage the signed file as public/Gaon-Preview.apk in the gateway deployment directory outside Git. Update public/preview.json in the same release. Verify the hosted SHA-256 against the signed file. Keep both files in subsequent gateway deployments. The download is public. Never include credentials.
 
 Starting with version code 4 the app checks on launch and during foreground refresh, with six hours between successful checks. Android installation requires user action. Aapna Gaon and Gaon Preview have separate package IDs and storage. Preview keeps earlier local demo data separate. Failed reads can retry. Never replay submissions in the background. Availability depends on Vercel, the protected upstream alias, database and internet access. This setup has no uptime guarantee.
+
+## Rollout for the next mobile build
+
+Deploy the gateway first so it suppresses alerts for replies marked `replayed`. Then stage the backend using `prepare.sh`. Setup applies `receipts.sql` to both new and existing pilot schemas. For a standalone database apply `202612190001_blood_receipts.sql` before starting the updated server. Upgrade clients last so the new pagination and announcement actions are available.
+
+Updated clients send a unique submission key per blood request. Concurrent retries return the original request ID. Receipts contain keyed hashes and the ID and survive withdrawal to prevent a late retry from recreating a listing. Older clients without a key lack this guarantee. Delivery remains best effort. Expiry hides requests from active lists after 24 hours without deleting database rows or recalling delivered notifications. Review retention for both requests and receipts before wider rollout.
 
 ## Blood request visibility
 

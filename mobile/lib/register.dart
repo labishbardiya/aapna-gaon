@@ -225,7 +225,7 @@ extension RegisterWidgets on _Home {
             FilterChip(
               label: Text(t('Mine', 'मेरी रिपोर्ट')),
               selected: onlyMine,
-              onSelected: (v) => register(mine: v),
+              onSelected: (v) => register(mine: v, ward: area, stage: filter),
             ),
           ],
         ),

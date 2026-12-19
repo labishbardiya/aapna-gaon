@@ -23,6 +23,18 @@ Replace the serial and APK path as needed. Without those environment variables t
 6. Test the board using fictional data. Sign in to approve a pending lost-and-found post or donor registration. Check that another installation sees reviewed items and donor group totals only. Consented blood requests publish immediately. Check that only the group, time and request ID are public. Keep names and phone numbers private. A volunteer can withdraw their own entry. Contact is mediated manually and requires renewed permission before disclosing a number.
 7. The electoral slip screen searches five fictional examples on device. Try Deepa or दीपा, switch to family mode and test the labelled image export, share sheet and print preview. No real voter directory is included. A real deployment needs authorized data, access controls and an agreed data lifecycle. Never use a public directory as a source of production data.
 
+## Drafts and queued reports
+
+After the first online connection, use Report to start a new draft or resume a saved one. A facility QR opens a separate form. Assisted reports stay separate from resident drafts. Photos stay with their own draft. Callback names and numbers are excluded from local drafts.
+
+Choose **Queue for later** to set a report aside. Reconnecting never sends it. Open the queue on Home or My issues, choose a report and tap **Review and send**. The app checks for similar complaints again before asking for confirmation. Cancel to support a match, or confirm to file the report. Retrying an unchanged queued report uses the same submission key. Blood requests always require an online connection.
+
+## Updates and local testing
+
+The bell keeps the latest 50 updates on this installation. Opening the bell marks displayed entries as read. Clear history removes them. New complaint alerts follow the selected language. Older text-only alerts remain in their original language. Blood requests leave active lists after 24 hours or earlier if withdrawn or closed.
+
+Run `flutter pub get` and `flutter test` from `mobile/` with Flutter 3.50.3. The tests use a temporary directory and fake API responses. From the repository root run `npm test` for the PostgreSQL API and mocked push checks.
+
 ## Build for staging
 
 Use Flutter 3.50.3 with Dart 3.14.3, JDK 17 and the Flutter-compatible Android SDK. iOS requires macOS with full Xcode. The repository contains the Android and iOS host projects. The native bridges handle dictation, image selection, downsampling, private storage paths and QR links. Review signing credentials and bundle IDs before distribution. The Gradle release template uses a debug signing key for development.
@@ -40,6 +52,6 @@ For a persistent environment, use an isolated PostgreSQL database, apply every f
 
 - No resident sign-in or OTP. The installation secret is a private bearer credential stored in app-private files. The server stores a keyed hash. Reinstalling, clearing data or changing phones loses access. Shared devices share history. Counts measure installations plus the original report, not verified people. Test abuse controls and rate limits for shared networks. Never log request bodies, installation keys or authorization headers.
 - Descriptions go to the matching endpoint as residents type. Matches use approved open descriptions from the same village and category, with Hindi, English and Hinglish vocabulary. No private landmarks or photos are returned to other devices. Matching considers up to 500 recent candidates, manual feed search up to 3,000 recent issues. This needs field calibration. Text masking cannot replace review.
-- The first online connection loads villages. Drafts and the last public feed page work offline. Submission needs a connection and manual retry. Images are compressed and loaded on demand. In-app alerts check the first 30 My issues on launch, resume and once per minute while active. The hosted preview also supports [background alerts for blood requests and issue activity](hosted/README.md). Delivery is best effort. Speech recognition may use the device provider's network service.
+- The first online connection loads villages. Drafts and the last public feed page work offline. Submission needs a connection and manual retry. Images are compressed and loaded on demand. In-app alerts check followed issues across all pages on launch, resume and once per minute while active. The hosted preview also supports [background alerts for blood requests and issue activity](hosted/README.md). Delivery is best effort. Speech recognition may use the device provider's network service.
 - Overview statistics use approved complaints. Admins can publish a safe landmark and an opted-in, reviewed photo. Callback details stay in the authenticated queue. Verify retention requirements before accepting anyone’s personal information.
 - Before wider deployment, verify real Supabase sign-in, signing, native voice and photos, tablet accessibility, iOS on hardware, revocation and retention, offline recovery, representative load and notification delivery. The local test APK was built using the Flutter AOT compiler and Android SDK tools. The standard Gradle and Xcode builds are separate verification steps.

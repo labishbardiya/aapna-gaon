@@ -23,6 +23,7 @@ const groups = [
   'dirty गंदा गंदगी ganda',
   'pump handpump हैंडपंप',
 ];
+const landmarks = new Set(['school','temple','market','bus','stand','pump']);
 const aliases = new Map(
   groups.flatMap((g) =>
     g
@@ -47,6 +48,7 @@ function terms(value) {
 export function rank(text, issues, search = false) {
   const q = terms(text);
   if (!q.size) return [];
+  const locations=[...q].filter(w=>landmarks.has(w));
   return issues
     .map((issue) => {
       const words = terms(
@@ -62,7 +64,11 @@ export function rank(text, issues, search = false) {
           : [issue.description, issue.place].join(' '),
       );
       const shared = [...q].filter((w) => words.has(w)).length;
-      return { issue, shared, score: shared / Math.sqrt(Math.max(1, words.size * q.size)) };
+      const place=terms(issue.place || '');
+      const locationMatch = locations.length
+        ? locations.some(w => words.has(w))
+        : [...q].some(w => place.has(w) && !aliases.has(w));
+      return { issue, shared, locationMatch, score: shared / Math.sqrt(Math.max(1, words.size * q.size)) };
     })
     .filter((m) =>
       search
@@ -70,7 +76,7 @@ export function rank(text, issues, search = false) {
         : m.shared >= Math.min(q.size, 2) &&
           (m.score >= 0.28 || (m.shared >= 2 && m.shared / q.size >= 0.5)),
     )
-    .sort((a, b) => b.score - a.score || b.issue.affected - a.issue.affected)
+    .sort((a, b) => Number(b.locationMatch) - Number(a.locationMatch) || b.score - a.score || b.issue.affected - a.issue.affected)
     .slice(0, search ? 3000 : 3)
     .map((m) => m.issue);
 }
