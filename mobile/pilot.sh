@@ -24,6 +24,7 @@ createdb "$PGDATABASE"
 for migration in supabase/migrations/*.sql mobile/server/fixtures/seed.sql; do psql -Xq -v ON_ERROR_STOP=1 -f "$migration"; done
 export DATABASE_URL="postgresql://postgres@localhost:$PGPORT/$PGDATABASE?host=$PGHOST"
 export RECEIPT_SECRET=$(openssl rand -hex 32)
+if [[ "$mode" == load ]]; then node mobile/server/load.mjs; exit; fi
 if [[ "$mode" == test ]]; then node --test mobile/server/test.mjs; exit; fi
 psql -Xq -v ON_ERROR_STOP=1 -f mobile/server/fixtures/sample-reports.sql
 psql -Xq -v ON_ERROR_STOP=1 -f mobile/server/preview.sql
