@@ -3,6 +3,7 @@ import { z } from 'zod';
 import sharp from 'sharp';
 import { categories } from './report-categories.mjs';
 import { check, limit, fingerprint } from './auth.mjs';
+import { publicLimit } from './public-limits.mjs';
 import { rank } from './match.mjs';
 
 const text = (max) => z.string().trim().min(1).max(max);
@@ -44,7 +45,7 @@ async function event(db, id, actor, action, note = null, status = null) {
     [id, actor, action, note, status],
   );
 }
-export async function file(db, b, key, actor) {
+export async function file(db, b, key, actor, network) {
   const v = report.parse(b);
   await db.query('select pg_advisory_xact_lock(hashtextextended($1,1))', [v.key]);
   const hash = createHash('sha256')
@@ -61,6 +62,7 @@ export async function file(db, b, key, actor) {
     return { ticket: prev.ticket_code, ref: 'AG-' + prev.public_number };
   }
   await limit(db, 'file:' + key, actor ? 100 : 6, 86400);
+  if (!actor) await publicLimit(db, limit, 'file', network, key);
   const image = await photo(b.photo);
   const ticket = 'MS-' + randomBytes(9).toString('hex').toUpperCase();
   const {
@@ -194,7 +196,7 @@ export async function feed(db, b, key, actor) {
   if (search) return { items: rank(search, rows, true).slice(offset, offset + 30) };
   return { items: match ? rank(text(2000).parse(b.text), rows) : rows };
 }
-export async function change(db, b, key, actor) {
+export async function change(db, b, key, actor, network) {
   const action = b.action;
   const ticket = code.parse(b.ticket);
   const target = action === 'merge' ? code.parse(b.target) : ticket;
@@ -212,7 +214,10 @@ export async function change(db, b, key, actor) {
       'insert into mysociety.report_support values ($1,$2) on conflict do nothing',
       [r.id, key],
     );
-    if (added.rowCount) await limit(db, 'support:' + key, 60, 86400);
+    if (added.rowCount) {
+      await limit(db, 'support:' + key, 60, 86400);
+      await publicLimit(db, limit, 'support', network, key);
+    }
     return { supported: true };
   }
   check(r.version === b.version, 'Issue changed. Refresh the feed.', 409);

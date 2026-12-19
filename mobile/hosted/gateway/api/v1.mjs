@@ -1,3 +1,4 @@
+import { networkTag } from '../lib/network.mjs';
 import { issueAlerts } from '../lib/activity.mjs';
 import { waitUntil } from '@vercel/functions';
 import { getVercelOidcToken } from '@vercel/oidc';
@@ -12,6 +13,7 @@ export default async function handler(req, res) {
   const body = JSON.stringify(req.body);
   if (!body || Buffer.byteLength(body) >= 550000)
     return res.status(413).json({ error: 'Check upload size' });
+  const network = networkTag(req.headers['x-vercel-forwarded-for'], process.env.PILOT_UPSTREAM);
   const upstream = await fetch('https://aapno-gaon-pilot-152467ab.vercel.app/api/v1', {
     method: 'POST',
     redirect: 'error',
@@ -19,6 +21,7 @@ export default async function handler(req, res) {
     headers: {
       'content-type': 'application/json',
       'x-installation': installation,
+      ...(network ? { 'x-gaon-network': network } : {}),
       'x-issue-dispatch': 'v1',
       ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
       'x-vercel-protection-bypass': process.env.PILOT_UPSTREAM,

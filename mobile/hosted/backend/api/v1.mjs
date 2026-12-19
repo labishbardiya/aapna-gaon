@@ -5,7 +5,7 @@ process.env.RECEIPT_SECRET = createHmac('sha256', process.env.RECEIPT_SECRET)
   .update('gaon_trial_01')
   .digest('hex');
 import * as sessions from '../pilot-session.mjs';
-const pilot = server({ sessions, dispatch: true });
+const pilot = server({ sessions, dispatch: true, gateway: true });
 export default function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
   const raw = req.body;
