@@ -140,6 +140,18 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(first, 'support', { ticket }, 409);
   await Promise.all(Array.from({ length: 5 }, () => call(second, 'support', { ticket })));
   assert.equal((await call(boss, 'queue')).items[0].affected, 2);
+  const matchBody = {ward:1,category:'water',text:'school water'};
+  const [ownerMatch,supportMatch,otherMatch,noMatch] = await Promise.all([
+    call(first,'match',matchBody),call(second,'match',matchBody),
+    call(randomBytes(32).toString('hex'),'match',matchBody),
+    call(second,'match',{...matchBody,ward:2}),
+  ]);
+  assert.equal(ownerMatch.items[0].mine,true);
+  assert.equal(supportMatch.items[0].mine,false);
+  assert.equal(supportMatch.items[0].supported,true);
+  assert.equal(otherMatch.items[0].supported,false);
+  assert.deepEqual(noMatch.items,[]);
+  assert.deepEqual((await call(second,'match',{...matchBody,exclude:[ticket]})).items,[]);
   const secondTopic = (await activity(second))[0].topic;
   assert.notEqual(secondTopic,issueTopic);
   assert.deepEqual(await activity(randomBytes(32).toString('hex')),[]);
@@ -466,4 +478,77 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   }
   await call(boss, 'logout');
   await call(boss, 'queue', {}, 401);
+});
+
+test('concurrent public matches share one scan, recheck visibility and release failed scans', async()=>{
+  const {createMatcher} = await import('./issues.mjs');
+  let scans=0,released=0,reads=0;
+  const match = createMatcher({
+    async connect(){
+      scans++;
+      return {
+        async query(sql){
+          if (sql.startsWith('fetch')) {
+            if (scans===1) throw Error('interrupted');
+            return {rows:[{ticket:'sample',description:'water pipe',affected:1}]};
+          }
+        },
+        release(){released++},
+      };
+    },
+    async query(sql,params){
+      reads++;
+      assert.deepEqual(params.at(-1),['sample']);
+      assert.ok(sql.includes("r.visibility='APPROVED'"));
+      return {rows:[]}; // withdrawn after ranking
+    },
+  });
+  const body={action:'match',text:'water pipe',ward:1,category:'water'};
+  const pair=()=>Promise.allSettled([match(body,'one'),match(body,'two')]);
+  assert.deepEqual((await pair()).map(x=>x.status),['rejected','rejected']);
+  assert.deepEqual((await pair()).map(x=>x.value),[{items:[]},{items:[]}]);
+  assert.deepEqual([scans,released,reads],[2,2,2]);
+});
+
+test('distinct descriptions share a scan but keep separate results across cursor pages',async()=>{
+  const {createMatcher}=await import('./issues.mjs');
+  let scans=0;
+  const rows=['water pipe','school tap'].map((description,i)=>({description,ticket:'T'+i,affected:1}));
+  const match=createMatcher({
+    async connect(){
+      scans++;
+      let first=true;
+      return {
+        async query(sql){
+          if (!sql.startsWith('fetch')) return;
+          if (!first) return {rows:[rows[1]]};
+          first=false;
+          return {rows:[rows[0],...Array.from({length:255},()=>({description:'stone',affected:1}))]};
+        },
+        release(){},
+      };
+    },
+    async query(sql,params){
+      return {rows:rows.filter(row=>params.at(-1).includes(row.ticket))};
+    },
+  });
+  const run=text=>match({action:'match',ward:1,category:'water',text},'local');
+  const replies=await Promise.all([run('pipe water'),run('school tap'),run('mosquito')]);
+  assert.deepEqual(replies.map(r=>r.items.map(x=>x.ticket)),[['T0'],['T1'],[]]);
+  assert.equal(scans,1);
+});
+
+test('pending match cap covers partially filled batches and still admits duplicates',async()=>{
+  const {createMatcher}=await import('./issues.mjs');
+  const match=createMatcher({
+    async connect(){
+      return {async query(){return {rows:[]};},release(){}};
+    },
+  });
+  const run=(ward,i)=>match({action:'match',text:'water pipe '+i,ward,category:'water'},'fixture');
+  const pending=Array.from({length:1023},(_,i)=>run(1,i));
+  pending.push(run(2,0),run(2,0));
+  await assert.rejects(run(2,1),/retry shortly/);
+  await Promise.all(pending);
+  assert.deepEqual(await run(2,1),{items:[]});
 });

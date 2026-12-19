@@ -132,7 +132,73 @@ export async function dispatchFor(db, b) {
 }
 
 const affected = `(select count(*)::int from mysociety.report_support s where s.report_id=r.id and s.reporter_key like 'app:%')`;
-export async function feed(db, b, key, actor) {
+// Share only in-flight ranking work within this server. Never share a response,
+// resident identity or a completed result. Waiters hold no pool connections.
+export function createMatcher(pool) {
+  const pending = new Map();
+  const collecting = new Map();
+  async function candidates(ward, category, group, batch) {
+    // A small collection window amortizes the same public scan across different
+    // phrases. Freeze membership before reading the first row.
+    await new Promise(resolve=>setTimeout(resolve,8));
+    if (collecting.get(group) === batch) collecting.delete(group);
+    const db = await pool.connect();
+    try {
+      await db.query('begin read only');
+      await db.query(`declare open_matches no scroll cursor for
+        select r.ticket_code ticket, mysociety.public_text(r.public_place) place,
+          mysociety.public_text(coalesce(r.public_description,r.description)) description,
+          ${affected}+1 affected
+        from mysociety.reports r
+        where r.visibility='APPROVED' and r.merged_into is null and r.status<>'RESOLVED'
+          and r.ward_id=$1 and r.category=$2
+        order by r.created_at desc,r.id desc`, [ward,category]);
+      for (;;) {
+        const {rows} = await db.query('fetch forward 256 from open_matches');
+        const cache = new WeakMap();
+        for (const [query,best] of batch.results)
+          batch.results.set(query,rank(query,best.concat(rows),false,3,cache));
+        if (rows.length < 256) break;
+      }
+      await db.query('commit');
+      for (const [query,best] of batch.results)
+        batch.results.set(query,best.map(row=>row.ticket));
+    } catch (error) {
+      await db.query('rollback');
+      throw error;
+    } finally {
+      db.release();
+    }
+  }
+  return async (body,key) => {
+    const {ward,category} = location.parse(body);
+    const query = text(2000).parse(body.text);
+    const id = JSON.stringify([ward,category,query]);
+    let batch = pending.get(id);
+    if (!batch) {
+      if (pending.size >= 1024) check(false,'Please retry shortly',503);
+      const group = JSON.stringify([ward,category]);
+      batch = collecting.get(group);
+      if (!batch || batch.results.size >= 32) {
+        // Bound temporary query state without reserving a connection for each waiter.
+        batch = {results:new Map(),ids:[]};
+        collecting.set(group,batch);
+        batch.done = candidates(ward,category,group,batch).finally(()=>{
+          for (const request of batch.ids) pending.delete(request);
+        });
+      }
+      batch.results.set(query,[]);
+      batch.ids.push(id);
+      pending.set(id,batch);
+    }
+    await batch.done;
+    const tickets = batch.results.get(query);
+    // Read current public fields and flags again for each installation.
+    return tickets.length ? feed(pool,body,key,null,tickets) : {items:[]};
+  };
+}
+
+export async function feed(db, b, key, actor, tickets = null) {
   const match = b.action === 'match';
   const search = !actor && !match && b.search ? text(120).parse(b.search) : null;
   const filter = match ? location.parse(b) : null;
@@ -173,6 +239,7 @@ export async function feed(db, b, key, actor) {
     from mysociety.reports r join mysociety.wards w on r.ward_id=w.id
     left join mysociety.reports parent on parent.id=r.merged_into
     where ($8::int is null or r.ward_id=$8)
+    ${tickets ? 'and r.ticket_code = any($12::text[])' : ''}
     and not (r.ticket_code = any($11::text[]))
     and ($9::text is null or (r.visibility<>'REJECTED' and r.merged_into is null and (
       r.status=$9 or ($9='late' and r.status<>'RESOLVED' and r.due_on<(now() at time zone 'Asia/Kolkata')::date)
@@ -207,6 +274,10 @@ export async function feed(db, b, key, actor) {
         : null,
       b.exclude ? z.array(z.string().max(40)).max(10000).parse(b.exclude) : [],
     ];
+  if (tickets) {
+    const {rows} = await db.query(sql,[...params,tickets]);
+    return {items:rank(query,rows)};
+  }
   if (!query) return {items:(await db.query(sql,params)).rows};
 
   // The API transaction owns this cursor. One snapshot keeps ranking stable

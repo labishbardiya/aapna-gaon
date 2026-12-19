@@ -45,13 +45,15 @@ function terms(value) {
       .match(/[\p{L}\p{M}\p{N}]+/gu) || [];
   return new Set(words.filter((w) => !skip.has(w)).map((w) => aliases.get(w) || w));
 }
-export function rank(text, issues, search = false, keep = search ? issues.length : 3) {
+export function rank(text, issues, search = false, keep = search ? issues.length : 3, cache) {
   const q = terms(text);
   if (!q.size) return [];
-  const locations=[...q].filter(w=>landmarks.has(w));
+  const tokens = [...q];
+  const locations=tokens.filter(w=>landmarks.has(w));
   return issues
     .map((issue) => {
-      const words = terms(
+      const prepared = cache?.get(issue);
+      const words = prepared?.words ?? terms(
         search
           ? [
               issue.description,
@@ -63,11 +65,13 @@ export function rank(text, issues, search = false, keep = search ? issues.length
             ].join(' ')
           : [issue.description, issue.place].join(' '),
       );
-      const shared = [...q].filter((w) => words.has(w)).length;
-      const place=terms(issue.place || '');
+      let shared = 0;
+      for (const word of tokens) if (words.has(word)) shared++;
+      const place = prepared?.place ?? terms(issue.place || '');
+      if (cache && !prepared) cache.set(issue,{words,place});
       const locationMatch = locations.length
         ? locations.some(w => words.has(w))
-        : [...q].some(w => place.has(w) && !aliases.has(w));
+        : tokens.some(w => place.has(w) && !aliases.has(w));
       return { issue, shared, locationMatch, score: shared / Math.sqrt(Math.max(1, words.size * q.size)) };
     })
     .filter((m) =>
