@@ -29,6 +29,12 @@ Build the ARM64 Android preview with package in.aapnogaon.preview, the same pilo
 
 Starting with version code 4 the app checks on launch and during foreground refresh, with six hours between successful checks. Android installation requires user action. Aapna Gaon and Gaon Preview have separate package IDs and storage. Preview keeps earlier local demo data separate. Failed reads can retry. Never replay submissions in the background. Availability depends on Vercel, the protected upstream alias, database and internet access. This setup has no uptime guarantee.
 
+## Rollout for the next mobile build
+
+Deploy the gateway first so it suppresses alerts for replies marked `replayed`. Then stage the backend using `prepare.sh`. Setup applies `receipts.sql` to both new and existing pilot schemas. For a standalone database apply `202612190001_blood_receipts.sql` before starting the updated server. Upgrade clients last so the new pagination and announcement actions are available.
+
+Updated clients send a unique submission key per blood request. Concurrent retries return the original request ID. Receipts contain keyed hashes and the ID and survive withdrawal to prevent a late retry from recreating a listing. Older clients without a key lack this guarantee. Delivery remains best effort. Expiry hides requests from active lists after 24 hours without deleting database rows or recalling delivered notifications. Review retention for both requests and receipts before wider rollout.
+
 ## Blood request visibility
 
 From Preview 0.3.2 the request form asks for consent to publish the group and posting time. Older clients must update before submitting a blood request. New requests go straight to active with no reviewer. Prior requests that were manually reviewed stay private, as do pending entries. Only a group, timestamp and request ID go into the feed. A requester can withdraw and an admin can close. The next refresh removes the listing and its unread alert. The feed shows the latest 30 active requests. The blood board has pagination. Notifications use the in-app bell on foreground refresh, with read status stored locally.

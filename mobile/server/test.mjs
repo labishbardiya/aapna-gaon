@@ -236,9 +236,16 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const replies = await Promise.all(Array.from({length:3},()=>call(first,'submitEntry',submission)));
   const request = replies.find(r=>!r.replayed);
   assert.equal(new Set(replies.map(r=>r.id)).size,1);
-  const {alertFor} = await import('../hosted/gateway/lib/blood.mjs');
+  const {alertFor,send} = await import('../hosted/gateway/lib/blood.mjs');
   const messages = replies.map(r=>alertFor({...submission,action:'submitEntry'},200,r)).filter(Boolean);
   assert.equal(messages.length,1);
+  const dispatched=[];
+  for(const message of messages) await send(message,'fake',false,async(url,init)=>{
+    const host=new URL(url).hostname;
+    if(host==='fcm.googleapis.com') dispatched.push(JSON.parse(init.body).message);
+    return Response.json({access_token:'fake',accessToken:'fake',name:'accepted'});
+  });
+  assert.deepEqual(dispatched.map(m=>m.android.notification.tag),[request.id]);
   await call(first,'submitEntry',{...submission,title:'O+'},409);
   const blood = await call(second, 'board', { section: 'blood' });
   assert.deepEqual(blood.counts, [{ name: 'A+', total: 1 }]);
