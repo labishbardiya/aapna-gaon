@@ -124,7 +124,11 @@ before routing any traffic. Test staging using fictional records and mocked deli
 For production, pause writes and retry workers. Configure private libpq services
 with verified TLS and session connections. Run
 `bash mobile/hosted/copy-schema.sh pilot gaon_prod` before the first production
-build. It streams just gaon_trial_01 into an empty schema. Reapply least-privilege
+build. It streams just gaon_trial_01 into an empty schema. While writes
+remain paused, compare counts, row contents and sequence positions again with
+`bash mobile/hosted/copy-schema.sh pilot gaon_prod --verify-only` before
+running new migrations. A mismatch blocks promotion. Rehearse offline with
+`bash mobile/hosted/ops/copy-schema-test.sh`. Reapply least-privilege
 grants for the new runtime role. Preserve RECEIPT_SECRET and the schema name.
 Compare a known receipt and session, support history, photos and outbox state
 through the protected endpoint. Verify anonymous requests are denied there.
