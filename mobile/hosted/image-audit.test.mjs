@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {audit} from './ops/image-audit.mjs';
+import {audit,inventory} from './ops/image-audit.mjs';
 
 test('private audit rejects missing copies, incorrect links and outstanding cleanup', async()=>{
   const digest = Buffer.from('sample');
@@ -22,4 +22,20 @@ test('private audit rejects missing copies, incorrect links and outstanding clea
   assert.match(statements[0],/read only/);
   assert.equal(statements.at(-1),'rollback');
   assert.equal(batches.length,0);
+});
+
+test('inventory separates cleanup, missing and unreferenced files without printing keys',async()=>{
+  const key=n=>'a'.repeat(36)+'/'+n.repeat(64)+'.jpg';
+  await assert.rejects(inventory([key('1'),key('1')]));
+  await assert.rejects(inventory(['invalid']));
+  const digest=Buffer.from('fixture');
+  const batches=[[{image_key:key('1'),digest}],[],[],[{image_key:key('4'),digest}],[]];
+  const db={async query(sql){
+    if(sql.startsWith('select count')) return {rows:[{total:1}]};
+    if(sql.startsWith('select path')) return {rows:[{path:key('2')}]};
+    if(sql.startsWith('fetch')) return {rows:batches.shift()};
+  }};
+  const keys=await inventory(['1','2','3'].map(key));
+  assert.deepEqual(await audit(db,async()=>digest,keys),
+    {verified:2,pending:0,failed:0,cleanup:1,missing:1,unreferenced:1});
 });

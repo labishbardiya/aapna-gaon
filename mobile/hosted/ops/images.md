@@ -40,4 +40,13 @@ It opens a read only snapshot and downloads every referenced image. Budget for
 read traffic and run during a quiet window. Exit 1 means unfinished copies,
 pending cleanup, missing rollback data or failed integrity checks. Exit 2
 means the audit could not run. Keep reads on the database until the audit is
-clean and counts agree with the source. This does not list unreferenced objects.
+clean and counts agree with the source. The default audit does not list unreferenced objects.
+
+For reconciliation pause uploads and cleanup, export all pages of the dedicated
+bucket listing into a restricted file with one exact object key per line, then
+run `GAON_AUDIT_IMAGES=yes node mobile/hosted/ops/image-audit.mjs --inventory < /private/keys`.
+The audit holds the listing in memory. Missing or repeated database references
+and unreferenced keys outside the cleanup queue cause exit 1. Duplicate or
+malformed input causes exit 2. Counts alone cannot establish listing completeness.
+Investigate differences against a second complete listing before any cleanup.
+The audit never deletes objects or prints keys.
