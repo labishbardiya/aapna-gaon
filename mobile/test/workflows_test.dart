@@ -17,10 +17,12 @@ class LocalClient extends Client {
   final calls = <String>[];
   RowData lastFeed = {};
   bool offline = false;
+  bool recovered = false;
   int count = 0;
   @override
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     calls.add(action);
+    if (action == 'receipt' && recovered) return {'ref':'AG-42'};
     if (offline) throw const SocketException('offline');
     if (action == 'init')
       return {
@@ -256,6 +258,31 @@ void main() {
       await t.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('callback retry recovers a committed report after restart', (t) async {
+    t.view.physicalSize = const Size(900, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    client.saveDraft('draft', example, false);
+    const form = MaterialApp(home: Report(wards, ['water'], false, null, 'draft'));
+    await t.pumpWidget(form);
+    await t.pump(const Duration(seconds: 1));
+    await tap(t, 'Private callback · optional');
+    await t.enterText(find.widgetWithText(TextField, 'Mobile for admin only'), '9999999999');
+    await tap(t, 'Submit report');
+    final draft = client.read('draft');
+    expect(draft['pendingKey'], client.files.single['key']);
+    expect(draft.containsKey('callback'), isFalse);
+    expect(draft.containsKey('caller'), isFalse);
+    await t.pumpWidget(const SizedBox());
+    client.recovered = true;
+    await t.pumpWidget(form);
+    await t.pump(const Duration(seconds: 1));
+    await tap(t, 'Submit report');
+    expect(client.files, hasLength(1));
+    expect(find.text('Report received'), findsOneWidget);
+    expect(client.read('draft'), isEmpty);
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'background refresh preserves a second page through failure and recovery',
     (t) async {

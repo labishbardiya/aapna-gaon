@@ -82,6 +82,10 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const { ticket, ref, issueTopic } = await call(first, 'file', report, 200, publicApi);
   assert.equal((await call(first, 'file', report)).ticket, ticket);
   await call(second, 'file', report, 409);
+  assert.deepEqual(await call(first,'receipt',{key:report.key},200,publicApi),{ref});
+  assert.deepEqual(await call(second,'receipt',{key:report.key}),{});
+  assert.deepEqual(await call(first,'receipt',{key:randomUUID()}),{});
+  await call(first,'file',{...report,callback:'0000000000'},409);
   await call(second, 'original', { ticket }, 401);
   await call(first, 'approve', { ticket, version: 1 }, 401);
   assert.equal((await call(second, 'feed')).items.length, 0);
