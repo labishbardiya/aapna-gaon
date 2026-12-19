@@ -73,6 +73,50 @@ String eventName(String value) => switch (value) {
 };
 
 extension RegisterWidgets on _Home {
+  Widget adminStats() {
+    if (stats['total'] == null) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          for (final metric in [
+            ('total', t('Reports', 'कुल')),
+            ('active', t('Ongoing', 'काम जारी')),
+            ('done', t('Resolved', 'हल हुईं')),
+            ('late', t('Overdue', 'देरी')),
+          ])
+            Expanded(
+              child: Column(
+                children: [
+                  Text(
+                    '${stats[metric.$1]}',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                      color: metric.$1 == 'late' ? rust : navy,
+                    ),
+                  ),
+                  Text(
+                    metric.$2,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget overview() {
     final notice = stats['notice'];
     return Padding(
@@ -91,59 +135,6 @@ extension RegisterWidgets on _Home {
               ),
               onTap: () => service('notice'),
             ),
-          if (stats.isNotEmpty)
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  for (final metric in [
-                    ('total', t('Reports', 'कुल'), null),
-                    ('active', t('Ongoing', 'काम जारी'), 'IN_PROGRESS'),
-                    ('done', t('Resolved', 'हल हुईं'), 'RESOLVED'),
-                    ('late', t('Overdue', 'देरी'), 'late'),
-                  ])
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => register(stage: metric.$3),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Column(
-                            children: [
-                              Text(
-                                '${stats[metric.$1]}',
-                                style: TextStyle(
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w900,
-                                  color: metric.$1 == 'late' ? rust : navy,
-                                ),
-                              ),
-                              Text(
-                                metric.$2,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          if (stats['days'] != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                '${t("Average resolution", "औसत समाधान")} · ${stats["days"]} ${t("days", "दिन")}',
-              ),
-            ),
-          const SizedBox(height: 8),
           Row(
             children: [
               for (final link in [

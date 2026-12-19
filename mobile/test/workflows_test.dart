@@ -28,6 +28,16 @@ class LocalClient extends Client {
     calls.add(action);
     if (action == 'queue' && pendingQueue != null) return pendingQueue!.future;
     if (offline) throw const SocketException('offline');
+    if (action == 'summary') {
+      return {
+        'total': 1234,
+        'active': 123,
+        'done': 321,
+        'late': 42,
+        'days': 8,
+        'notice': {'title': 'Village news', 'detail': 'Demo'},
+      };
+    }
     if (action == 'init')
       return {
         'wards': wards,
@@ -193,6 +203,27 @@ void main() {
       await t.pumpWidget(const SizedBox());
     },
   );
+
+  for (final hindi in [false, true]) {
+    testWidgets('only admin sees totals, no average (Hindi $hindi)', (t) async {
+      hi = hindi;
+      client.admin = 'test';
+      await home(t);
+      final average = find.textContaining(hindi ? 'औसत समाधान' : 'Average resolution');
+      for (final value in ['1234', '123', '321', '42']) {
+        expect(find.text(value), findsOneWidget);
+      }
+      expect(average, findsNothing);
+      await t.tap(find.byIcon(Icons.logout));
+      await t.pumpAndSettle();
+      expect(find.text('1234'), findsNothing);
+      expect(find.text(hindi ? 'देरी' : 'Overdue'), findsNothing);
+      expect(average, findsNothing);
+      expect(find.text('Village news'), findsOneWidget);
+      expect(find.text(hindi ? 'पर्ची' : 'Voter slip'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('admin logout clears service and queue history', (t) async {
     client.admin = 'test';

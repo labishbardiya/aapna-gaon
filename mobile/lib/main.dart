@@ -533,7 +533,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final mode = tab;
     try {
       if (mode == 2) return;
-      if (mode == 0 && !admin && !append) summary();
+      if (mode == 0 && !append) summary();
       final data = await api.call(admin && mode == 0 ? 'queue' : 'feed', {
         'mine': mode == 1 || mode == 3 && onlyMine,
         if (mode == 1 && !append) 'activity': true,
@@ -1044,7 +1044,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       onTap: () => compose(),
                     ),
                   ),
-                if (tab == 0 && !admin) SliverToBoxAdapter(child: overview()),
+                if (tab == 0)
+                  SliverToBoxAdapter(
+                    child: admin ? adminStats() : overview(),
+                  ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 18, 12, 12),
                   sliver: SliverToBoxAdapter(
