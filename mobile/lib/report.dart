@@ -277,9 +277,11 @@ class _Report extends State<Report> {
         contactEdited = false;
       }
       save();
-      final result = receipt ?? (ticket == null
-          ? await api.call(widget.assisted ? 'assist' : 'file', values)
-          : await api.call('support', {'ticket': ticket}));
+      final result =
+          receipt ??
+          (ticket == null
+              ? await api.call(widget.assisted ? 'assist' : 'file', values)
+              : await api.call('support', {'ticket': ticket}));
       finished = true;
       api.removeDraft(slot);
       if (!mounted) return;
@@ -350,69 +352,13 @@ class _Report extends State<Report> {
                   ),
                 ),
               Text(
-                t('Village', 'गाँव'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                t('What happened?', 'क्या समस्या है?'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 21,
+                ),
               ),
-              const SizedBox(height: 7),
-              DropdownButtonFormField<int>(
-                initialValue: ward,
-                isExpanded: true,
-                items: [
-                  for (final w in widget.wards)
-                    DropdownMenuItem<int>(
-                      value: w['id'],
-                      child: Text(village(w['name'])),
-                    ),
-                ],
-                onChanged: (v) {
-                  setState(() => ward = v!);
-                  api.save('location', {'ward': ward});
-                  changed();
-                },
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final v in {...widget.cats.take(6), category})
-                    ChoiceChip(
-                      avatar: Icon(iconFor(v), size: 18, color: rust),
-                      showCheckmark: false,
-                      label: Text(label(v)),
-                      selected: v == category,
-                      onSelected: (_) {
-                        setState(() => category = v);
-                        changed();
-                      },
-                    ),
-                  ActionChip(
-                    label: Text(t('More', 'और')),
-                    avatar: const Icon(Icons.expand_more, size: 18),
-                    onPressed: () async {
-                      final v = await showModalBottomSheet<String>(
-                        context: context,
-                        builder: (c) => SafeArea(
-                          child: ListView(
-                            children: [
-                              for (final v in widget.cats)
-                                ListTile(
-                                  leading: Icon(iconFor(v)),
-                                  title: Text(label(v)),
-                                  onTap: () => Navigator.pop(c, v),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                      if (v != null && mounted) {
-                        setState(() => category = v);
-                        changed();
-                      }
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 6),
               Text(
                 t(
                   'As you type, we check for similar reports. Keep personal details out.',
@@ -427,7 +373,10 @@ class _Report extends State<Report> {
                 maxLines: 6,
                 maxLength: 2000,
                 decoration: InputDecoration(
-                  labelText: t('What happened?', 'क्या समस्या है?'),
+                  hintText: t(
+                    'For example, the hand pump near the school is broken.',
+                    'जैसे, स्कूल के पास का हैंडपंप खराब है।',
+                  ),
                   alignLabelWithHint: true,
                 ),
               ),
@@ -477,7 +426,7 @@ class _Report extends State<Report> {
                 ),
                 for (final x in matches)
                   Card(
-                    color: const Color(0xffffecd8),
+                    color: peach,
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(
@@ -524,6 +473,86 @@ class _Report extends State<Report> {
                 ),
                 const SizedBox(height: 16),
               ],
+              Text(
+                t('Category', 'श्रेणी'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final v in {...widget.cats.take(6), category})
+                    ChoiceChip(
+                      avatar: Icon(iconFor(v), size: 18, color: rust),
+                      showCheckmark: false,
+                      label: Text(label(v)),
+                      selected: v == category,
+                      onSelected: (_) {
+                        setState(() => category = v);
+                        changed();
+                      },
+                    ),
+                  ActionChip(
+                    label: Text(t('More', 'और')),
+                    avatar: const Icon(Icons.expand_more, size: 18),
+                    onPressed: () async {
+                      final v = await showModalBottomSheet<String>(
+                        context: context,
+                        builder: (c) => SafeArea(
+                          child: ListView(
+                            children: [
+                              for (final v in widget.cats)
+                                ListTile(
+                                  leading: Icon(iconFor(v)),
+                                  title: Text(label(v)),
+                                  onTap: () => Navigator.pop(c, v),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (v != null && mounted) {
+                        setState(() => category = v);
+                        changed();
+                      }
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              Text(
+                t('Location', 'स्थान'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                initialValue: ward,
+                decoration: InputDecoration(
+                  labelText: t('Village', 'गाँव'),
+                  prefixIcon: const Icon(Icons.location_on_outlined),
+                ),
+                isExpanded: true,
+                items: [
+                  for (final w in widget.wards)
+                    DropdownMenuItem<int>(
+                      value: w['id'],
+                      child: Text(village(w['name'])),
+                    ),
+                ],
+                onChanged: (v) {
+                  setState(() => ward = v!);
+                  api.save('location', {'ward': ward});
+                  changed();
+                },
+              ),
+              const SizedBox(height: 14),
               TextField(
                 controller: landmark,
                 maxLength: 200,
