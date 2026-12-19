@@ -31,3 +31,48 @@ test('withdrawals, expiry and terminal errors never enqueue another event',async
     assert.equal(result,calls?'failed':'expired');
   }
 });
+
+import {recover} from './gateway/lib/outbox.mjs';
+import timer from './ops/azure-recovery/tick.js';
+
+test('only monitored drains query health, and only counters cross the gateway',async()=>{
+  const calls=[];
+  const mock=async({op})=>{
+    calls.push(op);
+    return op==='health'?{failures:0,outstanding:2,overdue:18,private:'redacted'}:null;
+  };
+  assert.equal(await recover(mock,null,null,false),undefined);
+  assert.deepEqual(calls,['claim','claim','claim','claim']);
+  assert.deepEqual(await recover(mock,null,null,true),{failures:0,outstanding:2,overdue:18});
+  assert.equal(calls.at(-1),'health');
+  await assert.rejects(recover(async({op})=>op==='health'?{}:null,null,null,true),/Invalid/);
+});
+
+test('authenticated Azure timer reports missed deliveries and rejects missing health',async()=>{
+  const env={GAON_TARGET:'staging',GAON_WORKER_TOKEN:'x'.repeat(64)};
+  const logs=[];
+  const log=x=>logs.push(JSON.parse(x));
+  let reply;
+  const request=async(url,options)=>{
+    assert.equal(url,'https://aapna-gaon-gateway-staging.vercel.app/api/drain');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.headers.authorization,'Bearer '+env.GAON_WORKER_TOKEN);
+    assert.equal(options.headers['x-gaon-monitor'],'v1');
+    return reply;
+  };
+  const run=()=>timer.tick(env,request,log);
+  const healthy={failures:0,outstanding:1,overdue:10};
+  reply=Response.json({...healthy,secret:'sensitive'});
+  await run();
+  assert.deepEqual(logs,[{metric:'gaon_recovery',...healthy}]);
+  for(const event of [{failures:1},{overdue:181}]){
+    reply=Response.json({...healthy,...event});
+    await assert.rejects(run(),/requires attention/);
+  }
+  reply=new Response(null,{status:204});
+  await assert.rejects(run(),/incompatible/);
+  reply=Response.json({overdue:0});
+  await assert.rejects(run(),/Invalid/);
+  await assert.rejects(timer.tick({...env,GAON_TARGET:'other'},request,log),/configuration/);
+  await assert.rejects(timer.tick({...env,GAON_WORKER_TOKEN:''},request,log),/configuration/);
+});
