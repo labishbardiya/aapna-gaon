@@ -84,3 +84,22 @@ try {
 } finally { await close(); }
 JS
 echo 'Runtime database swap refused'
+# The operator CLI must also refuse an alpha-pinned database behind beta's config.
+node "$OPS/owner.mjs" --create "$PGHOST/admin-probe.key"
+if node "$OPS/admin.mjs" create "00000000-0000-4000-8000-000000000001" "$PGHOST/admin-probe.key" 2>/dev/null; then
+  echo 'Admin CLI bypassed deployment binding' >&2
+  exit 1
+fi
+echo 'Admin CLI refuses a foreign deployment'
+# Image migration and audit must also refuse a target pinned to another village.
+export GAON_COPY_IMAGES=yes GAON_AUDIT_IMAGES=yes
+if node "$OPS/images.mjs" 2>/dev/null; then
+  echo 'Image migration bypassed the deployment binding' >&2
+  exit 1
+fi
+if node "$OPS/image-audit.mjs" 2>/dev/null; then
+  echo 'Image audit bypassed the deployment binding' >&2
+  exit 1
+fi
+unset GAON_COPY_IMAGES GAON_AUDIT_IMAGES
+echo 'Image tools refuse a foreign deployment'

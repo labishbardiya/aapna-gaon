@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import pg from 'pg';
 import { z } from 'zod';
+import { verifyDatabase } from './backend/isolation.mjs';
 
 const [mode, id, file] = process.argv.slice(2);
 if (!process.env.DATABASE_URL || !['create','rotate','revoke'].includes(mode) ||
@@ -18,6 +19,7 @@ if (mode !== 'revoke') {
 const db = new pg.Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000});
 try {
   await db.connect();
+  await verifyDatabase(db);
   await db.query('begin');
   if (mode==='create') {
     await db.query('insert into gaon_trial_01.staff_members(user_id,is_admin) values($1,true)',[id]);
