@@ -248,9 +248,21 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   Timer? timer;
   bool get admin => api.admin != null;
+
+  void resetSession() {
+    if (!mounted) return;
+    ++seq;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    serviceKind = filter = null;
+    area = null;
+    popular = onlyMine = false;
+    navigate(0);
+  }
+
   @override
   void initState() {
     super.initState();
+    api.onSessionEnded = resetSession;
     WidgetsBinding.instance.addObserver(this);
     device.setMethodCallHandler((call) async {
       if (call.method == 'facility') await openFacility(call.arguments);
@@ -466,6 +478,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    api.onSessionEnded = null;
     timer?.cancel();
     bloodExpiryTimer?.cancel();
     scroll.dispose();
@@ -731,11 +744,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> access() async {
     if (admin) {
       try {
-        await api.call('logout');
+        await api.logout();
       } catch (e) {
         if (mounted) message(context, e);
       }
-      api.admin = null;
+      return;
     } else {
       final result = await fields(
         context,
