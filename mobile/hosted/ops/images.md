@@ -16,3 +16,20 @@ On failure disable the read flag. Keep the DB copy through rollback testing.
 Reconcile orphaned objects after interrupted uploads by comparing inventory
 with the three image_key columns and pending cleanup. Never purge database
 copies until off-host object recovery and orphan reconciliation are verified.
+
+## Neon branch storage
+
+On a dedicated Neon project, use the branch-specific S3 endpoint and credentials
+injected by the Vercel integration. Set GAON_STORAGE_PROVIDER=neon on the API
+and on the migration job. Do not share these credentials across environments.
+Create gaon-private-images separately in each branch and set BlockPublicAcls,
+IgnorePublicAcls, BlockPublicPolicy and RestrictPublicBuckets to true. The
+adapter checks these settings before access. Object keys are random and reads
+still pass through the existing SQL ownership and consent checks.
+
+With GAON_TARGET=staging and the staging integration environment, run
+`node mobile/hosted/ops/neon-check.mjs`. It uploads a generated JPEG, checks
+anonymous listing and download denial, verifies the authenticated digest,
+then removes the object and checks for a 404. Use the migration and read
+switches above only after confirming that storage and database belong to
+the same project. Keep database copies for rollback and backup recovery.
