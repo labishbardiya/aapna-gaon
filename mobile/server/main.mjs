@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 import { z } from 'zod';
 import { categories } from './report-categories.mjs';
 import { check, admin, fingerprint, login } from './auth.mjs';
-import { file, feed, change, issueTopic, followed, dispatchFor } from './issues.mjs';
+import { file, feed, change, issueTopic, recipientTopic, followed, dispatchFor } from './issues.mjs';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -268,7 +268,9 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
     await db.query('begin');
     const data = await execute(db, b, key, user, network);
     if (b.action === 'file' || b.action === 'assist' || b.action === 'support')
-      data.issueTopic = issueTopic(b.action === 'support' ? b.ticket : data.ticket);
+      data.issueTopic = issueTopic(b.action === 'support' ? b.ticket : data.ticket, key);
+    if (b.action === 'feed' && data.activity?.length && process.env.ISSUE_TOPIC_WARMUP === '1')
+      data.issueTopic = recipientTopic(key);
     if (dispatch && req.headers['x-issue-dispatch'] === 'v1' && updates.has(b.action))
       data._issueDispatch = await dispatchFor(db, b);
     await db.query('commit');

@@ -51,9 +51,17 @@ FCM delivery is best effort. The sender retries a transient 503 once when no Ret
 
 ## Issue activity from Preview 0.3.5
 
-A successful file or support response returns the same opaque topic for that complaint. My issues refreshes subscriptions for earlier reports and support on that installation, independent of pagination. Topic IDs derive from the server secret and internal ticket. Treat them as private routing identifiers. They grant no API access. The app uses its existing installation key to open the matching My issues record from a push.
+Each installation follows one opaque recipient topic. The server calculates
+membership from the surviving complaint owner and distinct supporters after
+each merge. Only the protected gateway receives the dispatch list. This
+prevents overlapping complaint subscriptions matching different FCM batches.
 
-The protected backend builds a dispatch only on a successful workflow change. The gateway removes the internal dispatch before returning JSON and sends a bilingual reference and action, with no notes, images or contact details. Merged complaints include previous topics for devices that have not reopened the app. Large merges split into conditions of up to five topics. Overlapping subscriptions across batches may produce duplicate alerts. New support does not trigger an alert. Push is best effort. The bell shows the latest change per report between refreshes. The detail timeline contains the history.
+For existing installations first set ISSUE_TOPIC_WARMUP=1 on the protected API.
+During this transition the old dispatch path remains active and My issues
+registers the new topic alongside the old one. Allow active devices to refresh,
+then remove the flag and redeploy. Dormant installations must reconnect once
+to receive push again. The in-app history remains available. Measure fanout
+latency for large groups before expanding the pilot.
 
 Deploy the gateway before enabling backend dispatch. Test with node --test mobile/hosted/*.test.mjs and bash mobile/pilot.sh test. Use isolated topics for live delivery checks. Never send a test to a resident's actual topic.
 

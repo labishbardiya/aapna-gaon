@@ -118,9 +118,11 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(first, 'support', { ticket }, 409);
   await Promise.all(Array.from({ length: 5 }, () => call(second, 'support', { ticket })));
   assert.equal((await call(boss, 'queue')).items[0].affected, 2);
-  assert.equal((await activity(second))[0].topic,issueTopic);
+  const secondTopic = (await activity(second))[0].topic;
+  assert.notEqual(secondTopic,issueTopic);
   assert.deepEqual(await activity(randomBytes(32).toString('hex')),[]);
   const copy = await call(second, 'file', { ...report, key: randomUUID() });
+  assert.equal(copy.issueTopic,secondTopic);
   const merged = await call(boss, 'merge', { ...copy, target: ticket, version: 1 });
   assert.deepEqual(merged._issueDispatch.topics,[issueTopic,copy.issueTopic]);
   assert.equal((await call(first, 'feed')).items[0].affected, 2);
@@ -289,7 +291,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(boss, 'approve', { ...routeItem, version: 1 });
   const referral = await call(boss, 'refer', { ...routeItem, version: 2, note: 'Water office' });
   assert.deepEqual(referral._issueDispatch.topics,[routeItem.issueTopic]);
-  assert.notEqual(routeItem.issueTopic,issueTopic);
+  assert.equal(routeItem.issueTopic,secondTopic);
   const update = await call(boss, 'update', { ...routeItem, version: 3, note: 'Repair visit tomorrow' });
   assert.deepEqual(update._issueDispatch,{ref:routeItem.ref,action:'update',topics:[routeItem.issueTopic]});
   assert.equal((await activity(second)).find(x=>x.ref===routeItem.ref).event,'UPDATE');
