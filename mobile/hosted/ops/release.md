@@ -30,3 +30,13 @@ bundle from the last verified publication. The check cannot establish its
 deployment history or schema compatibility. In staging, exercise both API
 versions against the migrated schema with fictional receipts and confirm
 the previous gateway can still serve its matching APK before promotion.
+
+## Automated staging
+
+Set GAON_STAGE_TEST_FILE and GAON_STAGE_OWNER_FILE to absolute paths of
+isolated staging credentials. After the version bump passes main CI, run
+`bash hosted/ops/stage-release.sh /private/current /private/candidate`
+from mobile with the signing settings above. It verifies the current hosted
+release, exercises the isolated API, builds the signed candidate and checks
+both bundles. A nonzero exit blocks promotion even if a directory exists.
+Keep publication separate until the device upgrade check passes.
