@@ -169,8 +169,24 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     });
     const post = (await call(first, 'village', { kind })).items[0];
     assert.equal(post.title, 'Public hall');
+    assert.equal(post.date,kind==='event'?'2026-12-17':null);
+    if(kind==='scheme') await call(boss,'withdrawNotice',{id:post.id},404);
     if (kind === 'facility') assert.equal((await call(first, 'facility', { id: post.id })).ward, 1);
   }
+  await call(boss,'publish',{kind:'event',date:'2027-02-29',title:'Hall',detail:'Test'},400);
+  await call(boss,'publish',{kind:'event',title:'Hall',detail:'Test'});
+  assert.equal((await call(first,'village',{kind:'event'})).items[0].date,null);
+  await call(boss,'publish',{kind:'notice',title:'Supply',detail:'Monday'});
+  const latestNotice=async()=> (await call(first,'village',{kind:'notice'})).items[0];
+  const correction={id:(await latestNotice()).id,title:'Supply',detail:'Tuesday'};
+  for(const action of ['editNotice','withdrawNotice']) await call(first,action,correction,401);
+  await call(boss,'editNotice',correction);
+  assert.equal((await latestNotice()).id,correction.id);
+  assert.equal((await latestNotice()).detail,'Tuesday');
+  assert.equal((await call(second,'summary')).notice.detail,'Tuesday');
+  await call(boss,'withdrawNotice',correction);
+  assert.equal((await latestNotice()).title,'Public hall');
+  assert.equal((await call(second,'summary')).notice.title,'Public hall');
   const other = await call(first, 'file', { ...report, key: randomUUID(), sharePhoto: true });
   await call(second, 'before', other, 404);
   await call(boss, 'approve', { ...other, version: 1, showPhoto: true });

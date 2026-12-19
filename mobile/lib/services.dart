@@ -7,8 +7,9 @@ Future<RowData?> fields(
   bool photo = false,
   String? reviewPhoto,
   List wards = const [],
+  RowData initial = const {},
 }) async {
-  final data = <String, dynamic>{};
+  final data = <String, dynamic>{...initial};
 
   String? image, error;
   bool publish = false;
@@ -39,16 +40,16 @@ Future<RowData?> fields(
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: TextFormField(
-                  initialValue: k == 'due' ? data['due'] : null,
+                  initialValue: data[k],
                   obscureText: k == 'password',
                   autofillHints: k == 'password'
                       ? const [AutofillHints.password]
                       : null,
                   autocorrect: k != 'password',
                   enableSuggestions: k != 'password',
-                  readOnly: k == 'due',
-                  key: ValueKey(k == 'due' ? data['due'] : k),
-                  onTap: k != 'due'
+                  readOnly: k == 'due' || k == 'date',
+                  key: ValueKey('$k-${k=='due'||k=='date'?data[k]:''}'),
+                  onTap: k != 'due' && k != 'date'
                       ? null
                       : () async {
                           final now = DateTime.now();
@@ -60,7 +61,7 @@ Future<RowData?> fields(
                           );
                           if (chosen != null && c.mounted)
                             update(
-                              () => data['due'] = chosen
+                              () => data[k] = chosen
                                   .toIso8601String()
                                   .substring(0, 10),
                             );
@@ -88,7 +89,7 @@ Future<RowData?> fields(
                 onPressed: () async {
                   try {
                     final bytes = await pick();
-                    if (c.mounted)
+                    if (c.mounted && bytes != null)
                       update(() {
                         image = bytes;
                         publish = false;
@@ -128,7 +129,7 @@ Future<RowData?> fields(
             onPressed: () {
               if (names.keys.any(
                     (k) =>
-                        k != 'place' && k != 'due' && (data[k] ?? '').isEmpty,
+                        k != 'place' && k != 'due' && k != 'date' && (data[k] ?? '').isEmpty,
                   ) ||
                   photo && (image == null || !publish)) {
                 update(
@@ -235,16 +236,32 @@ class _Services extends State<Services> {
     }
   }
 
-  Future<void> edit(String k) async {
-    final d = await fields(context, title(k), {
+  Future<void> edit(String k, {RowData? post,bool withdraw=false}) async {
+    final d = withdraw ? post : await fields(context, title(k), {
       'title': t('Title', 'शीर्षक'),
+      if(k=='event') 'date':t('Event date (optional)','कार्यक्रम की तारीख (वैकल्पिक)'),
       'detail': k == 'contact'
           ? t('Phone number, digits only', 'फ़ोन नंबर, केवल अंक')
           : t('Public details', 'सार्वजनिक जानकारी'),
-    }, wards: k == 'facility' ? widget.wards : []);
-    if (d == null) return;
+    }, wards: k == 'facility' ? widget.wards : [],
+       initial:post==null?{}:{'title':post['title'],'detail':post['detail']});
+    if (d == null || !mounted) return;
+    if(k=='notice'){
+      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+        title:Text(withdraw?t('Withdraw announcement?','सूचना हटाएँ?'):t('Review announcement','सूचना जाँचें')),
+        content:SingleChildScrollView(child:Text("${d['title']}\n\n${d['detail']}")),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(c),child:Text(t('Cancel','रद्द करें'))),
+          FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(withdraw?t('Withdraw','हटाएँ'):t('Publish','प्रकाशित करें')))
+        ]));
+      if(ok!=true || !mounted)return;
+    }
     try {
-      await api.call('publish', {'kind': k, ...d});
+      if(post==null){
+        await api.call('publish', {'kind': k,...d});
+      }else{
+        await api.call(withdraw?'withdrawNotice':'editNotice',{'id':post['id'],if(!withdraw)...d});
+      }
       if (mounted) load(k);
     } catch (e) {
       if (mounted) message(context, e);
@@ -423,6 +440,10 @@ class _Services extends State<Services> {
                   else
                     SelectableText(x['detail']),
                   if (x['date'] != null) Text(x['date']),
+                  if(widget.admin && k=='notice') Wrap(children:[
+                    TextButton(onPressed:()=>edit(k,post:x),child:Text(t('Edit','बदलें'))),
+                    TextButton(onPressed:()=>edit(k,post:x,withdraw:true),child:Text(t('Withdraw','हटाएँ'))),
+                  ]),
                   if (k == 'facility')
                     Center(
                       child: CustomPaint(

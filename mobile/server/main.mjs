@@ -31,6 +31,8 @@ const protectedActions = new Set([
   'resolve',
   'merge',
   'publish',
+  'editNotice',
+  'withdrawNotice',
 ]);
 async function execute(db, b, key, user) {
   switch (b.action) {
@@ -158,6 +160,17 @@ async function execute(db, b, key, user) {
           )
         ).rows,
       };
+    case 'editNotice':
+    case 'withdrawNotice': {
+      const id=z.string().regex(/^[1-9][0-9]{0,17}$/).parse(b.id);
+      const where="where id=$1 and kind in ('notice','water','power')";
+      const result=b.action==='withdrawNotice'
+        ? await db.query(`delete from mysociety.village_posts ${where}`,[id])
+        : await db.query(`update mysociety.village_posts set title=$2,detail=$3 ${where}`,
+          [id,text(120).parse(b.title),text(1500).parse(b.detail)]);
+      check(result.rowCount,'Announcement unavailable',404);
+      return {};
+    }
     case 'publish': {
       const kind = postKind.parse(b.kind);
       if (kind === 'contact')
@@ -171,7 +184,7 @@ async function execute(db, b, key, user) {
           kind,
           text(120).parse(b.title),
           text(1500).parse(b.detail),
-          null,
+          kind==='event' && b.date != null ? z.iso.date().parse(b.date) : null,
           kind === 'facility' ? z.number().int().positive().parse(b.ward) : null,
           user,
         ],
