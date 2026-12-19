@@ -30,7 +30,7 @@ class _Report extends State<Report> {
   int revision = 0;
   String caller = '', callback = '';
   bool consent = false;
-  bool busy = false, finished = false;
+  bool busy = false, finished = false, supporting = false;
   List matches = [];
   bool matchFailed = false;
   String get slot => widget.slot;
@@ -243,7 +243,10 @@ class _Report extends State<Report> {
       if (!mounted || choice == null) return;
       discard = choice;
     }
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      supporting = ticket != null;
+    });
     try {
       if (queued && ticket == null) {
         timer?.cancel();
@@ -753,14 +756,29 @@ class _Report extends State<Report> {
                 ],
               ),
               FilledButton(
-                onPressed: () => send(),
-                child: Text(
-                  busy
-                      ? '…'
-                      : queued
-                      ? t('Review and send', 'जाँचें और भेजें')
-                      : t('Submit report', 'रिपोर्ट भेजें'),
-                ),
+                onPressed: busy ? null : () => send(),
+                child: busy
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(supporting
+                                  ? t('Recording support…', 'समर्थन दर्ज हो रहा है…')
+                                  : t('Submitting report…', 'रिपोर्ट भेजी जा रही है…')),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Text(queued
+                        ? t('Review and send', 'जाँचें और भेजें')
+                        : t('Submit report', 'रिपोर्ट भेजें')),
               ),
               if (!widget.assisted && !queued)
                 OutlinedButton.icon(
