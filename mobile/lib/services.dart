@@ -68,7 +68,9 @@ Future<RowData?> fields(
                                   .substring(0, 10),
                             );
                         },
-                  maxLines: k == 'publicDescription' ? 6 : (k == 'detail' || k == 'note' ? 3 : 1),
+                  maxLines: k == 'publicDescription'
+                      ? 6
+                      : (k == 'detail' || k == 'note' ? 3 : 1),
                   maxLength: k == 'publicDescription' ? 2000 : null,
                   decoration: InputDecoration(labelText: names[k]),
                   onChanged: (v) => data[k] = k == 'password' ? v : v.trim(),
@@ -344,36 +346,88 @@ class _Services extends State<Services> {
   Widget build(BuildContext context) {
     final k = kind;
     if (k == null)
-      return ListView(
+      return SingleChildScrollView(
         padding: const EdgeInsets.all(18),
-        children: [
-          Text(
-            t('Village services', 'गाँव की सेवाएँ'),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 25),
-          ),
-          const SizedBox(height: 16),
-          for (final item in options.entries)
-            Card(
-              color: Colors.white,
-              elevation: 0,
-              child: ListTile(
-                leading: Icon(item.value, color: rust),
-                title: Text(title(item.key)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => widget.onSelect(item.key),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              t('Village services', 'गाँव की सेवाएँ'),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 25),
+            ),
+            const SizedBox(height: 16),
+            for (final group in [
+              (
+                t('Help & contacts', 'मदद और संपर्क'),
+                ['blood', 'contact', 'lost'],
+              ),
+              (
+                t('Village life', 'गाँव की जानकारी'),
+                ['notice', 'event', 'area', 'office'],
+              ),
+              (
+                t('Services & documents', 'सेवाएँ और दस्तावेज़'),
+                ['scheme', 'voter', 'facility'],
+              ),
+            ]) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 0, 10),
+                child: Text(
+                  group.$1,
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Material(
+                color: canvas,
+                clipBehavior: Clip.antiAlias,
+                borderRadius: BorderRadius.circular(18),
+                child: Column(
+                  children: [
+                    for (final key in group.$2) ...[
+                      if (key != group.$2.first)
+                        const Divider(indent: 74, height: 1, color: line),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 5,
+                        ),
+                        leading: ServiceIcon(key, options[key]!),
+                        title: Text(
+                          title(key),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          size: 21,
+                          color: muted,
+                        ),
+                        onTap: () => widget.onSelect(key),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: widget.access,
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              label: Text(
+                widget.admin
+                    ? t('Sign out', 'लॉग आउट')
+                    : t('Admin sign in', 'प्रशासक लॉगिन'),
               ),
             ),
-          const SizedBox(height: 10),
-          TextButton.icon(
-            onPressed: widget.access,
-            icon: const Icon(Icons.admin_panel_settings_outlined),
-            label: Text(
-              widget.admin
-                  ? t('Sign out', 'लॉग आउट')
-                  : t('Admin sign in', 'प्रशासक लॉगिन'),
-            ),
-          ),
-        ],
+          ],
+        ),
       );
     final back = widget.back;
     if (k == 'voter') return VoterSlips(back, key: widget.voterKey);

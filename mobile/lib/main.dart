@@ -100,6 +100,27 @@ Future<void> main() async {
       title: 'Aapna Gaon',
       theme: ThemeData(
         scaffoldBackgroundColor: paper,
+        dividerColor: line,
+        chipTheme: const ChipThemeData(
+          backgroundColor: canvas,
+          selectedColor: peach,
+          side: BorderSide(color: line),
+          shape: StadiumBorder(),
+          labelStyle: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: navy,
+          ),
+        ),
+        cardTheme: CardThemeData(
+          elevation: 0,
+          color: canvas,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: line),
+          ),
+        ),
         colorScheme: ColorScheme.fromSeed(seedColor: rust)
             .copyWith(primary: rust, surface: paper, onSurface: navy),
         splashFactory: InkRipple.splashFactory,
@@ -112,6 +133,10 @@ Future<void> main() async {
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          enabledBorder: OutlineInputBorder(
+            borderSide: const BorderSide(color: line),
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
@@ -940,6 +965,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 720;
+    final twoColumns = MediaQuery.sizeOf(context).width >= 880;
     final order = admin ? [0, 1, 2] : [0, 3, 4, 1, 2];
     void go(int i) {
       final target = order[i];
@@ -968,7 +994,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final icons = [
       Icons.home_outlined,
       Icons.bookmark_border_rounded,
-      Icons.holiday_village_outlined,
+      Icons.grid_view_rounded,
       Icons.list_alt,
       Icons.add,
     ];
@@ -1005,7 +1031,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               controller: scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                if (tab == 0)
+                if (tab == 0 && search.isEmpty)
                   SliverToBoxAdapter(
                     child: BannerArt(admin: admin, onTap: () => compose()),
                   ),
@@ -1025,7 +1051,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 if (tab == 0)
                   SliverToBoxAdapter(child: admin ? adminStats() : overview()),
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 12, 12),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 14, 10),
                   sliver: SliverToBoxAdapter(
                     child: Row(
                       children: [
@@ -1176,8 +1202,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     ),
                   ),
                 SliverList.builder(
-                  itemCount: wide ? (items.length + 1) ~/ 2 : items.length,
-                  itemBuilder: (_, i) => wide
+                  itemCount: twoColumns
+                      ? (items.length + 1) ~/ 2
+                      : items.length,
+                  itemBuilder: (_, i) => twoColumns
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1243,7 +1271,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         titleSpacing: 16,
         title: Row(
           children: [
-            const Icon(Icons.wb_sunny_rounded, color: rust),
+            const Icon(Icons.holiday_village_rounded, color: rust, size: 27),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
@@ -1338,10 +1366,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              height: 79,
+              height: 72,
+              elevation: 0,
+              surfaceTintColor: Colors.transparent,
               selectedIndex: order.indexOf(tab),
               onDestinationSelected: go,
-              indicatorColor: const Color(0xffffdfcb),
+              indicatorColor: peach,
               backgroundColor: Colors.white,
               destinations: [
                 for (final i in order)
@@ -1363,11 +1393,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Widget card(RowData x) {
     final open = x['visibility'] == 'APPROVED' && x['status'] != 'RESOLVED';
     final color = x['status'] == 'RESOLVED'
-        ? const Color(0xff22644c)
+        ? pine
         : x['department'] != null
         ? const Color(0xff785329)
         : x['status'] == 'IN_PROGRESS'
-        ? const Color(0xff27598a)
+        ? sky
         : rust;
     final canSupport =
         !admin && open && x['mine'] != true && x['supported'] != true;
@@ -1376,7 +1406,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xffe5e1da)),
+        border: Border.all(color: line),
       ),
       child: InkWell(
         onTap: () => detail(x),
@@ -1388,16 +1418,31 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             children: [
               Row(
                 children: [
-                  Icon(iconFor(x['category']), color: color, size: 21),
-                  const SizedBox(width: 7),
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: color.withAlpha(20),
+                    child: Icon(iconFor(x['category']), color: color, size: 20),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      '${label(x['category'])} · ${village(x['village'])}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: muted,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label(x['category']),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                        Text(
+                          [
+                            village(x['village']),
+                            whenPosted(x['created']),
+                          ].join(' · '),
+                          style: const TextStyle(fontSize: 12, color: muted),
+                        ),
+                      ],
                     ),
                   ),
                   Container(
@@ -1420,12 +1465,26 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+              Text(
+                x['description'],
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  height: 1.38,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 [
-                  x['ref'],
-                  whenPosted(x['created']),
+                  if (tab == 1 && !admin && x['mine'] == true)
+                    t('Reported by you', 'आपकी शिकायत')
+                  else if (tab == 1 && !admin && x['supported'] == true)
+                    t('Supported by you', 'आपका समर्थन'),
                   x['place'],
+                  x['ref'],
                 ].whereType<String>().join(' · '),
                 style: const TextStyle(color: muted, fontSize: 13),
               ),
@@ -1438,17 +1497,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     key: ValueKey(x['ticket']),
                   ),
                 ),
-              const SizedBox(height: 8),
-              Text(
-                x['description'],
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  height: 1.32,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
               if (x['latest'] != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -1459,17 +1507,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     style: const TextStyle(color: muted),
                   ),
                 ),
-              if (open && x['due'] == null)
-                Text(
-                  t('Date pending', 'तारीख़ लगनी बाक़ी'),
-                  style: const TextStyle(fontSize: 13, color: muted),
-                ),
               if (x['due'] != null && open)
                 Text(
                   '${x['late'] == true ? t('Overdue', 'देरी') : t('Due', 'समय सीमा')} · ${x['due']}',
                   style: TextStyle(color: x['late'] == true ? rust : navy),
                 ),
-              const SizedBox(height: 12),
+              const Divider(height: 22, color: line),
               Row(
                 children: [
                   const Icon(Icons.people_outline, size: 20, color: muted),
@@ -1484,15 +1527,30 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     ),
                   ),
                   if (canSupport)
-                    OutlinedButton(
-                      onPressed: () => support(x),
-                      child: Text(t('Same issue', 'मेरी भी यही समस्या है')),
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: peach,
+                            foregroundColor: rust,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            minimumSize: const Size(48, 44),
+                          ),
+                          onPressed: () => support(x),
+                          child: Text(t('Same issue', 'मेरी भी यही समस्या है')),
+                        ),
+                      ),
                     )
                   else
                     TextButton(
                       onPressed: () => detail(x),
                       child: Text(
-                        x['supported'] == true
+                        admin && x['visibility'] == 'PENDING_REVIEW'
+                            ? t('Review', 'समीक्षा करें')
+                            : tab == 1 && !admin
+                            ? t('Track status', 'स्थिति देखें')
+                            : x['supported'] == true
                             ? t('Supported ✓', 'समर्थित ✓')
                             : t('Details →', 'विवरण →'),
                       ),
@@ -1594,7 +1652,26 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-              Text('${state(x)} · ${village(x["village"])}'),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(iconFor(x['category']), size: 20, color: rust),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      [
+                        label(x['category']),
+                        village(x['village']),
+                        state(x),
+                      ].join(' · '),
+                      style: const TextStyle(
+                        color: muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 10),
               Text(
                 x['description'],
@@ -1605,7 +1682,22 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ),
               if (x['department'] != null)
                 Text('${t('Referred to', 'विभाग')} · ${x['department']}'),
-              if (x['place'] != null) Text('📍 ${x['place']}'),
+              if (x['place'] != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.place_outlined, size: 18, color: muted),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          x['place'],
+                          style: const TextStyle(color: muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (x['due'] != null && !resolved)
                 Text('${t('Due', 'समय सीमा')} · ${x['due']}'),
               if (x['before'] == true) ...[
@@ -1659,10 +1751,21 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(
-                          Icons.check_circle_outline,
-                          color: rust,
+                        leading: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: leaf,
+                          child: Icon(
+                            switch (e['event']) {
+                              'RESOLVE' || 'CONFIRM' => Icons.done_rounded,
+                              'START' => Icons.build_outlined,
+                              'REFER' => Icons.forward_outlined,
+                              _ => Icons.history_rounded,
+                            },
+                            color: pine,
+                            size: 18,
+                          ),
                         ),
+
                         title: Text(
                           eventName(e['event']),
                           style: const TextStyle(fontWeight: FontWeight.w700),

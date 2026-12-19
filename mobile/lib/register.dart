@@ -123,30 +123,18 @@ extension RegisterWidgets on _Home {
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Column(
         children: [
-          if (notice != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.campaign_outlined, color: rust),
-              title: Text(notice['title']),
-              subtitle: Text(
-                notice['detail'],
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () => service('notice'),
-            ),
           Row(
             children: [
               for (final link in [
-                ('voter', Icons.how_to_vote_outlined, t('Voter slip', 'पर्ची')),
                 ('blood', Icons.bloodtype_outlined, t('Donors', 'रक्तदाता')),
-                ('contact', Icons.call_outlined, t('Numbers', 'नंबर')),
+                ('contact', Icons.call_outlined, t('Contacts', 'संपर्क')),
                 ('notice', Icons.campaign_outlined, t('Notices', 'सूचना')),
                 (
                   'scheme',
                   Icons.account_balance_outlined,
                   t('Schemes', 'योजनाएँ'),
                 ),
+                ('voter', Icons.how_to_vote_outlined, t('Voter slip', 'पर्ची')),
               ])
                 Expanded(
                   child: InkWell(
@@ -155,8 +143,8 @@ extension RegisterWidgets on _Home {
                       padding: const EdgeInsets.symmetric(vertical: 7),
                       child: Column(
                         children: [
-                          Icon(link.$2, color: rust),
-                          const SizedBox(height: 4),
+                          ServiceIcon(link.$1, link.$2),
+                          const SizedBox(height: 7),
                           Text(
                             link.$3,
                             textAlign: TextAlign.center,
@@ -172,6 +160,37 @@ extension RegisterWidgets on _Home {
                 ),
             ],
           ),
+          if (notice != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Material(
+                color: peach,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  dense: true,
+                  minTileHeight: 50,
+                  horizontalTitleGap: 10,
+                  leading: const Icon(Icons.campaign_outlined, color: rust),
+                  title: Text(
+                    notice['title'],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: navy,
+                    ),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: rust,
+                  ),
+                  onTap: () => service('notice'),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -184,24 +203,33 @@ extension RegisterWidgets on _Home {
         Row(
           children: [
             Expanded(
-              child: DropdownButton<int>(
-                value: area ?? 0,
-                isExpanded: true,
-                items: [
-                  DropdownMenuItem(
-                    value: 0,
-                    child: Text(t('All villages', 'सभी गाँव')),
-                  ),
-                  for (final w in wards)
-                    DropdownMenuItem<int>(
-                      value: w['id'],
-                      child: Text(village(w['name'])),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: canvas,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: line),
+                ),
+                child: DropdownButton<int>(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  underline: const SizedBox.shrink(),
+                  value: area ?? 0,
+                  isExpanded: true,
+                  items: [
+                    DropdownMenuItem(
+                      value: 0,
+                      child: Text(t('All villages', 'सभी गाँव')),
                     ),
-                ],
-                onChanged: (v) => register(
-                  ward: v == 0 ? null : v,
-                  stage: filter,
-                  mine: onlyMine,
+                    for (final w in wards)
+                      DropdownMenuItem<int>(
+                        value: w['id'],
+                        child: Text(village(w['name'])),
+                      ),
+                  ],
+                  onChanged: (v) => register(
+                    ward: v == 0 ? null : v,
+                    stage: filter,
+                    mine: onlyMine,
+                  ),
                 ),
               ),
             ),

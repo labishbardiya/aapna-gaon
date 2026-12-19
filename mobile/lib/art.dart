@@ -16,59 +16,92 @@ IconData iconFor(String category) => switch (category) {
   _ => Icons.location_on_outlined,
 };
 
+const mist = Color(0xffedf3fa),
+    pine = Color(0xff22644c),
+    leaf = Color(0xffe3f1e9),
+    sky = Color(0xff27598a),
+    peach = Color(0xffffede2),
+    sand = Color(0xfffff0d0),
+    wine = Color(0xffa92d40),
+    rose = Color(0xffffe7eb),
+    line = Color(0xffe5e1da),
+    canvas = Color(0xffffffff);
+
+class ServiceIcon extends StatelessWidget {
+  final String kind;
+  final IconData icon;
+  const ServiceIcon(this.kind, this.icon, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final (ink, fill) = switch (kind) {
+      'blood' => (wine, rose),
+      'contact' || 'area' || 'event' => (pine, leaf),
+      'scheme' || 'office' || 'facility' => (sky, mist),
+      'voter' || 'lost' => (navy, sand),
+      _ => (rust, peach),
+    };
+    return CircleAvatar(
+      backgroundColor: fill,
+      radius: 22,
+      child: Icon(icon, color: ink, size: 23),
+    );
+  }
+}
+
 class BannerArt extends StatelessWidget {
   final bool admin;
   final VoidCallback onTap;
   const BannerArt({super.key, required this.admin, required this.onTap});
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+    margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      color: const Color(0xffffe6c5),
+      borderRadius: BorderRadius.circular(20),
+      gradient: const LinearGradient(
+        colors: [Color(0xffffeed7), Color(0xffffdfb0)],
+      ),
     ),
     child: CustomPaint(
       painter: VillagePainter(),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 20, 12, 22),
+        padding: const EdgeInsets.fromLTRB(16, 17, 14, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (!admin) ...[
-              Text(
-                t('DHINDHA  ·  JAIPUR', 'ग्राम पंचायत ढींढा  ·  जयपुर'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: rust,
-                  letterSpacing: .4,
-                ),
-              ),
-              const SizedBox(height: 6),
-            ],
             FractionallySizedBox(
-              widthFactor: .65,
+              widthFactor: .68,
               child: Text(
                 admin
                     ? t('Panchayat desk', 'पंचायत डेस्क')
-                    : t('What needs fixing?', 'गाँव में क्या परेशानी है?'),
+                    : t('Dhindha, Jaipur', 'ढींढा, जयपुर'),
                 style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -.8,
-                  fontSize: 24,
-                  height: 1.12,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 23,
+                  color: navy,
                 ),
               ),
             ),
-            const SizedBox(height: 17),
-            FilledButton.icon(
-              onPressed: onTap,
-              icon: const Icon(Icons.add),
-              label: Text(
-                admin
-                    ? t('Assist a citizen', 'रिपोर्ट में सहायता')
-                    : t('Report a problem', 'शिकायत दर्ज करें'),
+            const SizedBox(height: 12),
+            FractionallySizedBox(
+              widthFactor: .68,
+              alignment: Alignment.centerLeft,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    minimumSize: const Size(48, 46),
+                  ),
+                  onPressed: onTap,
+                  icon: const Icon(Icons.add, size: 20),
+                  label: Text(
+                    admin
+                        ? t('Assist a citizen', 'रिपोर्ट में सहायता')
+                        : t('Report a problem', 'शिकायत दर्ज करें'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
             ),
           ],
@@ -107,6 +140,12 @@ class VillagePainter extends CustomPainter {
           ..strokeWidth = 1.6,
       );
       p.style = PaintingStyle.fill;
+    }
+    for (final (x, y) in [(-161.0, -66.0), (-50.0, -86.0)]) {
+      c.drawOval(
+        Rect.fromLTWH(x, y, 180, 120),
+        p..color = const Color(0xffedbb75),
+      );
     }
     shape([
       Offset(-240, 0),
