@@ -302,6 +302,19 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
       data.issueTopic = recipientTopic(key);
     if (dispatch && req.headers['x-issue-dispatch'] === 'v1' && updates.has(b.action))
       data._issueDispatch = await dispatchFor(db, b);
+    // Only record server-authorized operations. Never persist a request body or bearer credential.
+    if (user || b.action === 'matchContact') {
+      if (b.ticket && typeof b.ticket === 'string' && ['approve','reject','start','update','refer',
+        'resolve','adminHistory','original','merge'].includes(b.action)) {
+        await db.query(`insert into mysociety.admin_audit(actor,action,target)
+          values ($1,$2,(select id from mysociety.reports where ticket_code=$3))`,[user,b.action,b.ticket]);
+      } else {
+        const id = ['matchContact','shareOffer'].includes(b.action) ? b.offer :
+          ['moderateEntry','inspectImage'].includes(b.action) ? b.id : null;
+        await db.query('insert into mysociety.admin_audit(actor,action,target) values ($1,$2,$3)',
+          [user,b.action,id]);
+      }
+    }
     await db.query('commit');
     return data;
   } catch (e) {

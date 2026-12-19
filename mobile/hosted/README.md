@@ -147,3 +147,21 @@ Check the queue separately. Disable the GitHub schedule only after two
 successful heartbeats and a simulated staging retry. To roll back, re-enable
 the old worker and run `select cron.unschedule('gaon-recover')`.
 Test the SQL with psql -X -f hosted/ops/rehearse.sql on a new temporary database.
+
+## Individual administrators
+
+Reserve the original owner and its single-use codes for the owner. Give each
+other administrator a fresh UUID v4, recorded with their identity in the
+operator password manager. Generate one private file per person using
+`node hosted/owner.mjs --create /private/path/key` from mobile. With the
+correct dedicated DATABASE_URL set, run
+`node hosted/admin.mjs create UUID /private/path/key`. Transfer the password
+privately and use the existing admin sign-in field. Never commit key files.
+Use rotate with a new file or revoke with just the UUID. Both invalidate that
+account's sessions and codes. Ownership stays intact. Do not reuse UUIDs.
+
+Inspect gaon_trial_01.admin_audit as a restricted operator. It records
+successful actions, actor UUID, time and selected target UUIDs. Resident
+contact reveals record the pair UUID without storing a resident identifier.
+No raw credentials, numbers, submitted text or request bodies are audit fields.
+Run `bash hosted/ops/admin-test.sh` for isolated setup and session tests.
