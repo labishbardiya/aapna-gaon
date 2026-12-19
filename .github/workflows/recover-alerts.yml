@@ -1,0 +1,28 @@
+name: Recover pending blood alerts
+
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pilot-alert-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: github.repository == 'labishbardiya/aapna-gaon' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Run the authenticated recovery worker
+        env:
+          WORKER_TOKEN: ${{ secrets.GAON_WORKER_TOKEN }}
+        run: |
+          test -n "$WORKER_TOKEN"
+          status=$(curl --silent --show-error --max-time 65 --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $WORKER_TOKEN" \
+            https://aapno-gaon-mobile-pilot.vercel.app/api/drain)
+          test "$status" = 204

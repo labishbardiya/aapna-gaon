@@ -93,8 +93,12 @@ mocked notifications. Keep incident evidence in private operator channels.
 ### Blood alert recovery
 
 Set a new shared OUTBOX_SECRET on the protected backend and the gateway. Set
-CRON_SECRET on the gateway and verify the plan supports a one minute cron or
-use an equivalent authenticated external scheduler. Deploy the backend first,
+CRON_SECRET on the gateway and set the same value in the GitHub Actions
+secret GAON_WORKER_TOKEN. The pilot uses recover-alerts.yml every five minutes
+for retries. Scheduled runs can be delayed. The gateway still attempts the
+first delivery immediately. Verify the workflow returns HTTP 204 after rollout.
+
+Deploy the backend first,
 then the gateway. Only the new gateway opts into durable dispatch. Keep the
 backend and recovery worker running to drain queued events during a rollback.
 Verify in an isolated staging environment using mocked FCM only.
