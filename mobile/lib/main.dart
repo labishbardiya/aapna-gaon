@@ -15,6 +15,7 @@ part 'metrics.dart';
 part 'report.dart';
 part 'navigation.dart';
 part 'services.dart';
+part 'wards.dart';
 part 'art.dart';
 part 'register.dart';
 part 'board.dart';

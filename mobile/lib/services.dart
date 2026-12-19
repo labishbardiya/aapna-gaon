@@ -1,39 +1,60 @@
 part of 'main.dart';
 
-const wardMapIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-
-Future<void> showWardMap(BuildContext context, int ward) => showDialog<void>(
-  context: context,
-  builder: (context) => AlertDialog(
-    title: Text('${t('Ward', 'वार्ड')} $ward'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset(
-            'assets/ward-maps/ward-$ward.jpg',
-            fit: BoxFit.contain,
-            semanticLabel:
-                '${t('Hand-drawn map', 'हाथ से बनाया गया नक्शा')} · ${t('Ward', 'वार्ड')} $ward',
-          ),
-          const SizedBox(height: 12),
-          Text(
-            t(
-              'Hand-drawn ward map from the 2026 Rajasthan Panchayat electoral-roll booklet. It is not a surveyed or GPS boundary.',
-              'राजस्थान पंचायत की 2026 मतदाता सूची में दिया गया हाथ से बना वार्ड नक्शा। यह सर्वेक्षित या GPS सीमा नहीं है।',
+Future<void> showWardMap(BuildContext context, int ward) {
+  final w = wardDirectory.firstWhere((row) => row['id'] == ward);
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('${t('Ward', 'वार्ड')} $ward'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              t(w['villageEn'], w['villageHi']),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-          ),
-        ],
+            Text(t(w['boundaryEn'], w['boundaryHi'])),
+            const Divider(),
+            Text(
+              "${t('Polling booth', 'मतदान केंद्र')} ${w['booth']}",
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(t(w['stationEn'], w['stationHi'])),
+            const Divider(),
+            Text("${t('Registered voters', 'पंजीकृत मतदाता')} · ${w['total']}"),
+            Text(
+              "${t('Men', 'पुरुष')} ${w['male']} · ${t('Women', 'महिला')} ${w['female']} · ${t('Other', 'अन्य')} ${w['other']}",
+            ),
+            const SizedBox(height: 12),
+            InteractiveViewer(
+              maxScale: 5,
+              child: Image.asset(
+                'assets/ward-maps/ward-$ward.jpg',
+                fit: BoxFit.contain,
+                semanticLabel:
+                    '${t('Hand-drawn map', 'हाथ से बनाया गया नक्शा')} · ${t('Ward', 'वार्ड')} $ward',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              t(
+                'Hand-drawn ward map from the 2026 Rajasthan Panchayat electoral-roll booklet. It is not a surveyed or GPS boundary.',
+                'राजस्थान पंचायत की 2026 मतदाता सूची में दिया गया हाथ से बना वार्ड नक्शा। यह सर्वेक्षित या GPS सीमा नहीं है।',
+              ),
+            ),
+          ],
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t('Close', 'बंद करें')),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(t('Close', 'बंद करें')),
-      ),
-    ],
-  ),
-);
+  );
+}
 
 Future<RowData?> fields(
   BuildContext context,
@@ -257,6 +278,7 @@ class _Services extends State<Services> {
   List items = [];
   bool busy = false;
   bool? failedAppend;
+  String wardQuery = "";
   List locations = [];
   bool more = false;
   final options = {
@@ -311,6 +333,7 @@ class _Services extends State<Services> {
         more = false;
         nextOffset = 0;
       }
+      if (kind != k) wardQuery = "";
       kind = k;
       busy = !separate;
     });
@@ -573,39 +596,68 @@ class _Services extends State<Services> {
                   },
                 ),
               ),
+          if (k == 'area') ...[
+            Text(
+              t(
+                'Dhindha · 9 wards · 2,611 registered voters',
+                'ढीण्ढा · 9 वार्ड · 2,611 पंजीकृत मतदाता',
+              ),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              t(
+                'Panchayat electoral roll · 7 October 2026',
+                'पंचायत मतदाता सूची · 7 अक्टूबर 2026',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: wardQuery,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                labelText: t(
+                  'Ward number, locality or booth',
+                  'वार्ड संख्या, मोहल्ला या मतदान केंद्र',
+                ),
+              ),
+              onChanged: (v) => setState(() => wardQuery = v),
+            ),
+            if (!wardDirectory.any((w) => matchesWard(w, wardQuery)))
+              Text(t('No matching ward', 'कोई वार्ड नहीं मिला')),
+            for (final w in wardDirectory.where(
+              (w) => matchesWard(w, wardQuery),
+            ))
+              ListTile(
+                leading: const Icon(Icons.map_outlined),
+                title: Text("${t('Ward', 'वार्ड')} ${w['id']}"),
+                subtitle: Text(
+                  [
+                    t(w['villageEn'], w['villageHi']),
+                    t(w['boundaryEn'], w['boundaryHi']),
+                  ].join(' · '),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showWardMap(context, w['id']),
+              ),
+            const Divider(),
+            Text(
+              t('Complaint localities', 'शिकायत के क्षेत्र'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ],
           if (k == 'area')
             for (final w in locations)
               ListTile(
-                subtitle: Text(
-                  '${w["total"]} ${t("reports", "शिकायतें")} · ${w["pending"]} ${t("pending", "बाक़ी")}',
-                ),
+                subtitle: !widget.admin
+                    ? null
+                    : Text(
+                        '${w["total"]} ${t("reports", "शिकायतें")} · ${w["pending"]} ${t("pending", "बाक़ी")}',
+                      ),
                 onTap: widget.admin ? null : () => widget.openWard(w["id"]),
                 trailing: widget.admin ? null : const Icon(Icons.chevron_right),
                 leading: const Icon(Icons.location_on_outlined),
                 title: Text(village(w['name'])),
               ),
-          if (k == 'area') ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 20, 8, 6),
-              child: Text(
-                t('Official ward maps', 'आधिकारिक वार्ड नक्शे'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-            for (final ward in wardMapIds)
-              ListTile(
-                leading: const Icon(Icons.map_outlined),
-                title: Text('${t('Ward', 'वार्ड')} $ward'),
-                subtitle: Text(
-                  t('View hand-drawn map', 'हाथ से बना नक्शा देखें'),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showWardMap(context, ward),
-              ),
-          ],
           if (failedAppend != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
