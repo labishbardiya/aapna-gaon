@@ -481,6 +481,13 @@ void main() {
           expect(client.lastFeed['ward'], 2);
           expect(client.lastFeed['mine'], mine);
         }
+        await tap(t, hindi ? 'फ़िल्टर (2)' : 'Filters (2)');
+        final photos = find.widgetWithText(ListTile, hindi ? 'पहले और बाद' : 'Before & after');
+        await t.ensureVisible(photos);
+        await t.tap(photos);
+        await t.pumpAndSettle();
+        expect(client.lastFeed['stage'], 'photos');
+        expect(client.lastFeed['ward'], 2);
         await t.pumpWidget(const SizedBox());
       },
     );

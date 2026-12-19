@@ -203,7 +203,19 @@ extension RegisterWidgets on _Home {
     );
   }
 
-  Widget filters() => Padding(
+  Widget filters() {
+    final options = [
+                (null, t('All', 'सभी')),
+                ('SUBMITTED', t('Open', 'दर्ज')),
+                ('IN_PROGRESS', t('In progress', 'काम जारी')),
+                ('RESOLVED', t('Resolved', 'हल हुईं')),
+                ('late', t('Overdue', 'देरी')),
+                ('referred', t('Referred', 'विभाग को भेजा')),
+                ('shared', t('Multiple people', 'अधिक लोग')),
+                ('photos', t('Before & after', 'पहले और बाद')),
+              ];
+    final count = (filter == null ? 0 : 1) + (area == null ? 0 : 1) + (onlyMine ? 1 : 0);
+    return Padding(
     padding: const EdgeInsets.symmetric(horizontal: 14),
     child: Column(
       children: [
@@ -248,20 +260,46 @@ extension RegisterWidgets on _Home {
             ),
           ],
         ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.tune),
+            label: Text('${t("Filters", "फ़िल्टर")} ($count)'),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              useSafeArea: true,
+              builder: (sheet) => SafeArea(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final option in options)
+                      ListTile(
+                        title: Text(option.$2),
+                        selected: option.$1 == filter,
+                        trailing: option.$1 == filter ? const Icon(Icons.check) : null,
+                        onTap: () {
+                          Navigator.pop(sheet);
+                          register(stage: option.$1, ward: area, mine: onlyMine);
+                        },
+                      ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(sheet);
+                        register();
+                      },
+                      child: Text(t('Clear all filters', 'सभी फ़िल्टर हटाएँ')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final option in [
-                (null, t('All', 'सभी')),
-                ('SUBMITTED', t('Open', 'दर्ज')),
-                ('IN_PROGRESS', t('In progress', 'काम जारी')),
-                ('RESOLVED', t('Resolved', 'हल हुईं')),
-                ('late', t('Overdue', 'देरी')),
-                ('referred', t('Referred', 'विभाग को भेजा')),
-                ('shared', t('Multiple people', 'अधिक लोग')),
-                ('photos', t('Before & after', 'पहले और बाद')),
-              ])
+              for (final option in options)
                 Padding(
                   padding: const EdgeInsets.only(right: 7),
                   child: ChoiceChip(
@@ -279,4 +317,5 @@ extension RegisterWidgets on _Home {
       ],
     ),
   );
+  }
 }
