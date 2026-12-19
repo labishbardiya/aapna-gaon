@@ -182,6 +182,29 @@ List restoreAlerts(List saved) => [
   for (final x in saved.take(50))
     x is String ? {'legacy': x, 'read': false} : x,
 ];
+List currentAlerts(List saved, RowData snapshot) {
+  final activity = snapshot['activity'];
+  final offers = snapshot['offerUpdates'];
+  final kept = <String>{};
+  return saved.where((item) {
+    if (item['blood'] != null) return true;
+    final offer = item['ref'] == 'blood';
+    final rows = offer ? offers : activity;
+    if (rows is! List) return true;
+    for (final row in rows) {
+      if (item['ticket'] != null
+          ? item['ticket'] != row['ticket']
+          : offer || item['ref'] != row['ref'])
+        continue;
+      if (item['event'] != row['event'] ||
+          (item['version'] != null && item['version'] != row['version']))
+        return false;
+      return kept.add(row['ticket']);
+    }
+    return false;
+  }).toList();
+}
+
 String alertLabel(dynamic x) {
   if (x['legacy'] != null) return x['legacy'];
   final event = x['event'];
@@ -272,7 +295,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     ];
     setState(() {
       bloodRequests = live;
-      if (news.isNotEmpty) recordAlerts(news);
+      final previous = alerts.length;
+      alerts.removeWhere((item) => item['blood'] != null && !activeBlood(item));
+      if (news.isNotEmpty || previous != alerts.length) recordAlerts(news);
     });
     api.save('readBlood', {
       'ids': [for (final x in live) x['id']],
@@ -529,13 +554,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  int updateSequence = 0;
   Future<void> checkUpdates() async {
     if (admin ||
         !mounted ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
       return;
     try {
+      final request = ++updateSequence;
       final res = await api.call('feed', {'mine': true, 'activity': true});
+      if (request != updateSequence) return;
       if (!mounted || admin) return;
       syncBlood(res);
       final seen = api.read('seen');
@@ -550,6 +578,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         if ((seen[id] != null) ||
             (seen[id] == null && event != null && event != 'REPORT_CREATED')) {
           news.add({
+            'ticket': id,
+            'version': x['version'],
             'ref': x['ref'],
             'category': x['category'],
             'event': event,
@@ -559,8 +589,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         seen[id] = x['version'];
       }
       api.save('seen', seen);
+      final current = currentAlerts([...news, ...alerts], res);
+      if (news.isNotEmpty || current.length != alerts.length) {
+        setState(() {
+          alerts = current;
+          recordAlerts([]);
+        });
+      }
       if (news.isNotEmpty && mounted) {
-        setState(() => recordAlerts(news));
         message(context, alertLabel(news.first));
         if (tab != 2 && !busy) load(background: true);
       }
@@ -1400,7 +1436,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 : t('Notifications', 'सूचनाएँ'),
             onPressed: admin
                 ? access
-                : () => scaffoldKey.currentState?.openEndDrawer(),
+                : () {
+                    scaffoldKey.currentState?.openEndDrawer();
+                    checkUpdates();
+                  },
             icon: Badge(
               isLabelVisible: alerts.any(unread) && !admin,
               child: Icon(admin ? Icons.logout : Icons.notifications_outlined),
