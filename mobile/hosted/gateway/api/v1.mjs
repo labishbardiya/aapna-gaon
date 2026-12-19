@@ -1,3 +1,4 @@
+import { upstreamOrigin } from '../lib/environment.mjs';
 import { deliver, remote } from '../lib/outbox.mjs';
 import { networkTag } from '../lib/network.mjs';
 import { issueAlerts } from '../lib/activity.mjs';
@@ -15,7 +16,7 @@ export default async function handler(req, res) {
   if (!body || Buffer.byteLength(body) >= 550000)
     return res.status(413).json({ error: 'Check upload size' });
   const network = networkTag(req.headers['x-vercel-forwarded-for'], process.env.PILOT_UPSTREAM);
-  const upstream = await fetch('https://aapno-gaon-pilot-152467ab.vercel.app/api/v1', {
+  const upstream = await fetch(upstreamOrigin() + '/api/v1', {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(23000),

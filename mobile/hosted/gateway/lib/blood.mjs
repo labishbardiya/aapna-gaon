@@ -1,3 +1,4 @@
+import { allowDelivery } from './environment.mjs';
 const project = 'aapno-gaon-push-152467ab';
 const audience = '//iam.googleapis.com/projects/601102324416/locations/global/workloadIdentityPools/gaon-vercel/providers/pilot';
 
@@ -22,6 +23,7 @@ export function alertFor(input, status, result) {
 }
 
 export async function send(message, jwt, validateOnly = false, request = fetch) {
+  if (request === fetch && !allowDelivery()) throw Error('Live delivery disabled');
   async function post(url, body, token) {
     for (let n=0; n<2; n++) {
       const response = await request(url, {

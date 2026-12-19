@@ -1,3 +1,4 @@
+import { upstreamOrigin } from './gateway/lib/environment.mjs';
 import { sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -7,7 +8,7 @@ const secret = readFileSync('upstream', 'utf8').trim();
 const key = readFileSync('view.pem');
 async function read(issue = false) {
   const time = Date.now().toString();
-  const r = await fetch('https://aapno-gaon-pilot-152467ab.vercel.app/api/monitor', {
+  const r = await fetch(upstreamOrigin() + '/api/monitor', {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(20000),
