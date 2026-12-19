@@ -1160,6 +1160,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         if (tab == 1 && !admin)
                           IconButton(
                             onPressed: () => compose(),
+                            tooltip: t('Report a problem', 'समस्या दर्ज करें'),
                             icon: const Icon(Icons.add_circle_outline),
                           ),
                       ],
@@ -1173,6 +1174,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       title: Text(search),
                       leading: const Icon(Icons.search),
                       trailing: IconButton(
+                        tooltip: t('Clear search', 'खोज हटाएँ'),
                         icon: const Icon(Icons.close),
                         onPressed: back,
                       ),
