@@ -131,6 +131,26 @@ String expiryLabel(dynamic x) {
   return t('Expires $end', 'समाप्ति $end');
 }
 
+bool currentBlood(dynamic x)=>x['expires']==null || DateTime.parse(x['expires']).isAfter(DateTime.now());
+List restoreAlerts(List saved)=>[for(final x in saved.take(50)) x is String?{'legacy':x,'read':false}:x];
+String alertLabel(dynamic x){
+  if(x['legacy']!=null)return x['legacy'];
+  final event=x['event'];
+          final action = switch (event) {
+            'APPROVE' => t('Approved', 'मंज़ूर हुई'),
+            'START' => t('Work started', 'काम शुरू हुआ'),
+            'UPDATE' => t('Progress update', 'नई जानकारी'),
+            'REFER' => t('Referred', 'विभाग को भेजी गई'),
+            'MERGE' => t('Merged', 'शिकायतें जोड़ी गईं'),
+            'REJECT' => t('Declined', 'अस्वीकृत'),
+            'RESOLVE' => t('Resolved', 'हल हुआ'),
+            'CONFIRM' => t('Resolution confirmed', 'समाधान की पुष्टि हुई'),
+            'REOPEN' => t('Reopened', 'फिर से खोला गया'),
+            _ => state(x),
+          };
+  return "${x['ref']} · ${label(x['category'])} · $action";
+}
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -163,22 +183,33 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   List items = [],
       wards = api.read('init')['wards'] ?? [],
       cats = api.read('init')['categories'] ?? [];
-  List alerts = api.read('alerts')['items'] ?? [];
+  List alerts = restoreAlerts(api.read('alerts')['items'] ?? []);
   List bloodRequests = [];
-  final Set<String> readBlood = Set<String>.from(
-    api.read('readBlood')['ids'] ?? [],
-  );
-  List get unreadBlood =>
-      bloodRequests.where((x) => !readBlood.contains(x['id'])).toList();
+  Timer? bloodExpiryTimer;
+  void recordAlerts(List news){
+    alerts=[...news,...alerts].take(50).toList();
+    api.save('alerts',{'items':alerts});
+  }
+  bool activeBlood(dynamic x)=>bloodRequests.any((r)=>r['id']==x['blood'] && currentBlood(r));
+  bool unread(dynamic x)=>x['read']!=true && (x['blood']==null || activeBlood(x));
   String bloodTitle(dynamic x) =>
       t("${x['title']} blood needed", "${x['title']} खून की ज़रूरत है");
   void syncBlood(RowData data) {
     if (!mounted || data['bloodRequests'] == null) return;
-    final previous = bloodRequests.map((x) => x['id']).toSet();
-    setState(() => bloodRequests = data['bloodRequests']);
-    final fresh = unreadBlood.where((x) => !previous.contains(x['id']));
-    if (fresh.isNotEmpty && ModalRoute.of(context)?.isCurrent == true) {
-      message(context, bloodTitle(fresh.first));
+    final live=(data['bloodRequests'] as List).where(currentBlood).toList();
+    final known=Set<String>.from(api.read('readBlood')['ids']??[]);
+    final news=[for(final x in live) if(!known.contains(x['id']))
+        {'blood':x['id'],'title':x['title'],'created':x['created'],'read':false}];
+    setState((){
+      bloodRequests=live;
+      if(news.isNotEmpty)recordAlerts(news);
+    });
+    api.save('readBlood',{'ids':[for(final x in live)x['id']]});
+    bloodExpiryTimer?.cancel();
+    final ends=live.where((x)=>x['expires']!=null).map((x)=>DateTime.parse(x['expires'])).toList()..sort();
+    if(ends.isNotEmpty) bloodExpiryTimer=Timer(ends.first.difference(DateTime.now()),()=>syncBlood({'bloodRequests':live}));
+    if (news.isNotEmpty && ModalRoute.of(context)?.isCurrent == true) {
+      message(context, bloodTitle(news.first));
     }
   }
 
@@ -403,6 +434,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   @override
   void dispose() {
     timer?.cancel();
+    bloodExpiryTimer?.cancel();
     scroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -422,29 +454,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       for (final x in res['activity'] ?? res['items']) {
         final id = x['ticket'];
         final event = x['event'];
-        if ((seen[id] != null && seen[id] != x['version']) ||
+        if (seen[id]!=null && seen[id]>=x['version']) continue;
+        if ((seen[id] != null) ||
             (seen[id] == null && event != null && event != 'REPORT_CREATED')) {
-          final action = switch (event) {
-            'APPROVE' => t('Approved', 'मंज़ूर हुई'),
-            'START' => t('Work started', 'काम शुरू हुआ'),
-            'UPDATE' => t('Progress update', 'नई जानकारी'),
-            'REFER' => t('Referred', 'विभाग को भेजी गई'),
-            'MERGE' => t('Merged', 'शिकायतें जोड़ी गईं'),
-            'REJECT' => t('Declined', 'अस्वीकृत'),
-            'RESOLVE' => t('Resolved', 'हल हुआ'),
-            'CONFIRM' => t('Resolution confirmed', 'समाधान की पुष्टि हुई'),
-            'REOPEN' => t('Reopened', 'फिर से खोला गया'),
-            _ => state(x),
-          };
-          news.add('${x['ref']} · ${label(x['category'])} · $action');
+          news.add({'ref':x['ref'],'category':x['category'],'event':event,'read':false});
         }
         seen[id] = x['version'];
       }
       api.save('seen', seen);
       if (news.isNotEmpty && mounted) {
-        setState(() => alerts = [...news, ...alerts].take(30).toList());
-        api.save('alerts', {'items': alerts});
-        message(context, news.first);
+        setState(() => recordAlerts(news));
+        message(context, alertLabel(news.first));
         if (tab != 2 && !busy) load(background:true);
       }
     } catch (_) {}
@@ -580,47 +600,30 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> notifications() async {
-    final requests = unreadBlood;
-    final shown = [...alerts];
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('Village updates', 'गाँव की सूचनाएँ')),
-        content: SingleChildScrollView(
-          child: Text(
-            requests.isEmpty && shown.isEmpty
-                ? t('No new updates', 'नई सूचना नहीं')
-                : [
-                    for (final x in requests)
-                      '${bloodTitle(x)} · ${whenPosted(x["created"])}',
-                    ...shown,
-                  ].join('\n\n'),
-          ),
-        ),
-        actions: [
-          if (requests.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                service('blood');
-              },
-              child: Text(t('Blood requests', 'खून की ज़रूरत')),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(t('Done', 'ठीक')),
-          ),
-        ],
-      ),
-    );
-    if (mounted) {
-      setState(() {
-        alerts.removeWhere(shown.contains);
-        readBlood.addAll(requests.map<String>((x) => x['id'] as String));
-      });
-      api.save('readBlood', {'ids': readBlood.toList()});
-      api.save('alerts', {'items': alerts});
-    }
+    final shown=[...alerts];
+    final route=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(t('Village updates','गाँव की सूचनाएँ')),
+      content:SizedBox(width:420,child:shown.isEmpty?Text(t('No updates','कोई सूचना नहीं')):
+        ListView(shrinkWrap:true,children:[
+          for(final x in shown) ListTile(
+            contentPadding:EdgeInsets.zero,
+            leading:Icon(unread(x)?Icons.mark_email_unread_outlined:Icons.drafts_outlined),
+            title:Text(x['blood']==null?alertLabel(x):t('Blood request · ','रक्त अनुरोध · ')+x['title']),
+            subtitle:x['blood']==null?null:Text("${whenPosted(x['created'])} · ${activeBlood(x)?t('View board','बोर्ड देखें'):t('No longer listed','सूची में नहीं है')}"),
+            onTap:x['blood']!=null?()=>Navigator.pop(ctx,'blood'):x['ref']==null?null:()=>Navigator.pop(ctx,x['ref']),
+          )
+        ])),
+      actions:[
+        if(shown.isNotEmpty)TextButton(onPressed:()=>Navigator.pop(ctx,'clear'),child:Text(t('Clear history','इतिहास हटाएँ'))),
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('Done','ठीक'))),
+      ]));
+    if(!mounted)return;
+    setState((){
+      if(route=='clear') { alerts.removeWhere(shown.contains); }
+      else {for(final x in shown)x['read']=true;}
+      recordAlerts([]);
+    });
+    if(route!=null && route!='clear')await openFacility(route);
   }
 
   @override
@@ -916,7 +919,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             onPressed: admin ? access : notifications,
             icon: Badge(
               isLabelVisible:
-                  (alerts.isNotEmpty || unreadBlood.isNotEmpty) && !admin,
+                  alerts.any(unread) && !admin,
               child: Icon(admin ? Icons.logout : Icons.notifications_outlined),
             ),
           ),
