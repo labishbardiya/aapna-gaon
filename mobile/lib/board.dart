@@ -641,10 +641,15 @@ class _EntryForm extends State<EntryForm> {
           padding: const EdgeInsets.all(18),
           children: [
             Text(
-              t(
-                'Pilot only · Use fictional contact details.',
-                'परीक्षण के लिए केवल काल्पनिक जानकारी भरें।',
-              ),
+              endpoint == pilotUrl
+                  ? t(
+                      'Use a number where you can be reached. Keep phone numbers out of the public details.',
+                      'वह नंबर दें जिस पर आपसे संपर्क हो सके। सार्वजनिक विवरण में फ़ोन नंबर न लिखें।',
+                    )
+                  : t(
+                      'For testing, use fictional contact details.',
+                      'परीक्षण के लिए केवल काल्पनिक जानकारी भरें।',
+                    ),
             ),
             const SizedBox(height: 12),
             if (blood)
