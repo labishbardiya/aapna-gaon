@@ -18,3 +18,23 @@ reported Flutter errors from returning clients only. They miss native crashes,
 devices that never reopen, early startup and connectivity failures. Never use
 them to identify residents. Verify an injected staging error and synthetic API
 failure before enabling paging. No external alert channel is configured here.
+
+## Inspect a gateway window
+
+From the repository root, point GATEWAY_DIR to the linked Vercel gateway
+directory. Use staging for the test project or pilot for the public gateway.
+
+```sh
+set -o pipefail
+vercel logs function-invocations --cwd "$GATEWAY_DIR" -e production --since 5m --limit 10000 --json |
+  node mobile/hosted/ops/api-health.mjs staging
+```
+
+Only aggregate values are printed. The script rejects an incorrect project,
+a missing summary, partial pagination or excluded intervals (exit 2).
+Shorten the time window if it exceeds the record limit. Idle windows are
+reported separately. Exit 1 means more than 1% failures or a p95 above
+1,500 ms. These measurements cover gateway function duration, including
+upstream calls and background work. They do not measure handset latency.
+Check request volume, cold starts, database region and worker health before
+rolling back. A small sample may include only a single cold invocation.
