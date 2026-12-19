@@ -212,8 +212,12 @@ and simulates routing back before residents can write to the destination.
 A successful run preserves report ownership, private image bytes, admin
 sessions and issue notification topics. It rejects a foreign gateway key,
 admin password, session and photo lookup. All temporary fixtures are removed
-on exit. The test omits live storage buckets, push delivery, DNS and traffic
-switches. Reconcile new writes separately before any post-cutover rollback.
+on exit. The drill then files a new report after cutover, checks the pilot lacks it,
+and restores the frozen destination to a fourth database under the same
+binding. It checks receipt ownership, activity, session access and private
+photo bytes there, and denies access through the second village. Live
+storage buckets, push delivery, DNS and traffic switches are excluded.
+If both sides accepted writes, reconcile the differences before rerouting.
 
 ### Database scheduler monitoring
 
