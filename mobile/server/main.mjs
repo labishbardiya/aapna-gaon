@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 import { z } from 'zod';
 import { categories } from './report-categories.mjs';
 import { check, admin, fingerprint, login } from './auth.mjs';
-import { file, feed, change, issueTopic, followed, dispatchFor } from './issues.mjs';
+import { file, feed, change, issueTopic, recipientTopic, followed, dispatchFor } from './issues.mjs';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -17,6 +17,7 @@ pool.on('error', () => console.error('Idle database connection lost'));
 const text = (n) => z.string().trim().min(1).max(n);
 const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area']);
 const protectedActions = new Set([
+  'adminHistory',
   'queue',
   'refer',
   'boardAdmin',
@@ -34,7 +35,7 @@ const protectedActions = new Set([
   'editNotice',
   'withdrawNotice',
 ]);
-async function execute(db, b, key, user, network) {
+async function execute(db, b, key, user, network, durable) {
   switch (b.action) {
     case 'board':
     case 'boardAdmin':
@@ -43,7 +44,7 @@ async function execute(db, b, key, user, network) {
     case 'withdrawEntry':
     case 'boardImage':
     case 'inspectImage':
-      return community(db, b, key, user, network);
+      return community(db, b, key, user, network, durable);
     case 'localities':
       return {
         items: (
@@ -56,6 +57,15 @@ async function execute(db, b, key, user, network) {
         wards: (await db.query('select id,name from mysociety.wards where active order by id')).rows,
         categories,
       };
+    case 'receipt': {
+      const attempt = z.uuidv4().parse(b.key);
+      await db.query('select pg_advisory_xact_lock(hashtextextended($1,1))', [attempt]);
+      const {rows} = await db.query(
+        "select 'AG-'||public_number ref from mysociety.reports where mobile_key=$1 and owner_key=$2",
+        [attempt,key],
+      );
+      return rows[0] ?? {};
+    }
     case 'file':
     case 'assist':
       return file(db, b, key, user, network);
@@ -116,6 +126,7 @@ async function execute(db, b, key, user, network) {
           : image.image;
       return { image: bytes.toString('base64') };
     }
+    case 'adminHistory':
     case 'history':
       return {
         items: (
@@ -123,8 +134,9 @@ async function execute(db, b, key, user, network) {
             `select event_type as event, e.created_at created,
       case when event_type in ('UPDATE','REFER','START','RESOLVE','REJECT') then mysociety.public_text(note) end note
       from mysociety.report_events e join mysociety.reports r on r.id=e.report_id
-      where ticket_code=$1 and (r.visibility='APPROVED' or r.owner_key=$2) order by e.id desc limit 60`,
-            [text(32).parse(b.ticket), key],
+      where ticket_code=$1 and (r.visibility='APPROVED' or r.owner_key=$2 or $3::boolean)
+      order by e.id desc limit case when $3 then null else 60 end`,
+            [text(32).parse(b.ticket), key, Boolean(user)],
           )
         ).rows,
       };
@@ -212,6 +224,7 @@ const citizenActions = new Set([
   'before',
   'summary',
   'file',
+  'receipt',
   'feed',
   'match',
   'evidence',
@@ -266,9 +279,12 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway) {
   const db = await pool.connect();
   try {
     await db.query('begin');
-    const data = await execute(db, b, key, user, network);
+    const data = await execute(db, b, key, user, network,
+      !gateway || req.headers['x-gaon-outbox'] === 'v1');
     if (b.action === 'file' || b.action === 'assist' || b.action === 'support')
-      data.issueTopic = issueTopic(b.action === 'support' ? b.ticket : data.ticket);
+      data.issueTopic = issueTopic(b.action === 'support' ? b.ticket : data.ticket, key);
+    if (b.action === 'feed' && data.activity?.length && process.env.ISSUE_TOPIC_WARMUP === '1')
+      data.issueTopic = recipientTopic(key);
     if (dispatch && req.headers['x-issue-dispatch'] === 'v1' && updates.has(b.action))
       data._issueDispatch = await dispatchFor(db, b);
     await db.query('commit');

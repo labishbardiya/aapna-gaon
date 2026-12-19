@@ -93,7 +93,10 @@ export async function file(db, b, key, actor, network) {
   return { ticket, ref: 'AG-' + row.public_number };
 }
 
-export const issueTopic = ticket => 'gi_' + fingerprint('issue-v1:' + ticket);
+const legacyTopic = ticket => 'gi_' + fingerprint('issue-v1:' + ticket);
+export const recipientTopic = key => 'gi_' + fingerprint('recipient-v1:' + key);
+export const issueTopic = (ticket, key) => process.env.ISSUE_TOPIC_WARMUP === '1'
+  ? legacyTopic(ticket) : recipientTopic(key);
 
 // Resolve membership from the installation key, independent of feed pagination.
 export async function followed(db, key) {
@@ -104,18 +107,28 @@ export async function followed(db, key) {
       (select 1 from mysociety.report_support s where s.report_id=r.id and s.reporter_key=$1)))
     order by r.updated_at desc`, [key],
   );
-  return rows.map(row => ({ ...row, topic: issueTopic(row.ticket) }));
+  return rows.map(row => ({ ...row, topic: issueTopic(row.ticket,key) }));
 }
 
 export async function dispatchFor(db, b) {
   const target = b.action === 'merge' ? b.target : b.ticket;
+  // Merge transfers membership to the survivor before dispatch is computed.
+  if (process.env.ISSUE_TOPIC_WARMUP !== '1') {
+    const {rows:[row]} = await db.query(
+      `select 'AG-'||r.public_number ref, r.owner_key,
+        array(select distinct reporter_key from mysociety.report_support
+          where report_id=r.id and reporter_key like 'app:%' order by reporter_key) supporters
+        from mysociety.reports r where r.ticket_code=$1`, [target]);
+    const recipients = new Set([row.owner_key,...row.supporters].filter(k=>k?.startsWith('app:')));
+    return {ref:row.ref,action:b.action,topics:[...recipients].map(recipientTopic)};
+  }
   const { rows } = await db.query(
     `select 'AG-'||r.public_number ref,r.ticket_code ticket,m.ticket_code source
      from mysociety.reports r left join mysociety.reports m on m.merged_into=r.id
      where r.ticket_code=$1`, [target],
   );
   const tickets = [target,...rows.map(x=>x.source).filter(Boolean)];
-  return { ref:rows[0].ref, action:b.action, topics:tickets.map(issueTopic) };
+  return { ref:rows[0].ref, action:b.action, topics:tickets.map(legacyTopic) };
 }
 
 const affected = `(select count(*)::int from mysociety.report_support s where s.report_id=r.id and s.reporter_key like 'app:%')`;
@@ -139,8 +152,8 @@ export async function feed(db, b, key, actor) {
           .enum(['SUBMITTED', 'IN_PROGRESS', 'RESOLVED', 'late', 'photos', 'referred', 'shared'])
           .parse(b.stage)
       : null;
-  const { rows } = await db.query(
-    `select 'AG-'||r.public_number as ref, r.public_photo as before, mysociety.public_text(r.public_place) as place,
+  const query = match ? text(2000).parse(b.text) : search;
+  const sql = `select 'AG-'||r.public_number as ref, r.public_photo as before, mysociety.public_text(r.public_place) as place,
     case when $2='admin' then r.private_name end caller,case when $2='admin' then r.private_phone end callback,
     case when $2='admin' then r.share_photo end as consent,
     coalesce(r.status<>'RESOLVED' and r.due_on<(now() at time zone 'Asia/Kolkata')::date,false) late,
@@ -173,14 +186,14 @@ export async function feed(db, b, key, actor) {
       else r.visibility='APPROVED' and r.merged_into is null end
     order by case when $2='admin' then case when r.visibility='PENDING_REVIEW' then 0 when r.status='RESOLVED' then 3
       when r.due_on<current_date then 1 else 2 end end,
-      case when $5 then ${affected} end desc, r.created_at desc,r.id desc limit $6 offset $7`,
-    [
+      case when $5 then ${affected} end desc, r.created_at desc,r.id desc limit $6 offset $7`;
+  const params = [
       key,
       mode,
       filter?.ward,
       filter?.category,
       !!actor || b.popular === true,
-      match ? 500 : search ? 3000 : 30,
+      query ? null : 30,
       search ? 0 : offset,
       ward,
       stage,
@@ -191,10 +204,21 @@ export async function feed(db, b, key, actor) {
             .parse(b.ref)
         : null,
       b.exclude ? z.array(z.string().max(40)).max(10000).parse(b.exclude) : [],
-    ],
-  );
-  if (search) return { items: rank(search, rows, true).slice(offset, offset + 30) };
-  return { items: match ? rank(text(2000).parse(b.text), rows) : rows };
+    ];
+  if (!query) return {items:(await db.query(sql,params)).rows};
+
+  // The API transaction owns this cursor. One snapshot keeps ranking stable
+  // across batches. Retain only the best prefix needed by the requested page.
+  const keep = match ? 3 : offset + 30;
+  let best = [];
+  await db.query('declare report_candidates no scroll cursor for ' + sql, params);
+  for (;;) {
+    const {rows} = await db.query('fetch forward 256 from report_candidates');
+    best = rank(query, best.concat(rows), !match, keep);
+    if (rows.length < 256) break;
+  }
+  await db.query('close report_candidates');
+  return {items:best.slice(offset)};
 }
 export async function change(db, b, key, actor, network) {
   const action = b.action;

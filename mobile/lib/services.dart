@@ -163,12 +163,18 @@ class Services extends StatefulWidget {
   final List wards;
   final VoidCallback access;
   final String? initial;
+  final ValueChanged<String> onSelect;
+  final VoidCallback back;
+  final GlobalKey<_VoterSlips>? voterKey;
   final ValueChanged<int> openWard;
   const Services(
     this.admin,
     this.wards,
     this.access, {
     this.initial,
+    required this.onSelect,
+    required this.back,
+    this.voterKey,
     required this.openWard,
     super.key,
   });
@@ -353,7 +359,7 @@ class _Services extends State<Services> {
                 leading: Icon(item.value, color: rust),
                 title: Text(title(item.key)),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => load(item.key),
+                onTap: () => widget.onSelect(item.key),
               ),
             ),
           const SizedBox(height: 10),
@@ -368,8 +374,8 @@ class _Services extends State<Services> {
           ),
         ],
       );
-    void back() => leaveSection();
-    if (k == 'voter') return VoterSlips(back);
+    final back = widget.back;
+    if (k == 'voter') return VoterSlips(back, key: widget.voterKey);
     if (k == 'blood' || k == 'lost')
       return Board(k, widget.admin, back, key: ValueKey(k));
     return ListView(
@@ -377,7 +383,7 @@ class _Services extends State<Services> {
       children: [
         Row(
           children: [
-            BackButton(onPressed: leaveSection),
+            BackButton(onPressed: back),
             Expanded(
               child: Text(
                 title(k),

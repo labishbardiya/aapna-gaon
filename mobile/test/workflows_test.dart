@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -17,16 +18,22 @@ class LocalClient extends Client {
   final calls = <String>[];
   RowData lastFeed = {};
   bool offline = false;
+  bool recovered = false;
   int count = 0;
+  Completer<RowData>? pendingQueue;
+  @override
+  Future<void> logout() async => endSession(admin);
   @override
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     calls.add(action);
+    if (action == 'queue' && pendingQueue != null) return pendingQueue!.future;
     if (offline) throw const SocketException('offline');
     if (action == 'init')
       return {
         'wards': wards,
         'categories': ['water', 'roads'],
       };
+    if (action == 'receipt' && recovered) return {'ref':'AG-42'};
     if (action == 'file') {
       files.add(fields);
       if (files.length == 1) throw const SocketException('lost response');
@@ -53,7 +60,7 @@ class LocalClient extends Client {
         ].take(30).toList(),
       };
     }
-    return {'items': []};
+    return {'items': [], 'counts': []};
   }
 }
 
@@ -70,6 +77,137 @@ void main() {
     client.http.close(force: true);
     dir.deleteSync(recursive: true);
   });
+  Future<void> back(WidgetTester t) async {
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+  }
+
+  for (final hindi in [false, true]) {
+    testWidgets(
+      'system Back unwinds form, service, menu, register and home (Hindi $hindi)',
+      (t) async {
+        hi = hindi;
+        await home(t);
+        final dynamic state = t.state(find.byType(Home));
+        await tap(t, hindi ? 'रजिस्टर' : 'Register');
+        await tap(t, hindi ? 'काम जारी' : 'In progress');
+        await tap(t, hindi ? 'गाँव' : 'Village');
+        await tap(t, hindi ? 'रक्तदाता और ज़रूरत' : 'Blood donors & requests');
+        await t.tap(
+          find
+              .widgetWithText(
+                FilledButton,
+                hindi ? 'खून की ज़रूरत' : 'Request blood',
+              )
+              .first,
+        );
+        await t.pumpAndSettle();
+        expect(find.byType(EntryForm), findsOneWidget);
+        await back(t);
+        expect(find.byType(Board), findsOneWidget);
+        await back(t);
+        expect(find.byType(Board), findsNothing);
+        expect(
+          find.text(hindi ? 'रक्तदाता और ज़रूरत' : 'Blood donors & requests'),
+          findsOneWidget,
+        );
+        await back(t);
+        expect(state.tab, 3);
+        expect(state.filter, 'IN_PROGRESS');
+        await back(t);
+        expect(state.tab, 0);
+        expect(
+          ModalRoute.of(t.element(find.byType(Scaffold)))!.popDisposition,
+          RoutePopDisposition.bubble,
+        );
+        await t.pumpWidget(const SizedBox());
+      },
+    );
+  }
+  testWidgets(
+    'shortcut returns to its origin and restores the feed scroll position',
+    (t) async {
+      client.count = 22;
+      await home(t);
+      final dynamic state = t.state(find.byType(Home));
+      state.scroll.jumpTo(345.0);
+      await t.pumpAndSettle();
+      state.service('notice');
+      await t.pumpAndSettle();
+      await t.tap(find.byType(BackButton));
+      await t.pumpAndSettle();
+      expect(state.tab, 0);
+      expect(state.scroll.offset, 345.0);
+      state.service('blood');
+      await t.pumpAndSettle();
+      await back(t);
+      expect(state.tab, 0);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'voter detail, results and services menu unwind separately on phones',
+    (t) async {
+      t.view.physicalSize = const Size(410, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await home(t);
+      await tap(t, 'Village');
+      await tap(t, 'Voter & family slips · Demo');
+      await t.enterText(find.byType(TextField).first, 'Deepa');
+      await t.pumpAndSettle();
+      await tap(t, 'Deepa');
+      expect(find.text('Family slip'), findsOneWidget);
+      await back(t);
+      expect(find.byType(TextField), findsWidgets);
+      expect(
+        t.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Deepa',
+      );
+      await back(t);
+      expect(find.byType(VoterSlips), findsNothing);
+      await back(t);
+      expect(find.text('Village feed'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'dialog and search return to the same tab and release Back at root',
+    (t) async {
+      await home(t);
+      final dynamic state = t.state(find.byType(Home));
+      await t.tap(find.byIcon(Icons.search).first);
+      await t.pumpAndSettle();
+      await back(t);
+      expect(find.byType(AlertDialog), findsNothing);
+      await t.tap(find.byIcon(Icons.search).first);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextFormField), 'school');
+      await tap(t, 'Continue');
+      expect(state.search, 'school');
+      await back(t);
+      expect(state.search, isEmpty);
+      expect(state.history, isEmpty);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('admin logout clears service and queue history', (t) async {
+    client.admin = 'test';
+    await home(t);
+    final dynamic state = t.state(find.byType(Home));
+    await tap(t, 'Village');
+    await tap(t, 'Announcements');
+    await t.tap(find.byIcon(Icons.logout));
+    await t.pumpAndSettle();
+    expect(state.history, isEmpty);
+    expect(state.admin, false);
+    expect(state.tab, 0);
+    await t.pumpWidget(const SizedBox());
+  });
+
   const example = {
     'description': 'School pump',
     'landmark': 'School',
@@ -77,6 +215,37 @@ void main() {
     'ward': 1,
     'key': 'saved-key',
   };
+  testWidgets('expiry purges privileged routes and rejects late queue responses', (t) async {
+    client.admin = 'first';
+    await home(t);
+    final dynamic state = t.state(find.byType(Home));
+    client.pendingQueue = Completer<RowData>();
+    final pending = state.load(background: true);
+    showDialog<void>(
+      context: t.element(find.byType(Home)),
+      builder: (_) => const AlertDialog(title: Text('Staff only')),
+    );
+    await t.pump();
+    client.endSession('first');
+    client.pendingQueue!.complete({'items': [{'description': 'Staff only'}]});
+    await pending;
+    await t.pumpAndSettle();
+    expect(state.items, isEmpty);
+    expect(find.text('Staff only'), findsNothing);
+    expect(find.byIcon(Icons.logout), findsNothing);
+    expect(client.calls, contains('feed'));
+    client.pendingQueue = null;
+    client.admin = 'second';
+    state.navigate(0);
+    await t.pumpAndSettle();
+    client.endSession('first');
+    expect(client.admin, 'second');
+    await t.tap(find.byIcon(Icons.logout));
+    await t.pumpAndSettle();
+    expect(client.admin, isNull);
+    expect(find.byIcon(Icons.logout), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
   test('personal, legacy and assisted drafts survive independently without callback data', () {
     client.save('draft', example);
     final slot = 'draft-${uuid()}';
@@ -256,6 +425,31 @@ void main() {
       await t.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('callback retry recovers a committed report after restart', (t) async {
+    t.view.physicalSize = const Size(900, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    client.saveDraft('draft', example, false);
+    const form = MaterialApp(home: Report(wards, ['water'], false, null, 'draft'));
+    await t.pumpWidget(form);
+    await t.pump(const Duration(seconds: 1));
+    await tap(t, 'Private callback · optional');
+    await t.enterText(find.widgetWithText(TextField, 'Mobile for admin only'), '9999999999');
+    await tap(t, 'Submit report');
+    final draft = client.read('draft');
+    expect(draft['pendingKey'], client.files.single['key']);
+    expect(draft.containsKey('callback'), isFalse);
+    expect(draft.containsKey('caller'), isFalse);
+    await t.pumpWidget(const SizedBox());
+    client.recovered = true;
+    await t.pumpWidget(form);
+    await t.pump(const Duration(seconds: 1));
+    await tap(t, 'Submit report');
+    expect(client.files, hasLength(1));
+    expect(find.text('Report received'), findsOneWidget);
+    expect(client.read('draft'), isEmpty);
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'background refresh preserves a second page through failure and recovery',
     (t) async {

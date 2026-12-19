@@ -82,10 +82,20 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const { ticket, ref, issueTopic } = await call(first, 'file', report, 200, publicApi);
   assert.equal((await call(first, 'file', report)).ticket, ticket);
   await call(second, 'file', report, 409);
+  assert.deepEqual(await call(first,'receipt',{key:report.key},200,publicApi),{ref});
+  assert.deepEqual(await call(second,'receipt',{key:report.key}),{});
+  assert.deepEqual(await call(first,'receipt',{key:randomUUID()}),{});
+  await call(first,'file',{...report,callback:'0000000000'},409);
   await call(second, 'original', { ticket }, 401);
   await call(first, 'approve', { ticket, version: 1 }, 401);
   assert.equal((await call(second, 'feed')).items.length, 0);
   assert.equal((await call(first, 'feed', { mine: true })).items[0].ticket, ticket);
+  const personal = await call(first,'history',{ticket});
+  assert.equal(personal.items[0].event,'REPORT_CREATED');
+  assert.deepEqual(await call(boss,'adminHistory',{ticket}),personal);
+  assert.deepEqual(await call(second,'history',{ticket}),{items:[]});
+  await call(second,'adminHistory',{ticket},401);
+  await call(boss,'adminHistory',{ticket},403,publicApi);
   assert.ok((await call(boss, 'original', { ticket })).image);
   await call(boss, 'approve', { ticket, version: 1, showPhoto: true }, 400);
   const activity = async who => (await call(who, 'feed', {mine:true,activity:true})).activity;
@@ -99,6 +109,9 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(second, 'before', { ticket }, 404);
   const publicRow = (await call(second, 'feed', { stage: 'SUBMITTED', ward: 1 })).items[0];
   assert.equal(publicRow.ref, ref);
+  const publicHistory = await call(second,'history',{ticket});
+  assert.equal(publicHistory.items[0].event,'APPROVE');
+  assert.doesNotMatch(JSON.stringify(publicHistory),/Callback name|9999999999|Private house/);
   assert.deepEqual((await call(second,'feed',{exclude:[ticket]})).items,[]);
   assert.equal((await call(boss, 'queue')).items[0].callback, '9999999999');
   assert.doesNotMatch(JSON.stringify(publicRow), /Callback name|9999999999/);
@@ -118,9 +131,11 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(first, 'support', { ticket }, 409);
   await Promise.all(Array.from({ length: 5 }, () => call(second, 'support', { ticket })));
   assert.equal((await call(boss, 'queue')).items[0].affected, 2);
-  assert.equal((await activity(second))[0].topic,issueTopic);
+  const secondTopic = (await activity(second))[0].topic;
+  assert.notEqual(secondTopic,issueTopic);
   assert.deepEqual(await activity(randomBytes(32).toString('hex')),[]);
   const copy = await call(second, 'file', { ...report, key: randomUUID() });
+  assert.equal(copy.issueTopic,secondTopic);
   const merged = await call(boss, 'merge', { ...copy, target: ticket, version: 1 });
   assert.deepEqual(merged._issueDispatch.topics,[issueTopic,copy.issueTopic]);
   assert.equal((await call(first, 'feed')).items[0].affected, 2);
@@ -268,6 +283,18 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await clock.connect();
   try {
     const {bloodExpiry}=await import('./community.mjs');
+    const {outbox}=await import('./outbox.mjs');
+    const work = payload=>outbox(clock,payload);
+    assert.equal(await work({op:'claim',id:request.id}), null);
+    const job = await work({op:'claim',id:nextRequest.id});
+    assert.equal(job.id, nextRequest.id);
+    assert.equal(await work({op:'claim',id:nextRequest.id}),null);
+    assert.equal((await work({...job,op:'check'})).title, 'A+');
+    assert.equal((await work({...job,op:'retry'})).state,'pending');
+    await clock.query('update mysociety.alert_outbox set available_at=now() where request_id=$1',[job.id]);
+    const fresh = await work({op:'claim',id:job.id});
+    assert.notEqual(fresh.lease,job.lease);
+    assert.equal(await work({...job,op:'sent'}),null);
     for (const ms of [-1,0,1]) {
       const {rows:[r]}=await clock.query(
         `select ${bloodExpiry} > created_at + interval '24 hours' + $2 * interval '1 millisecond' active
@@ -276,6 +303,8 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     }
     await clock.query("update mysociety.community_board set created_at=now()-interval '24 hours' where id=$1",[nextRequest.id]);
     assert.deepEqual((await call(second,'feed')).bloodRequests,[]);
+    assert.equal(await work({...fresh,op:'check'}),null);
+    assert.equal((await work({...fresh,op:'expired'})).state,'expired');
     assert.deepEqual((await call(second,'board',{section:'blood'})).items,[]);
     await clock.query("update mysociety.community_board set created_at=now() where id=$1",[nextRequest.id]);
   } finally { await clock.end(); }
@@ -289,7 +318,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(boss, 'approve', { ...routeItem, version: 1 });
   const referral = await call(boss, 'refer', { ...routeItem, version: 2, note: 'Water office' });
   assert.deepEqual(referral._issueDispatch.topics,[routeItem.issueTopic]);
-  assert.notEqual(routeItem.issueTopic,issueTopic);
+  assert.equal(routeItem.issueTopic,secondTopic);
   const update = await call(boss, 'update', { ...routeItem, version: 3, note: 'Repair visit tomorrow' });
   assert.deepEqual(update._issueDispatch,{ref:routeItem.ref,action:'update',topics:[routeItem.issueTopic]});
   assert.equal((await activity(second)).find(x=>x.ref===routeItem.ref).event,'UPDATE');
@@ -317,6 +346,42 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(first, 'withdrawEntry', {...accepted, state:'closed'});
   const neighbor = await call(second, 'submitEntry', {...third, submissionKey:randomUUID()});
   await call(second, 'withdrawEntry', {...neighbor, state:'closed'});
+  // Run the exact candidate query and capture a small, data-free plan summary.
+  const bulk = new Client({connectionString:process.env.DATABASE_URL});
+  await bulk.connect();
+  try {
+    await bulk.query('begin');
+    await bulk.query(`insert into mysociety.reports
+      (ticket_code,receipt_token_hash,ward_id,category,landmark,description,visibility,created_at)
+      select 'MS-'||lpad(i::text,18,'0'),lpad(i::text,64,'0'),1,'water','Hidden',
+        case when i=1 then 'Orchid cistern' else 'Ordinary fixture' end,
+        'APPROVED',now()-i*interval '1 minute' from generate_series(1,3105) i`);
+    await bulk.query('analyze mysociety.reports');
+    const {feed} = await import('./issues.mjs');
+    for (const args of [{action:'feed',search:'orchid cistern'},
+      {action:'match',text:'orchid cistern',ward:1,category:'water'}]) {
+      const measured = {query:async (sql,params)=>{
+        const start='declare report_candidates no scroll cursor for ';
+        if (sql.startsWith(start)) {
+          const plan=(await bulk.query('explain (format json) '+sql.slice(start.length),params)).rows[0]['QUERY PLAN'][0].Plan;
+          const scans = node => [node['Node Type'],...(node.Plans ?? []).flatMap(scans)];
+          console.log(args.action,'candidate plan', [...new Set(scans(plan))].join(', '));
+        }
+        return bulk.query(sql,params);
+      }};
+      const start=performance.now();
+      const result=await feed(measured,args,'app:fictional',null);
+      console.log(args.action,'3105 fixtures ms',Math.round(performance.now()-start));
+      assert.deepEqual(result.items.map(x=>x.description),['Orchid cistern']);
+    }
+    const page=await feed(bulk,{action:'feed',search:'ordinary',offset:3000},'app:fictional',null);
+    assert.equal(page.items.length,30);
+    await bulk.query("update mysociety.reports set visibility='PENDING_REVIEW' where description='Orchid cistern'");
+    assert.deepEqual((await feed(bulk,{action:'feed',search:'orchid'},'app:fictional',null)).items,[]);
+  } finally {
+    await bulk.query('rollback');
+    await bulk.end();
+  }
   await call(boss, 'logout');
   await call(boss, 'queue', {}, 401);
 });

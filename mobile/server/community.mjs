@@ -6,7 +6,7 @@ export const bloodExpiry = "created_at + interval '24 hours'";
 const group = z.enum(['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']);
 const field = (n) => z.string().trim().min(1).max(n);
 const types = z.enum(['lost', 'found', 'need', 'donor']);
-export async function community(db, b, key, admin, network) {
+export async function community(db, b, key, admin, network, durable = true) {
   const table = 'mysociety.community_board';
   if (b.action === 'submitEntry') {
     const kind = types.parse(b.kind);
@@ -50,6 +50,8 @@ export async function community(db, b, key, admin, network) {
     if (token) await db.query(
       'insert into mysociety.blood_receipts(token,payload_hash,request_id) values ($1,$2,$3)',
       [token, hash, rows[0].id]);
+    if (durable && kind === 'need') await db.query(
+      'insert into mysociety.alert_outbox(request_id) values ($1)', [rows[0].id]);
     return rows[0];
   }
   if (b.action === 'boardImage' || b.action === 'inspectImage') {

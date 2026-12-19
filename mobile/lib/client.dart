@@ -25,6 +25,21 @@ class Client {
   final Directory directory;
   final http = HttpClient()..connectionTimeout = const Duration(seconds: 8);
   String? admin;
+  void Function()? onSessionEnded;
+
+  void endSession(String? token) {
+    if (token == null || token != admin) return;
+    admin = null;
+    onSessionEnded?.call();
+  }
+
+  Future<void> logout() async {
+    final token = admin;
+    if (token == null) return;
+    endSession(token);
+    await _send('logout', const {}, token);
+  }
+
   late final String installation;
   Client(this.directory) {
     final f = file('install');
@@ -92,6 +107,7 @@ class Client {
   }
 
   Future<RowData> call(String action, [RowData fields = const {}]) async {
+    final session = admin;
     const reads = {
       'init',
       'feed',
@@ -104,7 +120,7 @@ class Client {
       'facility',
     };
     try {
-      return await _send(action, fields);
+      return await _send(action, fields, session);
     } catch (e) {
       if (!reads.contains(action) ||
           !(e is TimeoutException ||
@@ -112,30 +128,32 @@ class Client {
               e is HttpException))
         rethrow;
       await Future<void>.delayed(const Duration(seconds: 2));
-      return _send(action, fields);
+      if (session != admin) throw 'Session changed';
+      return _send(action, fields, session);
     }
   }
 
-  Future<RowData> _send(String action, RowData fields) async {
+  Future<RowData> _send(String action, RowData fields, String? session) async {
     if (endpoint.isEmpty) throw 'Configure API_URL before building';
     final req = await http.postUrl(Uri.parse(endpoint));
     req.followRedirects = false;
     req.headers.contentType = ContentType.json;
     req.headers.set('x-installation', installation);
-    if (admin != null) req.headers.set('authorization', 'Bearer $admin');
+    if (session != null) req.headers.set('authorization', 'Bearer $session');
     req.add(utf8.encode(jsonEncode({...fields, 'action': action})));
     final response = await req.close().timeout(const Duration(seconds: 20));
     if (const {502, 503, 504}.contains(response.statusCode)) {
       await response.drain<void>().timeout(const Duration(seconds: 5));
       throw const HttpException('Service unavailable');
     }
+    if (response.statusCode == 401) endSession(session);
     final body = jsonDecode(
       await response
           .transform(utf8.decoder)
           .join()
           .timeout(const Duration(seconds: 15)),
     );
-    if (response.statusCode == 401) admin = null;
+    if (session != admin && action != 'logout') throw 'Session changed';
     if (response.statusCode != 200) throw body['error'] ?? 'Request failed';
     if (endpoint == pilotUrl) {
       final topics = <String>[
