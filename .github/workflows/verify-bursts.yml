@@ -1,0 +1,21 @@
+name: Four hour synthetic soak
+on:
+  push:
+    branches: ['test/65-batched-soak']
+permissions:
+  contents: read
+jobs:
+  burst:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 265
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          GAON_SOAK=1 bash mobile/pilot.sh load
