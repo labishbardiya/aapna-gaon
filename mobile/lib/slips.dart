@@ -72,6 +72,12 @@ class VoterSlips extends StatefulWidget {
 }
 
 class _VoterSlips extends State<VoterSlips> {
+  bool closeDetail() {
+    if (selected == null) return false;
+    setState(() => selected = null);
+    return true;
+  }
+
   final query = TextEditingController();
   Map<String, dynamic> filters = {};
   String? sex;
@@ -131,19 +137,12 @@ class _VoterSlips extends State<VoterSlips> {
       'केवल नमूना · आधिकारिक मतदाता पर्ची नहीं',
     );
     return ListView(
+      key: PageStorageKey(person?.serial ?? -1),
       padding: const EdgeInsets.all(16),
       children: [
         Row(
           children: [
-            BackButton(
-              onPressed: () {
-                if (person == null) {
-                  widget.back();
-                } else {
-                  setState(() => selected = null);
-                }
-              },
-            ),
+            BackButton(onPressed: widget.back),
             Expanded(
               child: Text(
                 t('Voter slips', 'मतदाता पर्ची'),

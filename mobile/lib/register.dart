@@ -73,13 +73,6 @@ String eventName(String value) => switch (value) {
 };
 
 extension RegisterWidgets on _Home {
-  void register({String? stage, int? ward, bool mine = false}) {
-    filter = stage;
-    area = ward;
-    onlyMine = mine;
-    navigate(3);
-  }
-
   Widget overview() {
     final notice = stats['notice'];
     return Padding(
