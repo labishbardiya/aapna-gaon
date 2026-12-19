@@ -774,70 +774,189 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     if (mounted) navigate(0, reset: true);
   }
 
-  Future<void> notifications() async {
-    final shown = [...alerts];
-    final route = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('Village updates', 'गाँव की सूचनाएँ')),
-        content: SizedBox(
-          width: 420,
-          child: shown.isEmpty
-              ? Text(t('No updates', 'कोई सूचना नहीं'))
-              : ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final x in shown)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          unread(x)
-                              ? Icons.mark_email_unread_outlined
-                              : Icons.drafts_outlined,
-                        ),
-                        title: Text(
-                          x['blood'] == null
-                              ? alertLabel(x)
-                              : t('Blood request · ', 'रक्त अनुरोध · ') +
-                                    x['title'],
-                        ),
-                        subtitle: x['blood'] == null
-                            ? null
-                            : Text(
-                                "${whenPosted(x['created'])} · ${activeBlood(x) ? t('View board', 'बोर्ड देखें') : t('No longer listed', 'सूची में नहीं है')}",
-                              ),
-                        onTap: x['blood'] != null
-                            ? () => Navigator.pop(ctx, 'blood')
-                            : x['ref'] == null
-                            ? null
-                            : () => Navigator.pop(ctx, x['ref']),
-                      ),
-                  ],
-                ),
-        ),
-        actions: [
-          if (shown.isNotEmpty)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, 'clear'),
-              child: Text(t('Clear history', 'इतिहास हटाएँ')),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(t('Done', 'ठीक')),
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
+  final scaffoldKey = GlobalKey<ScaffoldState>();
+  bool drawerOpen = false;
+
+  void markRead(dynamic item) {
+    if (!unread(item)) return;
     setState(() {
-      if (route == 'clear') {
-        alerts.removeWhere(shown.contains);
-      } else {
-        for (final x in shown) x['read'] = true;
-      }
+      item['read'] = true;
       recordAlerts([]);
     });
-    if (route != null && route != 'clear') await openFacility(route);
+  }
+
+  Widget notificationDrawer() {
+    final count = alerts.where(unread).length;
+    final heading = t('Village updates', 'गाँव की सूचनाएँ');
+    return Drawer(
+      semanticLabel: heading,
+      width: (MediaQuery.sizeOf(context).width * .9).clamp(0.0, 420.0),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(left: Radius.circular(24)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 8, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          heading,
+                          style: const TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            color: navy,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          count == 0
+                              ? t('All caught up', 'सभी सूचनाएँ पढ़ ली हैं')
+                              : t('$count unread', '$count अपठित'),
+                          style: TextStyle(
+                            color: count == 0 ? muted : rust,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: t('Close', 'बंद करें'),
+                    onPressed: () => scaffoldKey.currentState?.closeEndDrawer(),
+                    icon: const Icon(Icons.close_rounded, color: navy),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: alerts.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.notifications_none_rounded,
+                            color: muted,
+                            size: 40,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(t('No updates', 'कोई सूचना नहीं')),
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: EdgeInsets.zero,
+                      primary: false,
+                      itemCount: alerts.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 1, color: Color(0xffe5e9ed)),
+                      itemBuilder: (_, i) => notificationRow(alerts[i]),
+                    ),
+            ),
+            if (alerts.isNotEmpty) ...[
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    if (count > 0)
+                      TextButton(
+                        onPressed: () => setState(() {
+                          for (final item in alerts) {
+                            item['read'] = true;
+                          }
+                          recordAlerts([]);
+                        }),
+                        child: Text(t('Mark all read', 'सभी को पढ़ा मानें')),
+                      ),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        alerts.clear();
+                        recordAlerts([]);
+                      }),
+                      child: Text(
+                        t('Clear history', 'इतिहास हटाएँ'),
+                        style: const TextStyle(color: muted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget notificationRow(dynamic item) {
+    final fresh = unread(item);
+    final blood = item['blood'] != null;
+    final String? target = blood ? 'blood' : item['ref'];
+    final title = blood
+        ? t('Blood request · ', 'रक्त अनुरोध · ') + item['title']
+        : alertLabel(item);
+    return Material(
+      color: fresh ? const Color(0xfff0f3f6) : Colors.white,
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        leading: CircleAvatar(
+          radius: 19,
+          backgroundColor: blood
+              ? const Color(0xffffebe6)
+              : fresh
+              ? Colors.white
+              : const Color(0xfff0f3f6),
+          child: Icon(
+            blood ? Icons.bloodtype_outlined : Icons.assignment_outlined,
+            size: 21,
+            color: blood ? rust : navy,
+          ),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 15,
+            color: fresh ? navy : muted,
+            fontWeight: fresh ? FontWeight.w700 : FontWeight.w400,
+          ),
+        ),
+        subtitle: blood
+            ? Text(
+                "${whenPosted(item['created'])} · ${activeBlood(item) ? t('View board', 'बोर्ड देखें') : t('No longer listed', 'सूची में नहीं है')}",
+              )
+            : null,
+        trailing: fresh
+            ? IconButton(
+                tooltip: t('Unread · Mark as read', 'अपठित · पढ़ा मानें'),
+                icon: const Icon(Icons.circle, size: 10, color: rust),
+                onPressed: () => markRead(item),
+              )
+            : Icon(
+                Icons.done_rounded,
+                size: 18,
+                color: muted,
+                semanticLabel: t('Read', 'पढ़ा गया'),
+              ),
+        onTap: () {
+          markRead(item);
+          if (target == null) return;
+          scaffoldKey.currentState?.closeEndDrawer();
+          openFacility(target);
+        },
+      ),
+    );
   }
 
   @override
@@ -1107,9 +1226,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       ],
     );
     return PopScope<Object?>(
-      canPop: history.isEmpty,
+      canPop: drawerOpen || history.isEmpty,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) back();
+        if (!didPop && !drawerOpen) back();
       },
       child: _scaffold(body, wide, order, go, names, icons),
     );
@@ -1124,6 +1243,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     List<IconData> icons,
   ) {
     return Scaffold(
+      key: scaffoldKey,
+      endDrawer: admin ? null : notificationDrawer(),
+      onEndDrawerChanged: (open) => setState(() => drawerOpen = open),
       floatingActionButton: newItems && tab != 2
           ? FloatingActionButton.extended(
               onPressed: busy
@@ -1194,7 +1316,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           ),
           IconButton(
             tooltip: admin ? t('Sign out', 'लॉग आउट') : t('Updates', 'सूचनाएँ'),
-            onPressed: admin ? access : notifications,
+            onPressed: admin
+                ? access
+                : () => scaffoldKey.currentState?.openEndDrawer(),
             icon: Badge(
               isLabelVisible: alerts.any(unread) && !admin,
               child: Icon(admin ? Icons.logout : Icons.notifications_outlined),
@@ -1643,13 +1767,21 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         builder: (c) => AlertDialog(
           scrollable: true,
           title: Text(t('Public preview', 'सार्वजनिक पूर्वावलोकन')),
-          content: Text([review['publicDescription'], review['place']]
-              .whereType<String>().join('\n')),
+          content: Text(
+            [
+              review['publicDescription'],
+              review['place'],
+            ].whereType<String>().join('\n'),
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false),
-                child: Text(t('Cancel', 'रद्द करें'))),
-            FilledButton(onPressed: () => Navigator.pop(c, true),
-                child: Text(t('Publish', 'प्रकाशित करें'))),
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(t('Cancel', 'रद्द करें')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(t('Publish', 'प्रकाशित करें')),
+            ),
           ],
         ),
       );
