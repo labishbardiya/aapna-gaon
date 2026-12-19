@@ -2,7 +2,7 @@
 import {createInterface} from 'node:readline';
 
 const count = v => Number.isSafeInteger(v) && v >= 0;
-export async function evaluate(lines, target) {
+export async function evaluate(lines, target, now = Date.now()) {
   if (!['pilot', 'staging'].includes(target)) throw Error('Invalid target');
   let sessions = 0, errors = 0, ticks = 0, failures = 0, overdue = 0;
   let api;
@@ -13,6 +13,8 @@ export async function evaluate(lines, target) {
       sessions++;
       if (row.result === 'error') errors++;
     } else if (row.metric === 'gaon_recovery' && [row.failures,row.outstanding,row.overdue].every(count)) {
+      if (!count(row.observedAt) || row.observedAt > now) throw Error("Invalid heartbeat time");
+      if (now - row.observedAt >= 600000) continue;
       ticks++;
       failures = Math.max(failures,row.failures);
       overdue = Math.max(overdue,row.overdue);

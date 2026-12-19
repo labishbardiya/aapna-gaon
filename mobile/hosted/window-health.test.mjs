@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {evaluate} from './ops/window-health.mjs';
 
 const api = {requests:100, failures:1, p95ms:1500};
-const tick = {metric:'gaon_recovery', failures:0, outstanding:1, overdue:180};
+const tick = {observedAt:Date.now(),metric:'gaon_recovery', failures:0, outstanding:1, overdue:180};
 const read = (...rows) => evaluate(rows.map(row=>JSON.stringify({target:'staging', ...row})), 'staging');
 test('distinguish missing heartbeat, no session reports, and healthy thresholds', async()=>{
   const report = await read(api,tick);
@@ -20,4 +20,15 @@ test('synthetic failures return only aggregate values',async()=>{
   assert.deepEqual(report.alerts,['api_latency','api_errors','delivery','flutter_errors']);
   assert.equal(report.clearPercent,0);
   assert.ok(!JSON.stringify(report).includes('fictional'));
+});
+
+test('stale recovery logs cannot hide an outage or prolong an old failure',async()=>{
+  const now=1000000;
+  const check=(...events)=>evaluate([api,...events].map(row=>
+    JSON.stringify({target:'staging',...row})), 'staging',now);
+  const old={...tick,observedAt:now-600000,failures:1};
+  assert.deepEqual((await check(old)).alerts,['missing_heartbeat']);
+  assert.deepEqual((await check(old,{...tick,observedAt:now-599999})).alerts,[]);
+  for (const observedAt of [undefined,now+1,'bad'])
+    await assert.rejects(check({...tick,observedAt}));
 });

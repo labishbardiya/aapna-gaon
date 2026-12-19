@@ -45,8 +45,10 @@ Pipe JSON lines to `node mobile/hosted/ops/window-health.mjs staging` or use
 `pilot` for the separate pilot stream. Supply exactly one api-health summary
 for the last five minutes, every gaon_recovery counter in the last ten minutes
 and previous_flutter_session counters for the last day. The trusted collector
-must select these time ranges and add the matching target field to each metric
-from the source project. Never pipe raw logs. This check cannot detect replay
+must select these time ranges and verify the timer target. Preserve observedAt (Unix milliseconds).
+Add the matching target field to session metrics
+from the source project. Never pipe raw logs. Deploy the updated timer first and allow ten minutes for old records to expire.
+Stale heartbeats are ignored. This check cannot detect replay within the window
 or a truncated source export. Use only with the independent Azure timer.
 
 Exit 1 indicates an alert, 2 indicates invalid inputs. Route both to the
