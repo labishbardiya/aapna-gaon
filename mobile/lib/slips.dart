@@ -250,21 +250,6 @@ class _VoterSlips extends State<VoterSlips> {
     super.dispose();
   }
 
-  Future<void> export(String method) async {
-    try {
-      final box =
-          boundary.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      final image = await box.toImage(pixelRatio: 2);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      if (bytes != null)
-        await device.invokeMethod(method, bytes.buffer.asUint8List());
-    } catch (_) {
-      if (mounted)
-        message(context, t('Export unavailable', 'निर्यात उपलब्ध नहीं'));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final q = HindiSearchKey(query.text);
@@ -309,6 +294,17 @@ class _VoterSlips extends State<VoterSlips> {
           ],
         ),
         if (person == null) ...[
+          FilledButton.icon(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const RollLookup(),
+            ),
+            icon: const Icon(Icons.search),
+            label: Text(
+              t('Search 2026 voter roll', '2026 मतदाता सूची में खोजें'),
+            ),
+          ),
+          const SizedBox(height: 12),
           Text(
             notice,
             style: const TextStyle(color: rust, fontWeight: FontWeight.bold),
@@ -605,7 +601,7 @@ class _VoterSlips extends State<VoterSlips> {
                 ('printImage', Icons.print, t('Print', 'प्रिंट')),
               ])
                 TextButton.icon(
-                  onPressed: () => export(item.$1),
+                  onPressed: () => exportSlip(context, boundary, item.$1),
                   icon: Icon(item.$2),
                   label: Text(item.$3),
                 ),
@@ -614,5 +610,24 @@ class _VoterSlips extends State<VoterSlips> {
         ],
       ],
     );
+  }
+}
+
+Future<void> exportSlip(
+  BuildContext context,
+  GlobalKey boundary,
+  String method,
+) async {
+  try {
+    final box =
+        boundary.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final image = await box.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (bytes != null)
+      await device.invokeMethod(method, bytes.buffer.asUint8List());
+  } catch (_) {
+    if (context.mounted)
+      message(context, t('Export unavailable', 'निर्यात उपलब्ध नहीं'));
   }
 }

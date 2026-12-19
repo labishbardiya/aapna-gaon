@@ -1,3 +1,4 @@
+import {electoral} from './electoral.mjs';
 import {verifyDatabase} from '../hosted/backend/isolation.mjs';
 import {imageBytes} from './images.mjs';
 import { exchange, offerActivity } from './offers.mjs';
@@ -56,6 +57,7 @@ async function execute(db, b, key, user, network, durable) {
     case 'boardImage':
     case 'inspectImage':
       return community(db, b, key, user, network, durable);
+    case 'electoral': return electoral(db,b,key,network);
     case 'localities':
       return {
         items: (
@@ -236,7 +238,7 @@ const citizenActions = new Set([
   'boardImage',
   'submitEntry',
   'withdrawEntry',
-  'localities',
+  'localities','electoral',
   'before',
   'summary',
   'file',
@@ -281,7 +283,7 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match) {
     ? await sessions.admin(pool, req.headers.authorization)
     : null;
   let network;
-  if (['file', 'support', 'submitEntry', 'offerBlood'].includes(b.action)) {
+  if (['file', 'support', 'submitEntry', 'offerBlood','electoral'].includes(b.action)) {
     if (gateway) {
       network = req.headers['x-gaon-network'];
       if (typeof network !== 'string' || !/^[0-9a-f]{64}$/.test(network)) {

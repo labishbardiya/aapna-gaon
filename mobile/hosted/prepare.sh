@@ -13,7 +13,7 @@ sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190003_public
 cp -R "$root/mobile/hosted/backend/." .
 echo "Aapna Gaon mobile pilot" > public/index.html
 node -e 'const {pg,sharp,zod}=require(process.argv[1]).dependencies;require("fs").writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{pg,sharp,zod,"@vercel/functions":"4.0.3","@aws-sdk/client-s3":require(process.argv[1]).dependencies["@aws-sdk/client-s3"],"@supabase/storage-js":require(process.argv[1]).dependencies["@supabase/storage-js"]}}))' "$root/package.json"
-for f in main issues auth match community images offers outbox public-limits report-categories; do sed -e 's/mysociety\./gaon_trial_01./g' -e 's/max: 6,/max: 2,/' "$root/mobile/server/$f.mjs" >mobile/server/$f.mjs; done
+for f in main issues auth match electoral community images offers outbox public-limits report-categories; do sed -e 's/mysociety\./gaon_trial_01./g' -e 's/max: 6,/max: 2,/' "$root/mobile/server/$f.mjs" >mobile/server/$f.mjs; done
 for migration in "$root"/supabase/migrations/*.sql; do
   cat "$migration"
   echo
@@ -27,3 +27,4 @@ sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190002_alert_
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190004_blood_offers.sql" >offers.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190005_admin_audit.sql" >audit.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190006_private_images.sql" >images.sql
+sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200001_electoral.sql" >electoral.sql
