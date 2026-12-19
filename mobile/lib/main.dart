@@ -873,11 +873,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             Expanded(
               child: alerts.isEmpty
                   ? Center(
-                      child: Icon(
-                        Icons.notifications_none_rounded,
-                        color: const Color(0xffb8c2ca),
-                        size: 40,
-                        semanticLabel: t('No notifications', 'कोई सूचना नहीं'),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.notifications_none_rounded, color: muted, size: 40),
+                            const SizedBox(height: 12),
+                            Text(t('No notifications', 'कोई सूचना नहीं'),
+                                textAlign: TextAlign.center),
+                          ],
+                        ),
                       ),
                     )
                   : ListView.separated(
