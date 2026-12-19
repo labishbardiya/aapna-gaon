@@ -16,6 +16,16 @@ test('Hindi and Hinglish match English without forcing a duplicate', () => {
     assert.deepEqual(rank(t, list), [list[0]]);
   assert.deepEqual(rank('Streetlight near market', list), []);
 });
+test('matching uses the public landmark across languages and ignores private locations',()=>{
+  const school={description:'Water pipeline broken near school',place:'School gate'};
+  const temple={description:'No water supply near temple',landmark:'School gate'};
+  for(const query of ['water supply near school','स्कूल के पास पानी सप्लाई','skool pani supply']){
+    assert.equal(rank(query,[temple,school])[0],school);
+    assert.equal(rank(query,[temple,school],true)[0],school);
+  }
+  assert.equal(rank('mandir pani supply',[school,temple])[0],temple);
+  assert.deepEqual(rank('school gate',[temple]),[]);
+});
 test('phone installation, admin, feed, merge, closure and village services', async (t) => {
   const url = new URL(process.env.DATABASE_URL);
   assert.ok(
