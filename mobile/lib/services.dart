@@ -1,5 +1,40 @@
 part of 'main.dart';
 
+const wardMapIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+Future<void> showWardMap(BuildContext context, int ward) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text('${t('Ward', 'वार्ड')} $ward'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            'assets/ward-maps/ward-$ward.jpg',
+            fit: BoxFit.contain,
+            semanticLabel:
+                '${t('Hand-drawn map', 'हाथ से बनाया गया नक्शा')} · ${t('Ward', 'वार्ड')} $ward',
+          ),
+          const SizedBox(height: 12),
+          Text(
+            t(
+              'Hand-drawn ward map from the 2026 Rajasthan Panchayat electoral-roll booklet. It is not a surveyed or GPS boundary.',
+              'राजस्थान पंचायत की 2026 मतदाता सूची में दिया गया हाथ से बना वार्ड नक्शा। यह सर्वेक्षित या GPS सीमा नहीं है।',
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(t('Close', 'बंद करें')),
+      ),
+    ],
+  ),
+);
+
 Future<RowData?> fields(
   BuildContext context,
   String title,
@@ -549,6 +584,28 @@ class _Services extends State<Services> {
                 leading: const Icon(Icons.location_on_outlined),
                 title: Text(village(w['name'])),
               ),
+          if (k == 'area') ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 20, 8, 6),
+              child: Text(
+                t('Official ward maps', 'आधिकारिक वार्ड नक्शे'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                ),
+              ),
+            ),
+            for (final ward in wardMapIds)
+              ListTile(
+                leading: const Icon(Icons.map_outlined),
+                title: Text('${t('Ward', 'वार्ड')} $ward'),
+                subtitle: Text(
+                  t('View hand-drawn map', 'हाथ से बना नक्शा देखें'),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showWardMap(context, ward),
+              ),
+          ],
           if (failedAppend != null)
             ListTile(
               contentPadding: EdgeInsets.zero,

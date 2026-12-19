@@ -10,6 +10,8 @@ dependencies:
   material_ui: ^1.14.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/ward-maps/
 
 dev_dependencies:
   flutter_test:
