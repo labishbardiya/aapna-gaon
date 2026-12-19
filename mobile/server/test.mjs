@@ -317,6 +317,42 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(first, 'withdrawEntry', {...accepted, state:'closed'});
   const neighbor = await call(second, 'submitEntry', {...third, submissionKey:randomUUID()});
   await call(second, 'withdrawEntry', {...neighbor, state:'closed'});
+  // Run the exact candidate query and capture a small, data-free plan summary.
+  const bulk = new Client({connectionString:process.env.DATABASE_URL});
+  await bulk.connect();
+  try {
+    await bulk.query('begin');
+    await bulk.query(`insert into mysociety.reports
+      (ticket_code,receipt_token_hash,ward_id,category,landmark,description,visibility,created_at)
+      select 'MS-'||lpad(i::text,18,'0'),lpad(i::text,64,'0'),1,'water','Hidden',
+        case when i=1 then 'Orchid cistern' else 'Ordinary fixture' end,
+        'APPROVED',now()-i*interval '1 minute' from generate_series(1,3105) i`);
+    await bulk.query('analyze mysociety.reports');
+    const {feed} = await import('./issues.mjs');
+    for (const args of [{action:'feed',search:'orchid cistern'},
+      {action:'match',text:'orchid cistern',ward:1,category:'water'}]) {
+      const measured = {query:async (sql,params)=>{
+        const start='declare report_candidates no scroll cursor for ';
+        if (sql.startsWith(start)) {
+          const plan=(await bulk.query('explain (format json) '+sql.slice(start.length),params)).rows[0]['QUERY PLAN'][0].Plan;
+          const scans = node => [node['Node Type'],...(node.Plans ?? []).flatMap(scans)];
+          console.log(args.action,'candidate plan', [...new Set(scans(plan))].join(', '));
+        }
+        return bulk.query(sql,params);
+      }};
+      const start=performance.now();
+      const result=await feed(measured,args,'app:fictional',null);
+      console.log(args.action,'3105 fixtures ms',Math.round(performance.now()-start));
+      assert.deepEqual(result.items.map(x=>x.description),['Orchid cistern']);
+    }
+    const page=await feed(bulk,{action:'feed',search:'ordinary',offset:3000},'app:fictional',null);
+    assert.equal(page.items.length,30);
+    await bulk.query("update mysociety.reports set visibility='PENDING_REVIEW' where description='Orchid cistern'");
+    assert.deepEqual((await feed(bulk,{action:'feed',search:'orchid'},'app:fictional',null)).items,[]);
+  } finally {
+    await bulk.query('rollback');
+    await bulk.end();
+  }
   await call(boss, 'logout');
   await call(boss, 'queue', {}, 401);
 });

@@ -139,8 +139,8 @@ export async function feed(db, b, key, actor) {
           .enum(['SUBMITTED', 'IN_PROGRESS', 'RESOLVED', 'late', 'photos', 'referred', 'shared'])
           .parse(b.stage)
       : null;
-  const { rows } = await db.query(
-    `select 'AG-'||r.public_number as ref, r.public_photo as before, mysociety.public_text(r.public_place) as place,
+  const query = match ? text(2000).parse(b.text) : search;
+  const sql = `select 'AG-'||r.public_number as ref, r.public_photo as before, mysociety.public_text(r.public_place) as place,
     case when $2='admin' then r.private_name end caller,case when $2='admin' then r.private_phone end callback,
     case when $2='admin' then r.share_photo end as consent,
     coalesce(r.status<>'RESOLVED' and r.due_on<(now() at time zone 'Asia/Kolkata')::date,false) late,
@@ -173,14 +173,14 @@ export async function feed(db, b, key, actor) {
       else r.visibility='APPROVED' and r.merged_into is null end
     order by case when $2='admin' then case when r.visibility='PENDING_REVIEW' then 0 when r.status='RESOLVED' then 3
       when r.due_on<current_date then 1 else 2 end end,
-      case when $5 then ${affected} end desc, r.created_at desc,r.id desc limit $6 offset $7`,
-    [
+      case when $5 then ${affected} end desc, r.created_at desc,r.id desc limit $6 offset $7`;
+  const params = [
       key,
       mode,
       filter?.ward,
       filter?.category,
       !!actor || b.popular === true,
-      match ? 500 : search ? 3000 : 30,
+      query ? null : 30,
       search ? 0 : offset,
       ward,
       stage,
@@ -191,10 +191,21 @@ export async function feed(db, b, key, actor) {
             .parse(b.ref)
         : null,
       b.exclude ? z.array(z.string().max(40)).max(10000).parse(b.exclude) : [],
-    ],
-  );
-  if (search) return { items: rank(search, rows, true).slice(offset, offset + 30) };
-  return { items: match ? rank(text(2000).parse(b.text), rows) : rows };
+    ];
+  if (!query) return {items:(await db.query(sql,params)).rows};
+
+  // The API transaction owns this cursor. One snapshot keeps ranking stable
+  // across batches. Retain only the best prefix needed by the requested page.
+  const keep = match ? 3 : offset + 30;
+  let best = [];
+  await db.query('declare report_candidates no scroll cursor for ' + sql, params);
+  for (;;) {
+    const {rows} = await db.query('fetch forward 256 from report_candidates');
+    best = rank(query, best.concat(rows), !match, keep);
+    if (rows.length < 256) break;
+  }
+  await db.query('close report_candidates');
+  return {items:best.slice(offset)};
 }
 export async function change(db, b, key, actor, network) {
   const action = b.action;
