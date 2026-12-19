@@ -1,4 +1,4 @@
-import { upstreamOrigin } from '../lib/environment.mjs';
+import { upstreamOrigin, stageAccess } from '../lib/environment.mjs';
 import { deliver, remote } from '../lib/outbox.mjs';
 import { networkTag } from '../lib/network.mjs';
 import { issueAlerts } from '../lib/activity.mjs';
@@ -7,6 +7,7 @@ import { getVercelOidcToken } from '@vercel/oidc';
 import { alertFor, send } from '../lib/blood.mjs';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private,no-store');
+  if (!stageAccess(req.headers)) return res.status(403).json({error:'Unavailable'});
   if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json'))
     return res.status(400).json({ error: 'Expected JSON' });
   const installation = req.headers['x-installation'];
@@ -37,6 +38,7 @@ export default async function handler(req, res) {
   const result = await upstream.json();
   const event = result._issueDispatch;
   delete result._issueDispatch;
+  if (process.env.GAON_TARGET === 'staging') return res.status(upstream.status).json(result);
   if (upstream.ok && event && event.action === req.body.action) {
     waitUntil((async () => {
       try {
