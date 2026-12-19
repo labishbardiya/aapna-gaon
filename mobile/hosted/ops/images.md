@@ -33,3 +33,11 @@ anonymous listing and download denial, verifies the authenticated digest,
 then removes the object and checks for a 404. Use the migration and read
 switches above only after confirming that storage and database belong to
 the same project. Keep database copies for rollback and backup recovery.
+
+Before enabling object reads, run `GAON_AUDIT_IMAGES=yes node mobile/hosted/ops/image-audit.mjs`
+from the repository root against the dedicated database and matching bucket.
+It opens a read only snapshot and downloads every referenced image. Budget for
+read traffic and run during a quiet window. Exit 1 means unfinished copies,
+pending cleanup, missing rollback data or failed integrity checks. Exit 2
+means the audit could not run. Keep reads on the database until the audit is
+clean and counts agree with the source. This does not list unreferenced objects.
