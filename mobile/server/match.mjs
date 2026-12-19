@@ -50,7 +50,7 @@ function terms(value) {
 const letters = { 'अ': 'a', 'आ': 'a', 'ा': 'a', 'इ': 'i', 'ई': 'i', 'ि': 'i', 'ी': 'i', 'उ': 'u', 'ऊ': 'u', 'ु': 'u', 'ू': 'u', 'ए': 'e', 'े': 'e', 'ऐ': 'ai', 'ै': 'ai', 'ओ': 'o', 'ो': 'o', 'औ': 'au', 'ौ': 'au', 'ृ': 'ri', 'ऋ': 'ri', 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h', 'ं': 'n', 'ँ': 'n', '्': '', '़': '', 'ड़': 'd', 'ढ़': 'dh', 'फ़': 'f', 'ज़': 'z',
 };
 const hindi = /[ऀ-ॿ]/u;
-function spelling(term) {
+export function spelling(term) {
   return term.replace(/[ऀ-ॿ]/gu, ch => letters[ch] ?? ch)
     .replaceAll('ee','i').replaceAll('oo','u').replaceAll('w','v')
     .replaceAll('ph','f').replaceAll('z','j').replaceAll('aa','a')

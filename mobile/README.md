@@ -65,3 +65,11 @@ Paste a JSON array under **Import JSON**. Example with fictional data
 ```
 
 Use only your household's verified entries from the Dhindha 2026 roll. Each entry requires all fields shown. Optional `en` provides an English spelling. Use age 18–150, sex F/M/O, ward 1–9 and positive serial numbers. The ward and serial pair must be unique. The app derives polling stations from the ward, groups family members by ward and house, and saves up to 32 slips in device secure storage. Anyone using the unlocked app can view them. Remove each slip before handing over a device. Exports and clipboard copies remain outside app control. The app does not verify identities or issue official slips.
+
+### Dhindha voter lookup
+
+Under Voter slip, open Search 2026 voter roll. Enter the full name in Hindi or Latin script, select the ward, then enter the house number as printed or choose the roll serial. Use the serial if the house is missing, nonnumeric or ambiguous. Check the printed name before saving. This is an unofficial reference for the 7 October 2026 roll. OCR and transliteration can miss or confuse names. The Rajasthan SEC link remains available for confirmation.
+
+The API uses an indexed, keyed lookup and returns a cropped name line and serial only for a unique match. Ward and polling station details come from the app. These inputs narrow the search but do not authenticate a person. The service limits lookups by installation and network. Keep saved copies private.
+
+Operators must keep source documents, extraction output and GAON_ROLL_KEY outside the repository and deployment directories. Run mobile/hosted/ops/import-roll.mjs locally with the protected database connection, matching key and private input path. The script rolls back unless passed --commit. It checks the dedicated production database identity and per-ward totals. A changed spelling algorithm or key requires reindexing. Never use production rolls for staging or tests.
