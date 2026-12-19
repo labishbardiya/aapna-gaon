@@ -29,7 +29,12 @@ void main() {
       dir.deleteSync(recursive: true);
     });
     await t.pumpWidget(MaterialApp(home: Scaffold(
-      body: Services(false, const [], () {}, openWard: (_) {}),
+      body: Services(
+        false, const [], () {},
+        onSelect: (_) {},
+        back: () {},
+        openWard: (_) {},
+      ),
     )));
     final dynamic state = t.state(find.byType(Services));
     RowData row(int id) => {'id':id, 'title':'Item $id', 'detail':'Demo', 'kind':'notice'};
