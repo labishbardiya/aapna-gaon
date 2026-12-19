@@ -61,6 +61,22 @@ void main() {
     expect(client.offsets,[0,0,0,30,30]);
     expect(state.items.map((x)=>x['id']).toList(),List.generate(31,(i)=>i));
     expect(state.busy,false);
+    await t.pump();
+    expect(find.byIcon(Icons.refresh),findsNothing);
+    final silent = state.refreshVisible();
+    await state.refreshVisible();
+    expect(client.pending.length,6);
+    client.pending[5].complete({'items':List.generate(30,(i)=>row(i+100))});
+    await t.pump();
+    expect(client.offsets.last,30);
+    client.pending[6].completeError(const SocketException('offline'));
+    await silent;
+    expect(state.items.first['id'],0);
+    expect(state.items.last['id'],30);
+    final recovered = state.refreshVisible();
+    client.pending[7].complete({'items':[row(100)]});
+    await recovered;
+    expect(state.items.single['id'],100);
     await t.pumpWidget(const SizedBox());
   });
 }

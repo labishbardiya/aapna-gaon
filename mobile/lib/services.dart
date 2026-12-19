@@ -168,7 +168,40 @@ class Services extends StatefulWidget {
   State<Services> createState() => _Services();
 }
 
+// Replace a paginated view atomically. A failed page leaves all old rows intact.
+Future<({List rows, int next, bool more, RowData first})> _pages(
+  String action,
+  RowData fields,
+  int offset,
+  int depth,
+  bool Function() current,
+) async {
+  final rows = [];
+  RowData? first;
+  bool more;
+  do {
+    final data = await api.call(action, {...fields, 'offset': offset});
+    first ??= data;
+    final page = data['items'] as List;
+    rows.addAll(page);
+    offset += page.length;
+    more = page.length == 30;
+  } while (more && offset < depth && current());
+  return (rows: rows, next: offset, more: more, first: first);
+}
+
 class _Services extends State<Services> {
+  final boardKey = GlobalKey<_Board>();
+  Future<void> refreshVisible() async {
+    final k = kind;
+    if (busy || k == null || k == 'voter') return;
+    if (k == 'blood' || k == 'lost') {
+      await boardKey.currentState?.refreshVisible();
+    } else {
+      await load(k, background: true);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -215,7 +248,11 @@ class _Services extends State<Services> {
     });
   }
 
-  Future<void> load(String k, {bool append = false}) async {
+  Future<void> load(
+    String k, {
+    bool append = false,
+    bool background = false,
+  }) async {
     if (append && (busy || !more || kind != k)) return;
     final request = ++requestId;
     final offset = append ? nextOffset : 0;
@@ -233,23 +270,29 @@ class _Services extends State<Services> {
     if (separate) return;
     bool current() => mounted && request == requestId && kind == k;
     try {
-      final res = await api.call('village', {'kind': k, 'offset': offset});
+      final res = await _pages(
+        'village',
+        {'kind': k},
+        offset,
+        nextOffset,
+        current,
+      );
       if (!current()) return;
       final wards = k == 'area' ? (await api.call('localities'))['items'] : [];
       if (!current()) return;
-      final page = res['items'] as List;
+      final page = res.rows;
       final seen = <dynamic>{};
       setState(() {
         items = [
           for (final row in [if (append) ...items, ...page])
             if (seen.add(row['id'])) row,
         ];
-        nextOffset = offset + page.length;
-        more = page.length == 30;
+        nextOffset = res.next;
+        more = res.more;
         locations = wards;
       });
     } catch (e) {
-      if (current()) message(context, e);
+      if (!background && current()) message(context, e);
     } finally {
       if (current()) setState(() => busy = false);
     }
@@ -412,156 +455,156 @@ class _Services extends State<Services> {
     final back = widget.back;
     if (k == 'voter') return VoterSlips(back, key: widget.voterKey);
     if (k == 'blood' || k == 'lost')
-      return Board(k, widget.admin, back, key: ValueKey(k));
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Row(
-          children: [
-            BackButton(onPressed: back),
-            Expanded(
-              child: Text(
-                title(k),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 21,
+      return Board(k, widget.admin, back, key: boardKey);
+    return RefreshIndicator(
+      onRefresh: () => load(k),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              BackButton(onPressed: back),
+              Expanded(
+                child: Text(
+                  title(k),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 21,
+                  ),
                 ),
               ),
-            ),
-            IconButton(
-              onPressed: busy ? null : () => load(k),
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        if (k == 'notice')
-          Text(
-            t(
-              'Village news, water supply and electricity updates',
-              'गाँव की खबरें, जल आपूर्ति और बिजली की सूचनाएँ',
-            ),
+            ],
           ),
-        if (widget.admin)
-          FilledButton(
-            onPressed: () => edit(k),
-            child: Text(t('Publish', 'प्रकाशित करें')),
-          ),
-        if (k == 'contact')
-          for (final line in [
-            ('112', t('Emergency', 'आपातकालीन सहायता')),
-            ('108', t('Emergency services', 'आपातकालीन सेवाएँ')),
-            ('102', t('Ambulance', 'एम्बुलेंस')),
-            ('100', t('Police', 'पुलिस')),
-            ('101', t('Fire brigade', 'दमकल')),
-            ('1098', t('Child helpline', 'बाल सहायता')),
-            ('1090', t('Women & senior citizens', 'महिला और वरिष्ठ नागरिक')),
-            ('181', t('Rajasthan Sampark', 'राजस्थान संपर्क')),
-            ('1962', t('Mobile veterinary unit', 'चल पशु चिकित्सा सेवा')),
-          ])
+          if (k == 'notice')
+            Text(
+              t(
+                'Village news, water supply and electricity updates',
+                'गाँव की खबरें, जल आपूर्ति और बिजली की सूचनाएँ',
+              ),
+            ),
+          if (widget.admin)
+            FilledButton(
+              onPressed: () => edit(k),
+              child: Text(t('Publish', 'प्रकाशित करें')),
+            ),
+          if (k == 'contact')
+            for (final line in [
+              ('112', t('Emergency', 'आपातकालीन सहायता')),
+              ('108', t('Emergency services', 'आपातकालीन सेवाएँ')),
+              ('102', t('Ambulance', 'एम्बुलेंस')),
+              ('100', t('Police', 'पुलिस')),
+              ('101', t('Fire brigade', 'दमकल')),
+              ('1098', t('Child helpline', 'बाल सहायता')),
+              ('1090', t('Women & senior citizens', 'महिला और वरिष्ठ नागरिक')),
+              ('181', t('Rajasthan Sampark', 'राजस्थान संपर्क')),
+              ('1962', t('Mobile veterinary unit', 'चल पशु चिकित्सा सेवा')),
+            ])
+              Card(
+                color: Colors.white,
+                child: ListTile(
+                  leading: const Icon(Icons.phone_outlined, color: rust),
+                  title: Text(line.$2),
+                  trailing: Text(
+                    line.$1,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onTap: () async {
+                    try {
+                      await device.invokeMethod('dial', line.$1);
+                    } catch (_) {
+                      if (context.mounted)
+                        message(
+                          context,
+                          t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
+                        );
+                    }
+                  },
+                ),
+              ),
+          if (k == 'area')
+            for (final w in locations)
+              ListTile(
+                subtitle: Text(
+                  '${w["total"]} ${t("reports", "शिकायतें")} · ${w["pending"]} ${t("pending", "बाक़ी")}',
+                ),
+                onTap: widget.admin ? null : () => widget.openWard(w["id"]),
+                trailing: widget.admin ? null : const Icon(Icons.chevron_right),
+                leading: const Icon(Icons.location_on_outlined),
+                title: Text(village(w['name'])),
+              ),
+          if (busy && items.isEmpty)
+            const LinearProgressIndicator()
+          else if (items.isEmpty && k != "contact" && k != "area")
+            Padding(
+              padding: const EdgeInsets.all(30),
+              child: Text(
+                t('No entries yet', 'अभी कोई जानकारी नहीं'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          for (final x in items)
             Card(
               color: Colors.white,
-              child: ListTile(
-                leading: const Icon(Icons.phone_outlined, color: rust),
-                title: Text(line.$2),
-                trailing: Text(
-                  line.$1,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+              elevation: 0,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      x['title'] ?? x['kind'],
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                    if (k == 'contact')
+                      TextButton.icon(
+                        icon: const Icon(Icons.call),
+                        label: Text(x['detail']),
+                        onPressed: () async {
+                          try {
+                            await device.invokeMethod('dial', x['detail']);
+                          } catch (_) {
+                            if (context.mounted)
+                              message(
+                                context,
+                                t('Dialer unavailable', 'कॉल उपलब्ध नहीं'),
+                              );
+                          }
+                        },
+                      )
+                    else
+                      SelectableText(x['detail']),
+                    if (x['date'] != null) Text(x['date']),
+                    if (widget.admin && k == 'notice')
+                      Wrap(
+                        children: [
+                          TextButton(
+                            onPressed: () => edit(k, post: x),
+                            child: Text(t('Edit', 'बदलें')),
+                          ),
+                          TextButton(
+                            onPressed: () => edit(k, post: x, withdraw: true),
+                            child: Text(t('Withdraw', 'हटाएँ')),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
-                onTap: () async {
-                  try {
-                    await device.invokeMethod('dial', line.$1);
-                  } catch (_) {
-                    if (context.mounted)
-                      message(
-                        context,
-                        t('Dialer unavailable', 'डायलर उपलब्ध नहीं'),
-                      );
-                  }
-                },
               ),
             ),
-        if (k == 'area')
-          for (final w in locations)
-            ListTile(
-              subtitle: Text(
-                '${w["total"]} ${t("reports", "शिकायतें")} · ${w["pending"]} ${t("pending", "बाक़ी")}',
-              ),
-              onTap: widget.admin ? null : () => widget.openWard(w["id"]),
-              trailing: widget.admin ? null : const Icon(Icons.chevron_right),
-              leading: const Icon(Icons.location_on_outlined),
-              title: Text(village(w['name'])),
+          if (more && !busy)
+            TextButton(
+              onPressed: () => load(k, append: true),
+              child: Text(t('More', 'और')),
             ),
-        if (busy)
-          const LinearProgressIndicator()
-        else if (items.isEmpty && k != "contact" && k != "area")
-          Padding(
-            padding: const EdgeInsets.all(30),
-            child: Text(
-              t('No entries yet', 'अभी कोई जानकारी नहीं'),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        for (final x in items)
-          Card(
-            color: Colors.white,
-            elevation: 0,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    x['title'] ?? x['kind'],
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                  if (k == 'contact')
-                    TextButton.icon(
-                      icon: const Icon(Icons.call),
-                      label: Text(x['detail']),
-                      onPressed: () async {
-                        try {
-                          await device.invokeMethod('dial', x['detail']);
-                        } catch (_) {
-                          if (context.mounted)
-                            message(
-                              context,
-                              t('Dialer unavailable', 'कॉल उपलब्ध नहीं'),
-                            );
-                        }
-                      },
-                    )
-                  else
-                    SelectableText(x['detail']),
-                  if (x['date'] != null) Text(x['date']),
-                  if (widget.admin && k == 'notice')
-                    Wrap(
-                      children: [
-                        TextButton(
-                          onPressed: () => edit(k, post: x),
-                          child: Text(t('Edit', 'बदलें')),
-                        ),
-                        TextButton(
-                          onPressed: () => edit(k, post: x, withdraw: true),
-                          child: Text(t('Withdraw', 'हटाएँ')),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-        if (more && !busy)
-          TextButton(
-            onPressed: () => load(k, append: true),
-            child: Text(t('More', 'और')),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -288,7 +289,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if (call.method == 'launchRoute') await openDestination(call.arguments);
     });
     init();
-    timer = Timer.periodic(const Duration(seconds: 60), (_) => refreshOnline());
+    timer = Timer.periodic(
+      Duration(seconds: 51 + Random().nextInt(10)),
+      (_) => refreshOnline(),
+    );
     checkRelease();
   }
 
@@ -413,11 +417,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       configurePush();
       checkRelease();
       if (!initialized) await fetchInfo();
-      if (mounted &&
-          !busy &&
-          tab != 2 &&
-          ModalRoute.of(context)?.isCurrent == true)
-        await load(background: true);
+      if (mounted && !busy && ModalRoute.of(context)?.isCurrent == true) {
+        if (tab == 2) {
+          await visit.serviceKey.currentState?.refreshVisible();
+        } else {
+          await load(background: true);
+        }
+      }
       await checkUpdates();
     } finally {
       refreshing = false;
@@ -1004,6 +1010,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   child: Services(
                     admin,
                     access,
+                    key: entry.serviceKey,
                     initial: entry.section,
                     onSelect: service,
                     back: back,
@@ -1253,7 +1260,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       if (mounted && !failed && scroll.hasClients)
                         scroll.jumpTo(0);
                     },
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.arrow_upward),
               label: Text(t('Show updates', 'नई जानकारी देखें')),
             )
           : null,
