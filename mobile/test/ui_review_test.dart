@@ -154,4 +154,41 @@ void main() {
     expect(Localizations.localeOf(tester.element(find.byType(Home))).languageCode, 'hi');
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('service failure remains visible until a successful retry', (tester) async {
+    client.offline = true;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: Services(false, () {}, initial: 'notice', onSelect: (_) {}, back: () {}, openWard: (_) {}),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('No entries yet'), findsNothing);
+    expect(find.text('Could not load this service.'), findsOneWidget);
+    client.offline = false;
+    await tap(tester, 'Retry');
+    expect(find.text('No entries yet'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
+
+  for (final hindi in [true, false]) {
+    testWidgets('large text shortcuts and feed at 320dp Hindi=$hindi', (tester) async {
+      tester.view.physicalSize = const Size(320, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      client.count = 2;
+      hi = hindi;
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: const Home(),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceIcon), findsNWidgets(5));
+      expect(find.text('Report 2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
 }

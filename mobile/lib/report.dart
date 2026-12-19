@@ -513,7 +513,7 @@ class _Report extends State<Report> {
                                   'मेरी भी यही समस्या है',
                                 ),
                               ),
-                            )
+                            ),
                           if (x['ref'] != null) SelectableText(x['ref']),
                         ],
                       ),
