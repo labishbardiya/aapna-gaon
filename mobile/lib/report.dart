@@ -188,7 +188,8 @@ class _Report extends State<Report> {
     Navigator.pop(context);
   }
 
-  Future<void> send([String? ticket]) async {
+  Future<void> send([RowData? match]) async {
+    final String? ticket = match?['ticket'];
     if (busy) return;
     if (ticket == null &&
         callback.trim().isNotEmpty &&
@@ -316,7 +317,7 @@ class _Report extends State<Report> {
                 : t('Support recorded', 'समर्थन दर्ज हुआ'),
           ),
           content: SelectableText(
-            '${ticket ?? result["ref"] ?? result["ticket"]}\n\n${t("Register → My issues on this device. A public link is available after approval.", "इसी फ़ोन पर रजिस्टर → मेरी रिपोर्ट में देखें। मंज़ूरी के बाद लिंक साझा कर सकते हैं।")}',
+            '${match?['ref'] ?? result['ref'] ?? ''}\n\n${t("See My issues on this device. A public link is available after approval.", "इसी फ़ोन पर मेरी रिपोर्ट में देखें। मंज़ूरी के बाद लिंक साझा कर सकते हैं।")}',
           ),
           actions: [
             TextButton(
@@ -473,7 +474,7 @@ class _Report extends State<Report> {
                               x['mine'] != true &&
                               x['supported'] != true)
                             FilledButton.tonal(
-                              onPressed: () => send(x['ticket']),
+                              onPressed: () => send(x),
                               child: Text(
                                 t(
                                   'I have the same issue',
@@ -481,8 +482,7 @@ class _Report extends State<Report> {
                                 ),
                               ),
                             )
-                          else
-                            SelectableText(x['ticket']),
+                          if (x['ref'] != null) SelectableText(x['ref']),
                         ],
                       ),
                     ),
