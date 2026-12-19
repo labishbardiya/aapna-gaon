@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -18,9 +19,13 @@ class LocalClient extends Client {
   RowData lastFeed = {};
   bool offline = false;
   int count = 0;
+  Completer<RowData>? pendingQueue;
+  @override
+  Future<void> logout() async => endSession(admin);
   @override
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     calls.add(action);
+    if (action == 'queue' && pendingQueue != null) return pendingQueue!.future;
     if (offline) throw const SocketException('offline');
     if (action == 'init')
       return {
@@ -77,6 +82,37 @@ void main() {
     'ward': 1,
     'key': 'saved-key',
   };
+  testWidgets('expiry purges privileged routes and rejects late queue responses', (t) async {
+    client.admin = 'first';
+    await home(t);
+    final dynamic state = t.state(find.byType(Home));
+    client.pendingQueue = Completer<RowData>();
+    final pending = state.load(background: true);
+    showDialog<void>(
+      context: t.element(find.byType(Home)),
+      builder: (_) => const AlertDialog(title: Text('Staff only')),
+    );
+    await t.pump();
+    client.endSession('first');
+    client.pendingQueue!.complete({'items': [{'description': 'Staff only'}]});
+    await pending;
+    await t.pumpAndSettle();
+    expect(state.items, isEmpty);
+    expect(find.text('Staff only'), findsNothing);
+    expect(find.byIcon(Icons.logout), findsNothing);
+    expect(client.calls, contains('feed'));
+    client.pendingQueue = null;
+    client.admin = 'second';
+    state.navigate(0);
+    await t.pumpAndSettle();
+    client.endSession('first');
+    expect(client.admin, 'second');
+    await t.tap(find.byIcon(Icons.logout));
+    await t.pumpAndSettle();
+    expect(client.admin, isNull);
+    expect(find.byIcon(Icons.logout), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
   test('personal, legacy and assisted drafts survive independently without callback data', () {
     client.save('draft', example);
     final slot = 'draft-${uuid()}';
