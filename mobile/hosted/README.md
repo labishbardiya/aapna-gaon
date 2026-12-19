@@ -181,3 +181,15 @@ Use separate staff credentials, viewer keys, object storage and push projects.
 The pilot app still uses a fixed gateway and Firebase project. New villages
 need their own app configuration, gateway allowlist and sender identity before
 onboarding. Never accept a tenant selector or storage origin from a request.
+
+### Staging smoke test
+
+Use the isolated staging gateway only. Configure its own GAON_TEST_SECRET
+(random 32 bytes in hex) and GAON_TARGET=staging. It rejects requests without
+the test header, strips internal dispatch metadata and skips live pushes.
+The staging API requires a separate GAON_GATEWAY_SECRET shared only with
+that gateway. Never put these credentials in an APK. Run
+`node hosted/ops/stage-smoke.mjs /private/test-key /private/stage-owner`
+from mobile. The test uses synthetic contacts, verifies both directions of
+the exchange, withdraws the request and signs out. The dedicated Neon test
+database does not validate Supabase Storage, Vault, pg_net or cron.
