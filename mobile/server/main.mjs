@@ -34,7 +34,7 @@ const protectedActions = new Set([
   'editNotice',
   'withdrawNotice',
 ]);
-async function execute(db, b, key, user) {
+async function execute(db, b, key, user, network) {
   switch (b.action) {
     case 'board':
     case 'boardAdmin':
@@ -43,7 +43,7 @@ async function execute(db, b, key, user) {
     case 'withdrawEntry':
     case 'boardImage':
     case 'inspectImage':
-      return community(db, b, key, user);
+      return community(db, b, key, user, network);
     case 'localities':
       return {
         items: (
@@ -58,7 +58,7 @@ async function execute(db, b, key, user) {
       };
     case 'file':
     case 'assist':
-      return file(db, b, key, user);
+      return file(db, b, key, user, network);
     case 'feed': {
       const result = await feed(db, b, key, user);
       if (b.mine === true && b.activity === true) result.activity = await followed(db, key);
@@ -199,7 +199,7 @@ async function execute(db, b, key, user) {
       check(false, 'Service retired', 404);
       break;
     default:
-      return change(db, b, key, user);
+      return change(db, b, key, user, network);
   }
 }
 const citizenActions = new Set([
@@ -223,7 +223,7 @@ const citizenActions = new Set([
   'reopen',
 ]);
 const updates = new Set(['approve','reject','start','refer','update','resolve','confirm','reopen','merge']);
-async function handle(req, citizenOnly, sessions, dispatch) {
+async function handle(req, citizenOnly, sessions, dispatch, gateway) {
   check(req.method === 'POST' && req.url === '/v1', 'Unknown route', 404);
   check(req.headers['content-type']?.startsWith('application/json'), 'Expected JSON');
   const chunks = [];
@@ -251,10 +251,22 @@ async function handle(req, citizenOnly, sessions, dispatch) {
   const user = protectedActions.has(b.action)
     ? await sessions.admin(pool, req.headers.authorization)
     : null;
+  let network;
+  if (['file', 'support', 'submitEntry'].includes(b.action)) {
+    if (gateway) {
+      network = req.headers['x-gaon-network'];
+      if (typeof network !== 'string' || !/^[0-9a-f]{64}$/.test(network)) {
+        console.error('Missing gateway network scope');
+        check(false, 'Please retry shortly', 503);
+      }
+    } else {
+      network = fingerprint('peer:' + req.socket.remoteAddress);
+    }
+  }
   const db = await pool.connect();
   try {
     await db.query('begin');
-    const data = await execute(db, b, key, user);
+    const data = await execute(db, b, key, user, network);
     if (b.action === 'file' || b.action === 'assist' || b.action === 'support')
       data.issueTopic = issueTopic(b.action === 'support' ? b.ticket : data.ticket);
     if (dispatch && req.headers['x-issue-dispatch'] === 'v1' && updates.has(b.action))
@@ -268,12 +280,12 @@ async function handle(req, citizenOnly, sessions, dispatch) {
     db.release();
   }
 }
-export function server({ citizenOnly = false, dispatch = false, sessions = { login, admin } } = {}) {
+export function server({ citizenOnly = false, gateway = false, dispatch = false, sessions = { login, admin } } = {}) {
   return createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'private, no-store');
     try {
-      res.end(JSON.stringify(await handle(req, citizenOnly, sessions, dispatch)));
+      res.end(JSON.stringify(await handle(req, citizenOnly, sessions, dispatch, gateway)));
     } catch (e) {
       const invalid =
         e instanceof z.ZodError ||

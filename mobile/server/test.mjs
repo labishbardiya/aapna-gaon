@@ -304,6 +304,19 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(boss,'resolve',{...routeItem,version:5,photo,publish:true,note:'Done'});
   assert.equal((await call(first,'feed',{stage:'referred'})).items.length,0);
   assert.equal((await call(first,'feed',{ref:routeItem.ref})).items[0].department,'Water office');
+  // Disposable local API only. Two earlier requests used this installation.
+  const third = {...submission, submissionKey: randomUUID()};
+  const accepted = await call(first, 'submitEntry', third);
+  const denied = await call(first, 'submitEntry', {...third, submissionKey: randomUUID()}, 429);
+  const mockDispatch = [];
+  const candidate = alertFor({...third, action:'submitEntry'}, 429, denied);
+  if (candidate) mockDispatch.push(candidate);
+  assert.deepEqual(mockDispatch, []);
+  assert.equal((await call(first, 'submitEntry', third)).replayed, true);
+  assert.deepEqual((await call(second, 'feed')).bloodRequests.map(x=>x.id), [accepted.id]);
+  await call(first, 'withdrawEntry', {...accepted, state:'closed'});
+  const neighbor = await call(second, 'submitEntry', {...third, submissionKey:randomUUID()});
+  await call(second, 'withdrawEntry', {...neighbor, state:'closed'});
   await call(boss, 'logout');
   await call(boss, 'queue', {}, 401);
 });

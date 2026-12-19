@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { check, limit, fingerprint } from './auth.mjs';
+import { publicLimit } from './public-limits.mjs';
 import { photo } from './issues.mjs';
 export const bloodExpiry = "created_at + interval '24 hours'";
 const group = z.enum(['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']);
 const field = (n) => z.string().trim().min(1).max(n);
 const types = z.enum(['lost', 'found', 'need', 'donor']);
-export async function community(db, b, key, admin) {
+export async function community(db, b, key, admin, network) {
   const table = 'mysociety.community_board';
   if (b.action === 'submitEntry') {
     const kind = types.parse(b.kind);
@@ -38,6 +39,7 @@ export async function community(db, b, key, admin) {
       }
     }
     await limit(db, 'community:' + key, 10, 86400);
+    await publicLimit(db, limit, kind === 'need' ? 'need' : 'board', network, key);
     const image = publicItem ? await photo(b.photo) : null;
     const { rows } = await db.query(
       `insert into ${table}(owner_key,kind,title,place,detail,person,phone,image,state)
