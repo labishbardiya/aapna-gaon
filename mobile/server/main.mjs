@@ -17,6 +17,7 @@ pool.on('error', () => console.error('Idle database connection lost'));
 const text = (n) => z.string().trim().min(1).max(n);
 const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area']);
 const protectedActions = new Set([
+  'adminHistory',
   'queue',
   'refer',
   'boardAdmin',
@@ -116,6 +117,7 @@ async function execute(db, b, key, user, network) {
           : image.image;
       return { image: bytes.toString('base64') };
     }
+    case 'adminHistory':
     case 'history':
       return {
         items: (
@@ -123,8 +125,9 @@ async function execute(db, b, key, user, network) {
             `select event_type as event, e.created_at created,
       case when event_type in ('UPDATE','REFER','START','RESOLVE','REJECT') then mysociety.public_text(note) end note
       from mysociety.report_events e join mysociety.reports r on r.id=e.report_id
-      where ticket_code=$1 and (r.visibility='APPROVED' or r.owner_key=$2) order by e.id desc limit 60`,
-            [text(32).parse(b.ticket), key],
+      where ticket_code=$1 and (r.visibility='APPROVED' or r.owner_key=$2 or $3::boolean)
+      order by e.id desc limit case when $3 then null else 60 end`,
+            [text(32).parse(b.ticket), key, Boolean(user)],
           )
         ).rows,
       };

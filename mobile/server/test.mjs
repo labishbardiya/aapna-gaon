@@ -87,6 +87,12 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   assert.equal((await call(second, 'feed')).items.length, 0);
   assert.equal((await call(first, 'feed', { mine: true })).items[0].ticket, ticket);
   assert.ok((await call(boss, 'original', { ticket })).image);
+  const personal = await call(first,'history',{ticket});
+  assert.equal(personal.items[0].event,'REPORT_CREATED');
+  assert.deepEqual(await call(boss,'adminHistory',{ticket}),personal);
+  assert.deepEqual(await call(second,'history',{ticket}),{items:[]});
+  await call(second,'adminHistory',{ticket},401);
+  await call(boss,'adminHistory',{ticket},403,publicApi);
   await call(boss, 'approve', { ticket, version: 1, showPhoto: true }, 400);
   const activity = async who => (await call(who, 'feed', {mine:true,activity:true})).activity;
   assert.deepEqual(await activity(second), []);
@@ -99,6 +105,9 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(second, 'before', { ticket }, 404);
   const publicRow = (await call(second, 'feed', { stage: 'SUBMITTED', ward: 1 })).items[0];
   assert.equal(publicRow.ref, ref);
+  const publicHistory = await call(second,'history',{ticket});
+  assert.equal(publicHistory.items[0].event,'APPROVE');
+  assert.doesNotMatch(JSON.stringify(publicHistory),/Callback name|9999999999|Private house/);
   assert.deepEqual((await call(second,'feed',{exclude:[ticket]})).items,[]);
   assert.equal((await call(boss, 'queue')).items[0].callback, '9999999999');
   assert.doesNotMatch(JSON.stringify(publicRow), /Callback name|9999999999/);

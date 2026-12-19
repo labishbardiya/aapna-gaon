@@ -1423,7 +1423,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
               FutureBuilder(
-                future: api.call('history', {'ticket': ticket}),
+                future: api.call(admin ? 'adminHistory' : 'history', {
+                  'ticket': ticket,
+                }),
                 builder: (_, s) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
