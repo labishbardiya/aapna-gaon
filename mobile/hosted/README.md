@@ -1,6 +1,6 @@
 # Android upload pilot
 
-Gaon Preview 0.3.5 uses `https://aapno-gaon-mobile-pilot.vercel.app/api/v1`. The public gateway forwards JSON and the app session header to the pinned mobile endpoint. It does not forward caller URLs or cookies. The protected deployment uses the existing mysociety project's database and an isolated schema named `gaon_trial_01`. The app uses a separate receipt signing context. No reports, residents or staff were imported.
+Aapna Gaon 0.4.0 uses `https://aapno-gaon-mobile-pilot.vercel.app/api/v1`. The public gateway forwards JSON and the app session header to the pinned mobile endpoint. It does not forward caller URLs or cookies. The protected deployment uses the existing mysociety project's database and an isolated schema named `gaon_trial_01`. The app uses a separate receipt signing context. No reports, residents or staff were imported.
 
 Use synthetic data only. Reports start in review. The isolated pilot has one administrator with a reusable owner password and optional temporary codes. Ordinary deployments retain Supabase authentication. The read-only viewer shows the latest eight complaints, including photos and private landmarks, with a 30-second refresh. Only approved reports appear publicly. Do not collect real personal documents. This pilot has no automatic cleanup or production abuse controls beyond the API's built-in limits.
 
