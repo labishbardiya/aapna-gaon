@@ -424,6 +424,11 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('AG-9 · पानी · मंज़ूर हुई'), findsOneWidget);
       await tap(t, 'इतिहास हटाएँ');
+      await tap(t, 'रद्द करें');
+      expect(client.read('alerts')['items'], hasLength(2));
+      await tap(t, 'इतिहास हटाएँ');
+      await tap(t, 'हटाएँ');
+      expect(find.text('कोई सूचना नहीं'), findsOneWidget);
       expect(find.text('सूचनाएँ'), findsOneWidget);
       expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
       expect(find.text('सभी सूचनाएँ पढ़ ली हैं'), findsNothing);

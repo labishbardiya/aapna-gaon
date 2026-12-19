@@ -913,10 +913,32 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         child: Text(t('Mark all read', 'सभी को पढ़ा मानें')),
                       ),
                     TextButton(
-                      onPressed: () => setState(() {
-                        alerts.clear();
-                        recordAlerts([]);
-                      }),
+                      onPressed: () async {
+                        final snapshot = alerts.toList();
+                        final clear = await showDialog<bool>(
+                          context: context,
+                          builder: (c) => AlertDialog(
+                            scrollable: true,
+                            title: Text(t('Clear notifications?', 'सूचनाएँ हटाएँ?')),
+                            content: Text(t('This cannot be undone.', 'हटाई गई सूचनाएँ वापस नहीं आएँगी।')),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(c, false),
+                                child: Text(t('Cancel', 'रद्द करें')),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(c, true),
+                                child: Text(t('Clear', 'हटाएँ')),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (!mounted || clear != true) return;
+                        setState(() {
+                          alerts.removeWhere(snapshot.contains);
+                          recordAlerts([]);
+                        });
+                      },
                       child: Text(
                         t('Clear history', 'इतिहास हटाएँ'),
                         style: const TextStyle(color: muted),
