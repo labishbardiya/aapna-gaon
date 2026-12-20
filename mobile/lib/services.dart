@@ -260,7 +260,7 @@ class _Services extends State<Services> {
   final boardKey = GlobalKey<_Board>();
   Future<void> refreshVisible() async {
     final k = kind;
-    if (busy || k == null || k == 'voter') return;
+    if (busy || k == null || k == 'about' || k == 'voter') return;
     if (k == 'blood' || k == 'lost') {
       await boardKey.currentState?.refreshVisible();
     } else {
@@ -282,6 +282,10 @@ class _Services extends State<Services> {
   List locations = [];
   bool more = false;
   final options = {
+    'about': Icons.info_outline,
+    'queue': Icons.assignment_outlined,
+    'assist': Icons.add_circle_outline,
+    'addSlip': Icons.person_add_alt_1_outlined,
     'notice': Icons.campaign_outlined,
     'voter': Icons.how_to_vote_outlined,
     'blood': Icons.bloodtype_outlined,
@@ -293,6 +297,10 @@ class _Services extends State<Services> {
     'scheme': Icons.account_balance_outlined,
   };
   String title(String k) => switch (k) {
+    'about' => t('About Aapna Gaon', 'अपना गाँव के बारे में'),
+    'queue' => t('Review complaints', 'शिकायतों की जाँच'),
+    'assist' => t('Report for a resident', 'किसी की ओर से शिकायत'),
+    'addSlip' => t('Add slip', 'पर्ची जोड़ें'),
     'contact' => t('Important & emergency numbers', 'ज़रूरी व आपातकालीन नंबर'),
     'area' => t('Wards & localities', 'वार्ड और मोहल्ले'),
     'office' => t('Public offices & facilities', 'कार्यालय और सुविधाएँ'),
@@ -324,7 +332,7 @@ class _Services extends State<Services> {
     if (append && (busy || !more || kind != k)) return;
     final request = ++requestId;
     final offset = append ? nextOffset : 0;
-    final separate = ['lost', 'blood', 'voter'].contains(k);
+    final separate = ['lost', 'blood', 'voter', 'about'].contains(k);
     setState(() {
       if (kind != k) {
         failedAppend = null;
@@ -388,16 +396,23 @@ class _Services extends State<Services> {
             },
             initial: post == null
                 ? {}
-                : {'title': post['title'], 'detail': post['detail']},
+                : {
+                    'title': post['title'],
+                    'detail': post['detail'],
+                    if (k == 'event' && post['date'] != null)
+                      'date': post['date'],
+                  },
           );
     if (d == null || !mounted) return;
-    if (k == 'notice') {
+    if (k == 'notice' || withdraw) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(
             withdraw
-                ? t('Withdraw announcement?', 'सूचना हटाएँ?')
+                ? (k == 'notice'
+                      ? t('Withdraw announcement?', 'सूचना हटाएँ?')
+                      : t('Remove this entry?', 'यह जानकारी हटाएँ?'))
                 : t('Review announcement', 'सूचना जाँचें'),
           ),
           content: SingleChildScrollView(
@@ -431,6 +446,7 @@ class _Services extends State<Services> {
       } else {
         await api.call(withdraw ? 'withdrawNotice' : 'editNotice', {
           'id': post['id'],
+          'kind': k,
           if (!withdraw) ...d,
         });
       }
@@ -450,24 +466,50 @@ class _Services extends State<Services> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              t('Village services', 'गाँव की सेवाएँ'),
+              widget.admin
+                  ? t('Admin dashboard', 'प्रशासक डैशबोर्ड')
+                  : t('Village services', 'गाँव की सेवाएँ'),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 25),
             ),
             const SizedBox(height: 16),
-            for (final group in [
-              (
-                t('Help & contacts', 'मदद और संपर्क'),
-                ['blood', 'contact', 'lost'],
-              ),
-              (
-                t('Village life', 'गाँव की जानकारी'),
-                ['notice', 'event', 'area', 'office'],
-              ),
-              (
-                t('Services & documents', 'सेवाएँ और दस्तावेज़'),
-                ['scheme', 'voter'],
-              ),
-            ]) ...[
+            for (final group
+                in widget.admin
+                    ? [
+                        (t('Complaints', 'शिकायतें'), ['queue', 'assist']),
+                        (
+                          t('Publish & update', 'प्रकाशित करें और बदलें'),
+                          [
+                            'notice',
+                            'event',
+                            'scheme',
+                            'office',
+                            'contact',
+                            'area',
+                          ],
+                        ),
+                        (
+                          t('Community moderation', 'सामुदायिक सहायता'),
+                          ['blood', 'lost'],
+                        ),
+                        (
+                          t('Voter slips', 'मतदाता पर्ची'),
+                          ['addSlip', 'voter'],
+                        ),
+                      ]
+                    : [
+                        (
+                          t('Help & contacts', 'मदद और संपर्क'),
+                          ['blood', 'contact', 'lost'],
+                        ),
+                        (
+                          t('Village life', 'गाँव की जानकारी'),
+                          ['notice', 'event', 'area', 'office', 'about'],
+                        ),
+                        (
+                          t('Services & documents', 'सेवाएँ और दस्तावेज़'),
+                          ['scheme', 'voter'],
+                        ),
+                      ]) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 0, 10),
                 child: Text(
@@ -506,7 +548,16 @@ class _Services extends State<Services> {
                           size: 21,
                           color: muted,
                         ),
-                        onTap: () => widget.onSelect(key),
+                        onTap: () {
+                          if (widget.admin && key == 'addSlip') {
+                            showDialog<void>(
+                              context: context,
+                              builder: (_) => const AddVoterSlip(),
+                            );
+                          } else {
+                            widget.onSelect(key);
+                          }
+                        },
                       ),
                     ],
                   ],
@@ -528,6 +579,7 @@ class _Services extends State<Services> {
         ),
       );
     final back = widget.back;
+    if (k == 'about') return _About(back);
     if (k == 'voter') return RollLookup(back: back, key: widget.voterKey);
     if (k == 'blood' || k == 'lost')
       return Board(k, widget.admin, back, key: boardKey);
@@ -735,7 +787,7 @@ class _Services extends State<Services> {
                         allowOriginal: true,
                       ),
                     if (x['date'] != null) Text(x['date']),
-                    if (widget.admin && k == 'notice')
+                    if (widget.admin)
                       Wrap(
                         children: [
                           TextButton(

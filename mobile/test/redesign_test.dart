@@ -69,7 +69,7 @@ void main() {
           findsOneWidget,
         );
         await tap(tester, t('Village', 'गाँव'));
-        expect(find.byType(ServiceIcon), findsNWidgets(9));
+        expect(find.byType(ServiceIcon), findsNWidgets(10));
         expect(find.byIcon(Icons.qr_code), findsNothing);
         await tap(tester, t('Report', 'शिकायत'));
         expect(find.byType(Report), findsOneWidget);

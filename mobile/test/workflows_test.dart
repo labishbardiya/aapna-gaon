@@ -26,6 +26,7 @@ class LocalClient extends Client {
   @override
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     calls.add(action);
+    if(action=='login')return {'token':'test'};
     if (action == 'queue' && pendingQueue != null) return pendingQueue!.future;
     if (offline) throw const SocketException('offline');
     if (action == 'summary') {
@@ -217,11 +218,53 @@ void main() {
     });
   }
 
+  testWidgets('About works offline in Hindi and English and returns to Village', (t) async {
+    t.view.physicalSize = const Size(360, 760);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await home(t);
+    await tap(t,'Village');
+    client.offline=true;
+    final before=client.calls.length;
+    await tap(t,'About Aapna Gaon');
+    expect(find.text('Dhindha Gram Panchayat'),findsOneWidget);
+    expect(find.textContaining('Rajasthan Sampark'),findsWidgets);
+    await tap(t,'हिन्दी');
+    expect(find.text('ग्राम पंचायत ढींढा'),findsOneWidget);
+    expect(client.calls.length,before);
+    await back(t);
+    expect(find.text('गाँव की सेवाएँ'),findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('sign in lands on management and opens the complaint queue', (t) async {
+    t.view.physicalSize = const Size(390, 820);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await home(t);
+    await tap(t,'Village');
+    expect(find.text('Dashboard'),findsNothing);
+    await tap(t,'Admin sign in');
+    for(final input in find.byType(TextFormField).evaluate().toList()){
+      await t.enterText(find.byWidget(input.widget),'test');
+    }
+    await tap(t,'Continue');
+    expect(find.text('Admin dashboard'),findsOneWidget);
+    await tap(t,'Review complaints');
+    expect(client.calls,contains('queue'));
+    await tap(t,'Dashboard');
+    await tap(t,'Add slip');
+    expect(find.byType(AddVoterSlip),findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('admin logout clears service and queue history', (t) async {
     client.admin = 'test';
     await home(t);
     final dynamic state = t.state(find.byType(Home));
-    await tap(t, 'Village');
+    await tap(t, 'Dashboard');
+    expect(find.text('Admin dashboard'), findsOneWidget);
+    expect(find.text('Add slip'), findsOneWidget);
     await tap(t, 'Announcements');
     await t.tap(find.byIcon(Icons.logout));
     await t.pumpAndSettle();
