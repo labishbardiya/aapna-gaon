@@ -1,0 +1,74 @@
+name: Defensive checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check reachable history for exposed credentials
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o gl.tgz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz' | sha256sum -c -
+          tar xzf gl.tgz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/gitleaks" git --log-opts=--all --redact=100 .
+      - name: Generate CycloneDX inventory and check dependency advisories
+        if: success() || failure()
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o trivy.tgz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz' | sha256sum -c -
+          tar xzf trivy.tgz trivy
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/trivy" fs --scanners vuln --format cyclonedx --output "$RUNNER_TEMP/sbom.json" .
+          jq -e '.components|length>0' "$RUNNER_TEMP/sbom.json"
+          jq '.components|length' "$RUNNER_TEMP/sbom.json"
+          "$RUNNER_TEMP/trivy" fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --format json -o "$RUNNER_TEMP/advisories.json" . || {
+            jq '[.Results[]?.Vulnerabilities[]?]|length' "$RUNNER_TEMP/advisories.json"
+            exit 1
+          }
+      - name: Semgrep private logging policy
+        if: success() || failure()
+        run: |
+          pipx run --spec semgrep==1.190.0 semgrep scan --metrics=off --config security/logging.yml --error --quiet --json -o "$RUNNER_TEMP/semgrep.json" mobile/server mobile/hosted mobile/lib
+      - name: Checkov workflow configuration
+        if: success() || failure()
+        run: |
+          pipx run --spec checkov==3.4.15 checkov --directory .github/workflows --framework github_actions --skip-download --compact --quiet
+      - name: Check npm and Flutter lockfiles with OSV
+        if: success() || failure()
+        run: |
+          curl -fsSL --retry 3 https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64 -o "$RUNNER_TEMP/osv"
+          echo "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494  $RUNNER_TEMP/osv" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv"
+          "$RUNNER_TEMP/osv" scan source --format json --output "$RUNNER_TEMP/osv.json" \
+            --lockfile package-lock.json --lockfile mobile/pubspec.lock \
+            --lockfile mobile/hosted/gateway/package-lock.json \
+            --lockfile mobile/hosted/ops/azure-recovery/package-lock.json
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          languages: javascript-typescript, actions
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c

@@ -352,6 +352,7 @@ export function server({ citizenOnly = false, gateway = false, dispatch = false,
     const started = performance.now();
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
       res.end(JSON.stringify(await handle(req, citizenOnly, sessions, dispatch, gateway, match)));
     } catch (e) {
