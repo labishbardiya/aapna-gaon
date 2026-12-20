@@ -1,5 +1,100 @@
 part of 'main.dart';
 
+// Local reading aid only. Preserve the roll spelling alongside it. Never send
+// names or identifiers to a translation provider.
+String slipName(String original) {
+  if (hi || !RegExp('[ऀ-ॿ]').hasMatch(original)) return original;
+  const consonants = {
+    'क': 'k',
+    'ख': 'kh',
+    'ग': 'g',
+    'घ': 'gh',
+    'ङ': 'ng',
+    'च': 'ch',
+    'छ': 'chh',
+    'ज': 'j',
+    'झ': 'jh',
+    'ञ': 'ny',
+    'ट': 't',
+    'ठ': 'th',
+    'ड': 'd',
+    'ढ': 'dh',
+    'ण': 'n',
+    'त': 't',
+    'थ': 'th',
+    'द': 'd',
+    'ध': 'dh',
+    'न': 'n',
+    'प': 'p',
+    'फ': 'ph',
+    'ब': 'b',
+    'भ': 'bh',
+    'म': 'm',
+    'य': 'y',
+    'र': 'r',
+    'ल': 'l',
+    'व': 'v',
+    'श': 'sh',
+    'ष': 'sh',
+    'स': 's',
+    'ह': 'h',
+    'ज़': 'z',
+    'फ़': 'f',
+  };
+  const signs = {
+    'ा': 'a',
+    'ि': 'i',
+    'ी': 'ee',
+    'ु': 'u',
+    'ू': 'oo',
+    'े': 'e',
+    'ै': 'ai',
+    'ो': 'o',
+    'ौ': 'au',
+    'ृ': 'ri',
+    '्': '',
+  };
+  const other = {
+    'अ': 'a',
+    'आ': 'a',
+    'इ': 'i',
+    'ई': 'ee',
+    'उ': 'u',
+    'ऊ': 'oo',
+    'ए': 'e',
+    'ऐ': 'ai',
+    'ओ': 'o',
+    'औ': 'au',
+    'ऋ': 'ri',
+    'ं': 'n',
+    'ँ': 'n',
+    'ः': 'h',
+    '़': '',
+  };
+  final latin = original.replaceAllMapped(RegExp(r'[ऀ-ॿ]+'), (match) {
+    final word = match[0]!;
+    var out = '';
+    for (var i = 0; i < word.length; i++) {
+      final c = word[i];
+      if (consonants.containsKey(c)) {
+        out += consonants[c]!;
+        if (i + 1 < word.length && signs.containsKey(word[i + 1])) {
+          out += signs[word[++i]]!;
+        } else if (i + 1 < word.length) {
+          out += 'a';
+        }
+      } else {
+        out += other[c] ?? signs[c] ?? c;
+      }
+    }
+    if (out.endsWith('ee')) out = out.substring(0, out.length - 2) + 'i';
+    return out.isEmpty ? word : out[0].toUpperCase() + out.substring(1);
+  });
+  return latin == original || RegExp('[ऀ-ॿ]').hasMatch(latin)
+      ? original
+      : '$latin ($original)';
+}
+
 class SlipLayout extends StatelessWidget {
   const SlipLayout({
     super.key,
@@ -41,7 +136,7 @@ class SlipLayout extends StatelessWidget {
       ),
     );
     Widget field(String label, String key) {
-      final raw = value(key, '');
+      final raw = value('${key}Text', value(key, ''));
       if (!raw.startsWith('iVBOR')) {
         final display = switch (raw) {
           '' => t('Not listed', 'सूची में नहीं'),
@@ -85,7 +180,7 @@ class SlipLayout extends StatelessWidget {
         cell(t('Village', 'ग्राम'), village),
       ],
       [
-        cell(t('Name', 'नाम'), name, bold: true),
+        cell(t('Name', 'नाम'), slipName(name), bold: true),
         cell(t('Ward', 'वार्ड'), '$ward', bold: true),
       ],
       [
@@ -113,6 +208,13 @@ class SlipLayout extends StatelessWidget {
                   for (final row in rows) row[i],
               ],
               field(t('Sex', 'लिंग'), 'sex'),
+              if (details['relationText'] case final String text
+                  when text.trim().isNotEmpty)
+                cell(switch (details['relationship']) {
+                  'father' => t('Father', 'पिता'),
+                  'husband' => t('Husband', 'पति'),
+                  _ => t('Father / husband', 'पिता / पति'),
+                }, slipName(text))
               if (details['relation'] case final String relation
                   when relation.isNotEmpty)
                 Padding(
@@ -120,16 +222,32 @@ class SlipLayout extends StatelessWidget {
                     vertical: 6,
                     horizontal: 5,
                   ),
-                  child: Image.memory(
-                    base64Decode(relation),
-                    height: MediaQuery.textScalerOf(context).scale(22),
-                    alignment: Alignment.centerLeft,
-                    fit: BoxFit.contain,
-                    semanticLabel: t(
-                      "Father or husband's name from voter roll",
-                      'मतदाता सूची से पिता या पति का नाम',
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t(
+                          'Father / husband · Original',
+                          'पिता / पति · मूल प्रति',
+                        ),
+                      ),
+                      Image.memory(
+                        base64Decode(relation),
+                        height: MediaQuery.textScalerOf(context).scale(22),
+                        alignment: Alignment.centerLeft,
+                        fit: BoxFit.contain,
+                        semanticLabel: t(
+                          "Father or husband's name from voter roll",
+                          'मतदाता सूची से पिता या पति का नाम',
+                        ),
+                      ),
+                    ],
                   ),
+                )
+              else if (value('relationText','').isEmpty)
+                cell(
+                  t('Father / husband', 'पिता / पति'),
+                  t('Not listed', 'सूची में नहीं'),
                 ),
               const Divider(),
 
