@@ -1,0 +1,20 @@
+// Prepare a disposable gateway copy. Never update a live manifest in place.
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {requirePublished} from './release-checks.mjs';
+import {checkDownload,redirectFor} from './delivery.mjs';
+const [gateway,bundle]=process.argv.slice(2);
+const read=p=>JSON.parse(readFileSync(p,'utf8'));
+const config=join(gateway,'vercel.json');
+const route=read(config);
+if(existsSync(join(gateway,'public/Gaon-Preview.apk')))throw Error('Use a clean gateway directory');
+const manifest=read(join(bundle,'preview.json'));
+const redirect=redirectFor(manifest.version);
+const release=JSON.parse(execFileSync('gh',['api','repos/labishbardiya/aapna-gaon/releases/tags/v'+manifest.version]));
+requirePublished(manifest,release,manifest);
+await checkDownload(null,manifest);
+route.redirects=[...(route.redirects??[]).filter(r=>r.source!==redirect.source),redirect];
+writeFileSync(config,JSON.stringify(route,null,2)+'\n');
+writeFileSync(join(gateway,'public/preview.json'),JSON.stringify(manifest)+'\n');
+console.log('Verified published APK and prepared gateway for',manifest.version);

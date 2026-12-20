@@ -40,3 +40,13 @@ from mobile with the signing settings above. It verifies the current hosted
 release, exercises the isolated API, builds the signed candidate and checks
 both bundles. A nonzero exit blocks promotion even if a directory exists.
 Keep publication separate until the device upgrade check passes.
+
+### GitHub download delivery
+
+After publishing the signed versioned asset, run
+`node hosted/ops/prepare-delivery.mjs /private/gateway-copy /private/candidate`
+from mobile. The gateway copy must contain no APK. This checks the public release
+digest and streams the asset before writing its manifest and temporary redirect.
+Deploy those files together. Check the existing Android download URL with
+`release.mjs verify` after promotion. Roll back by promoting the prior gateway.
+Keep the repository manifest and redirect version in sync.
