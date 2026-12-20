@@ -41,10 +41,11 @@ void main() {
     api = client;
     addTearDown(() => client.http.close(force: true));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: RollLookup())));
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextField), findsWidgets);
     expect(find.textContaining('Rajasthan SEC'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
     expect(find.text('Print'), findsNothing);
+    await tester.ensureVisible(find.text('Ward 1'));
     await tester.tap(find.text('Ward 1'));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsOneWidget);
@@ -55,7 +56,7 @@ void main() {
     t,
   ) async {
     hi = false;
-    final client = RollClient()..admin = 'test';
+    final client = RollClient();
     api = client;
     addTearDown(() => client.http.close(force: true));
     await t.pumpWidget(MaterialApp(home: Scaffold(body: RollLookup())));

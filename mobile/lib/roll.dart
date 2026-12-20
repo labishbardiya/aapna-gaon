@@ -102,7 +102,7 @@ class _RollLookupState extends State<RollLookup> {
   @override
   Widget build(BuildContext context) {
     final admin = api.admin != null;
-    final record = admin ? result : null;
+    final record = result;
     final int? ward = record?['ward'];
 
     return ListView(
@@ -124,15 +124,7 @@ class _RollLookupState extends State<RollLookup> {
           ],
         ),
         const SizedBox(height: 12),
-        if (!admin) ...[
-          Text(
-            t(
-              'Use the Rajasthan State Election Commission website to find your voter details. Individual records in Aapna Gaon are restricted to admins.',
-              'अपनी मतदाता जानकारी राजस्थान राज्य निर्वाचन आयोग की वेबसाइट पर खोजें। अपना गाँव में व्यक्तिगत रिकॉर्ड सिर्फ़ प्रशासक देख सकते हैं।',
-            ),
-            style: const TextStyle(fontSize: 16, height: 1.5),
-          ),
-        ] else if (record == null)
+        if (record == null)
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

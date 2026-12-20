@@ -82,17 +82,9 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(boss,'addSlip',{...slip,extra:'forbidden'},400);
   await call(boss,'addSlip',slip);
   await call(boss,'addSlip',slip,409);
-  const found=await call(boss,'electoral',{mode:'suggest',name:'Deepa',house:23});
+  const found=await call(first,'electoral',{mode:'suggest',name:'Deepa',house:23});
   assert.equal(found.items.length,1);
-  for(const request of [
-    {mode:'suggest',name:'Deepa'},
-    {mode:'open',token:found.items[0].token},
-    {ward:1,name:'Deepa',kind:'serial',number:777},
-  ]){
-    await call(first,'electoral',request,401);
-    await call(boss,'electoral',request,403,publicApi);
-  }
-  const opened=await call(boss,'electoral',{mode:'open',token:found.items[0].token});
+  const opened=await call(first,'electoral',{mode:'open',token:found.items[0].token});
   assert.equal(opened.serial,777);
   assert.equal(opened.image,null);
   const photo = (await readFile('mobile/server/fixtures/fixture.jpg')).toString('base64');
