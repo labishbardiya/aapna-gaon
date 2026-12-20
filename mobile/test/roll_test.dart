@@ -12,9 +12,15 @@ class RollClient extends Client {
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     expect(action, 'electoral');
     requests.add(fields);
-    if (fields['kind'] == 'house') return {'matched': false, 'ambiguous': true};
+    if (fields['mode'] == 'suggest')
+      return {
+        'items': [
+          {'label': 'दीपा शर्मा', 'ward': 1, 'token': 'fixture'},
+        ],
+      };
     return {
       'matched': true,
+      'ward': 1,
       'serial': 7,
       'image': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     };
@@ -22,35 +28,27 @@ class RollClient extends Client {
 }
 
 void main() {
-  testWidgets(
-    'roll search validates, handles ambiguous matches and shows polling details',
-    (t) async {
-      hi = false;
-      final client = RollClient();
-      api = client;
-      addTearDown(() => client.http.close(force: true));
-      await t.pumpWidget(MaterialApp(home: Scaffold(body: RollLookup())));
-      await t.tap(find.text('Search roll'));
-      await t.pumpAndSettle();
-      expect(client.requests, isEmpty);
-      await t.enterText(find.byType(TextFormField).first, 'Deepa Sharma');
-      await t.tap(find.byType(DropdownButtonFormField<int>));
-      await t.pumpAndSettle();
-      await t.tap(find.text('1').last);
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextFormField).last, '१२');
-      await t.tap(find.text('Search roll'));
-      await t.pumpAndSettle();
-      expect(client.requests.single['number'], 12);
-      expect(find.textContaining('Several matches'), findsOneWidget);
-      await t.ensureVisible(find.text('Roll serial'));
-      await t.tap(find.text('Roll serial'));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextFormField).last, '7');
-      await t.tap(find.text('Search roll'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('Room 13'), findsOneWidget);
-      expect(find.text('Save'), findsOneWidget);
-    },
-  );
+  testWidgets('name-only search debounces and opens polling details', (
+    t,
+  ) async {
+    hi = false;
+    final client = RollClient();
+    api = client;
+    addTearDown(() => client.http.close(force: true));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: RollLookup())));
+    await t.enterText(find.byType(TextField).first, 'D');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.enterText(find.byType(TextField).first, 'Dee');
+    await t.pump(const Duration(milliseconds: 100));
+    await t.enterText(find.byType(TextField).first, 'Deepa');
+    expect(client.requests, isEmpty);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(client.requests.single, {'mode': 'suggest', 'name': 'Deepa'});
+    await t.tap(find.text('दीपा शर्मा'));
+    await t.pumpAndSettle();
+    expect(client.requests.last, {'mode': 'open', 'token': 'fixture'});
+    expect(find.textContaining('Room 13'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+  });
 }

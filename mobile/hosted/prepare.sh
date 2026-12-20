@@ -28,3 +28,4 @@ sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190004_blood_
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190005_admin_audit.sql" >audit.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190006_private_images.sql" >images.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200001_electoral.sql" >electoral.sql
+sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200002_voter_names.sql" >>electoral.sql
