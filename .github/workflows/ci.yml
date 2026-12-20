@@ -36,10 +36,11 @@ jobs:
             psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 -f "$migration"
           done
       - run: node --test mobile/server/test.mjs
-      - name: Check synthetic API contracts and passive response policy
-        run: bash security/contracts.sh
         env:
           RECEIPT_SECRET: temporary-ci-only-mobile-secret-never-deploy
+      - name: Check synthetic API contracts and passive response policy
+        run: bash security/contracts.sh
+
 
   flutter-android:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
