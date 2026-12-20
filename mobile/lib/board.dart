@@ -482,9 +482,10 @@ class _Board extends State<Board> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                    if ((x['place'] ?? '') != '')
+                      PublishedText(x['place'], hindi: hi),
                     Text(
                       [
-                        if (x['place'] != '') x['place'],
                         whenPosted(x['created']),
                         if (x['expires'] != null) expiryLabel(x),
                       ].join(' · '),

@@ -13,16 +13,43 @@ class TranslationCache {
   static final _latin = RegExp('[a-zA-Z]');
   static final _hindi = RegExp('[अ-हक़-य़]');
 
-  static final _identifier = RegExp(
-    r'^(?:AB?[+-]|[BO][+-]|AG-[0-9]+)$',
-    caseSensitive: false,
-  );
+  // Preserve URLs, email addresses, references, blood groups and numbers.
+  static const _protected =
+      r'https?://\S+|www\.\S+|[\w.+-]+@[\w.-]+|\bAG-\d+|\b(?:AB?|[BO])[+-](?!\w)|\d[\d:./-]*';
+  static final _boundaries = [
+    RegExp('$_protected|[a-z]+|[\r\n]+', caseSensitive: false),
+    RegExp('$_protected|[ऀ-ॣॱ-ॿ]+|[\r\n]+', caseSensitive: false),
+  ];
 
-  static bool needed(String text, bool hindi) {
-    if (_identifier.hasMatch(text.trim())) return false;
-    final devanagari = _hindi.allMatches(text).length;
-    final latin = _latin.allMatches(text).length;
-    return hindi ? latin > devanagari : devanagari > 0 && devanagari >= latin;
+  static Iterable<(int, int)> _parts(String text, bool hindi) sync* {
+    var start = 0;
+    final letters = hindi ? _latin : _hindi;
+    for (final end in [..._boundaries[hindi ? 1 : 0].allMatches(text), null]) {
+      final raw = text.substring(start, end?.start ?? text.length);
+      final part = raw.trim();
+      if (letters.hasMatch(part)) {
+        final offset = start + raw.indexOf(part);
+        yield (offset, offset + part.length);
+      }
+      if (end != null) start = end.end;
+    }
+  }
+
+  static bool needed(String text, bool hindi) => _parts(text, hindi).isNotEmpty;
+
+  Future<String> _translateParts(String text, bool hindi) async {
+    final output = StringBuffer();
+    var cursor = 0;
+    for (final (start, end) in _parts(text, hindi)) {
+      final part = text.substring(start, end);
+      final value = (await translate(part, hindi)).trim();
+      if (value.isEmpty) throw StateError('Empty translation');
+      output
+        ..write(text.substring(cursor, start))
+        ..write(value);
+      cursor = end;
+    }
+    return (output..write(text.substring(cursor))).toString();
   }
 
   Future<String> get(String text, bool hindi) {
@@ -32,10 +59,10 @@ class TranslationCache {
     if (cached != null) return _entries[key] = cached;
     if (_entries.length >= 256) _entries.remove(_entries.keys.first);
     late final Future<String> request;
-    request = Future.sync(() => translate(text, hindi))
-        .timeout(const Duration(seconds: 90))
+    request = _translateParts(text, hindi)
+        .timeout(const Duration(minutes: 4))
         .then((result) {
-          if (result.trim().isEmpty) throw StateError('Empty translation');
+          if (result == text) throw StateError('Unchanged translation');
           return result;
         })
         .catchError((Object error) {
@@ -47,7 +74,38 @@ class TranslationCache {
 }
 
 final _models = <bool, OnDeviceTranslator>{};
-final _cache = TranslationCache((text, hindi) {
+final _cache = TranslationCache(translateOnDevice);
+
+// Use complete phrases only. A partial match could reverse a notice's meaning.
+String? civicTranslation(String text, bool hindi) {
+  const phrases = {
+    'स्कूल बंद रहेगा': 'School will be closed',
+    'विद्यालय बंद रहेगा': 'The school will be closed',
+    'पानी बंद रहेगा': 'Water supply will be interrupted',
+    'पानी की आपूर्ति बंद रहेगी': 'Water supply will be suspended',
+    'जलापूर्ति बंद रहेगी': 'Water supply will be unavailable',
+    'बिजली बंद रहेगी': 'Power supply will be interrupted',
+    'बिजली कटौती होगी': 'There will be a power cut',
+  };
+  const days = {'': '', 'आज ': ' today', 'कल ': ' tomorrow'};
+  final normalized = text.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  for (final day in days.entries) {
+    for (final phrase in phrases.entries) {
+      final en = phrase.value + day.value;
+      final hi = day.key + phrase.key;
+      final source = hindi ? en.toLowerCase() : hi;
+      final target = hindi ? hi : en;
+      if (normalized == source) return target;
+      if (normalized == source + '.' || normalized == source + '।')
+        return target + (hindi ? '।' : '.');
+    }
+  }
+  return null;
+}
+
+Future<String> translateOnDevice(String text, bool hindi) async {
+  final phrase = civicTranslation(text, hindi);
+  if (phrase != null) return phrase;
   if (!Platform.isAndroid && !Platform.isIOS) return Future.value(text);
   final model = _models.putIfAbsent(
     hindi,
@@ -61,8 +119,13 @@ final _cache = TranslationCache((text, hindi) {
     ),
   );
   // ML Kit downloads missing language models and reuses them offline.
-  return model.translateText(text);
-});
+  try {
+    return await model.translateText(text);
+  } catch (_) {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    return model.translateText(text);
+  }
+}
 
 class PublishedText extends StatelessWidget {
   const PublishedText(

@@ -401,7 +401,11 @@ class _Services extends State<Services> {
                 : t('Review announcement', 'सूचना जाँचें'),
           ),
           content: SingleChildScrollView(
-            child: Text("${d['title']}\n\n${d['detail']}"),
+            child: PublishedText(
+              "${d['title']}\n\n${d['detail']}",
+              hindi: hi,
+              allowOriginal: true,
+            ),
           ),
           actions: [
             TextButton(
