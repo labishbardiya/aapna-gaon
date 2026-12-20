@@ -2,7 +2,7 @@ name: Defensive checks
 on:
   pull_request:
   push:
-    branches: [main, ops/defensive-checks]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

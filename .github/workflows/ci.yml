@@ -36,6 +36,8 @@ jobs:
             psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 -f "$migration"
           done
       - run: node --test mobile/server/test.mjs
+      - name: Check synthetic API contracts and passive response policy
+        run: bash security/contracts.sh
         env:
           RECEIPT_SECRET: temporary-ci-only-mobile-secret-never-deploy
 
@@ -102,5 +104,8 @@ jobs:
           sed -i 's/max: 6,/max: 2,/' "$fixture/mobile/server/main.mjs"
           grep -q 'max: 2,' "$fixture/mobile/server/main.mjs"
           bash "$fixture/mobile/pilot.sh" load | tee "$fixture/results"
-          jq -se 'map(select(.phase == "recovery")) | length == 2 and all(.errors == 0)' \
+          jq -se 'map(select(.phase == "recovery" or .phase == "village" or
+            .phase == "baseline" or (.phase == "burst" and .concurrency == 150))) |
+            length == 5 and all(.errors == 0 and .p95ms <= 1500) and
+            any(.phase == "village" and .requests == 3000)' \
             < <(grep '^{' "$fixture/results")
