@@ -58,7 +58,7 @@ export async function suggest(db,b,key,network) {
   if(b.mode==='open'){
     const token=z.string().regex(/^[0-9a-f]{64}$/).parse(b.token);
     const {rows}=await db.query(
-      `select n.ward,n.serial,s.image from mysociety.voter_names n
+      `select n.ward,n.serial,s.image,n.details from mysociety.voter_names n
        left join mysociety.electoral_slips s on s.lookup=n.token
        where n.token=$1 limit 1`,[token]);
     return rows.length ? {matched:true,...rows[0]} : {matched:false};
@@ -93,10 +93,10 @@ export async function addSlip(db,b,user) {
   const {keys,variants}=nameIndex([name]);
   check(keys.length>0);
   const inserted=await db.query(
-    `insert into mysociety.voter_names(token,ward,label,keys,variants,house_key,serial)
-     values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing`,
+    `insert into mysociety.voter_names(token,ward,label,keys,variants,house_key,serial,details)
+     values ($1,$2,$3,$4,$5,$6,$7,jsonb_build_object('house',$8::int)) on conflict do nothing`,
     [lookupKey(ward,name,'serial',serial),ward,name,keys,variants,
-     house==null?null:lookupKey(0,'','house',house),serial]);
+     house==null?null:lookupKey(0,'','house',house),serial,house??null]);
   check(inserted.rowCount===1,'Ward and serial already exist',409);
   return {added:true};
 }

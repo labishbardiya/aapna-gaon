@@ -20,12 +20,6 @@ class SlipLayout extends StatelessWidget {
       return s.isEmpty ? fallback : s;
     }
 
-    final sex = switch (value('sex')) {
-      'M' => t('Male', 'पुरुष'),
-      'F' => t('Female', 'महिला'),
-      'O' => t('Other', 'अन्य'),
-      _ => value('sex'),
-    };
     Widget cell(String label, String text, {bool bold = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 5),
       child: Text.rich(
@@ -46,6 +40,44 @@ class SlipLayout extends StatelessWidget {
         style: const TextStyle(color: Colors.black, fontSize: 16, height: 1.35),
       ),
     );
+    Widget field(String label, String key) {
+      final raw = value(key, '');
+      if (!raw.startsWith('iVBOR')) {
+        final display = switch (raw) {
+          '' => t('Not listed', 'सूची में नहीं'),
+          'M' when key == 'sex' => t('Male', 'पुरुष'),
+          'F' when key == 'sex' => t('Female', 'महिला'),
+          _ => raw,
+        };
+        return cell(label, display);
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 5),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          runSpacing: 3,
+          children: [
+            Text(
+              '$label :',
+              style: const TextStyle(
+                color: Colors.black,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Image.memory(
+              base64Decode(raw),
+              height: MediaQuery.textScalerOf(context)
+                  .scale(key == 'sex' ? 19 : 15),
+              fit: BoxFit.contain,
+              semanticLabel: t('From voter roll', 'मतदाता सूची से'),
+            ),
+          ],
+        ),
+      );
+    }
+
     final village = value('village', t(area['villageEn'], area['villageHi']));
     final rows = [
       [
@@ -57,13 +89,10 @@ class SlipLayout extends StatelessWidget {
         cell(t('Ward', 'वार्ड'), '$ward', bold: true),
       ],
       [
-        cell(t('Booth', 'बूथ'), area['booth'].toString()),
-        cell(t('Voter ID', 'मतदाता आईडी'), value('epic')),
+        field(t('House', 'मकान संख्या'), 'house'),
+        field(t('Voter ID', 'मतदाता आईडी'), 'epic'),
       ],
-      [
-        cell(t('House', 'मकान संख्या'), value('house')),
-        cell(t('Age / sex', 'आयु / लिंग'), "${value('age')} / $sex"),
-      ],
+      [field(t('Age', 'आयु'), 'age'), field(t('Sex', 'लिंग'), 'sex')],
     ];
     return ColoredBox(
       color: Colors.white,
@@ -86,12 +115,8 @@ class SlipLayout extends StatelessWidget {
               ],
               const Divider(),
 
-              Text(t(area['stationEn'], area['stationHi'])),
               Text(
-                t(
-                  '7 Oct 2026 · Unofficial copy · Verify with Rajasthan SEC',
-                  '7 अक्टूबर 2026 · गैर-आधिकारिक प्रति · निर्वाचन आयोग से पुष्टि करें',
-                ),
+                t('Unofficial slip', 'गैर-आधिकारिक पर्ची'),
                 style: const TextStyle(color: rust, fontSize: 12),
               ),
             ],
@@ -100,64 +125,4 @@ class SlipLayout extends StatelessWidget {
       ),
     );
   }
-}
-
-Future<Map<String, String>?> editSlipFields(
-  BuildContext context,
-  Map<String, String> current,
-) {
-  final draft = Map.of(current);
-  return showDialog<Map<String, String>>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(t('Details for this copy', 'इस प्रति का विवरण')),
-      scrollable: true,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            t(
-              'Optional. These details stay on this screen and appear in exports.',
-              'वैकल्पिक। ये विवरण केवल इस स्क्रीन और आपकी बनाई प्रति में दिखेंगे।',
-            ),
-          ),
-          for (final field in {
-            'village': t('Village', 'ग्राम'),
-
-            'house': t('House number', 'मकान संख्या'),
-            'age': t('Age', 'आयु'),
-            'sex': t('Sex', 'लिंग'),
-            'epic': t('Voter ID', 'मतदाता आईडी'),
-          }.entries)
-            TextFormField(
-              initialValue: draft[field.key],
-              maxLength: field.key == 'age' ? 3 : 60,
-              enableSuggestions: false,
-              autocorrect: false,
-              keyboardType: field.key == 'age'
-                  ? TextInputType.number
-                  : TextInputType.text,
-              inputFormatters: field.key == 'age'
-                  ? [FilteringTextInputFormatter.allow(RegExp('[0-9०-९]'))]
-                  : null,
-              decoration: InputDecoration(
-                labelText: field.value,
-                counterText: '',
-              ),
-              onChanged: (v) => draft[field.key] = v.trim(),
-            ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c),
-          child: Text(t('Cancel', 'रद्द करें')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(c, draft),
-          child: Text(t('Apply', 'लागू करें')),
-        ),
-      ],
-    ),
-  );
 }

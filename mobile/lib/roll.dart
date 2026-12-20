@@ -8,12 +8,10 @@ class RollLookup extends StatefulWidget {
 }
 
 class _RollLookupState extends State<RollLookup> {
-  Map<String, String> details = {};
   bool closeDetail() {
     if (result == null) return false;
     setState(() {
       result = null;
-      details = {};
     });
     return true;
   }
@@ -68,7 +66,6 @@ class _RollLookupState extends State<RollLookup> {
       if (!mounted || request != generation) return;
       if (fields['mode'] == 'open') {
         if (data['matched'] != true) throw StateError('Missing slip');
-        details = {};
         result = data;
       } else {
         items = data['items'];
@@ -231,17 +228,6 @@ class _RollLookupState extends State<RollLookup> {
                       base64Decode(record['image']),
                       semanticLabel: name,
                     ),
-                  TextButton.icon(
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(
-                      t('Add or edit details', 'विवरण भरें या बदलें'),
-                    ),
-                    onPressed: () async {
-                      final updated = await editSlipFields(context, details);
-                      if (mounted && updated != null)
-                        setState(() => details = updated);
-                    },
-                  ),
                   RepaintBoundary(
                     key: boundary,
                     child: Container(
@@ -252,7 +238,7 @@ class _RollLookupState extends State<RollLookup> {
                         name: name,
                         ward: ward!,
                         serial: record['serial'],
-                        details: details,
+                        details: record['details'] ?? const <String, dynamic>{},
                       ),
                     ),
                   ),
