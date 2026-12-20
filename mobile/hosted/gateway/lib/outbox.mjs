@@ -44,10 +44,16 @@ export async function deliver(call, identity, send, id) {
 
 // Existing callers still get a 204. The monitored scheduler asks for aggregate counters.
 export async function recover(call,identity,sender,monitor) {
-  await Promise.all(Array.from({length:4},()=>deliver(call,identity,sender)));
-  if (!monitor) return;
-  const {failures,outstanding,overdue}=await call({op:'health'});
-  if (![failures,outstanding,overdue].every(n=>Number.isSafeInteger(n)&&n>=0))
-    throw Error('Invalid worker health');
-  return {failures,outstanding,overdue};
+  let health;
+  if (monitor) {
+    // This request also triggers private image maintenance on the API.
+    // Report the backlog at tick start so late work remains observable.
+    const {failures,outstanding,overdue}=await call({op:'health'}) ?? {};
+    if (![failures,outstanding,overdue].every(n=>Number.isSafeInteger(n)&&n>=0))
+      throw Error('Invalid worker health');
+    health={failures,outstanding,overdue};
+  }
+  const length=Math.min(4,health?.outstanding ?? 4);
+  await Promise.all(Array.from({length},()=>deliver(call,identity,sender)));
+  return health;
 }

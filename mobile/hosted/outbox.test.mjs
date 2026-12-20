@@ -35,17 +35,37 @@ test('withdrawals, expiry and terminal errors never enqueue another event',async
 import {recover} from './gateway/lib/outbox.mjs';
 import timer from './ops/azure-recovery/tick.js';
 
-test('only monitored drains query health, and only counters cross the gateway',async()=>{
+test('idle monitored tick performs one health call and returns only counters',async()=>{
   const calls=[];
+  const health={failures:1,outstanding:0,overdue:0};
   const mock=async({op})=>{
     calls.push(op);
-    return op==='health'?{failures:0,outstanding:2,overdue:18,private:'redacted'}:null;
+    return op==='health'?{...health,private:'redacted'}:null;
   };
-  assert.equal(await recover(mock,null,null,false),undefined);
+  assert.deepEqual(await recover(mock,null,null,true),health);
+  assert.deepEqual(calls,['health']);
+  for(const bad of [{},null,{...health,outstanding:-1},{...health,overdue:1.5}])
+    await assert.rejects(recover(async()=>bad,null,null,true),/Invalid/);
+});
+
+test('monitor preserves up to four deliveries and reports age at tick start',async()=>{
+  const calls=[];
+  const health={failures:0,outstanding:5,overdue:200};
+  let sends=0;
+  const mock=async({op})=>{
+    calls.push(op);
+    if(op==='health') return health;
+    if(op==='claim') return {id:randomUUID(),lease:randomUUID()};
+    if(op==='check') return {title:'A+',expires:Math.floor(Date.now()/1000)+120};
+    return {state:op};
+  };
+  assert.deepEqual(await recover(mock,async()=>'mock',async()=>{sends++;},true),health);
+  assert.equal(calls[0],'health');
+  assert.equal(sends,4);
+  assert.equal(calls.filter(op=>op==='sent').length,4);
+  calls.length=0;
+  assert.equal(await recover(async({op})=>{calls.push(op);return null;},null,null,false),undefined);
   assert.deepEqual(calls,['claim','claim','claim','claim']);
-  assert.deepEqual(await recover(mock,null,null,true),{failures:0,outstanding:2,overdue:18});
-  assert.equal(calls.at(-1),'health');
-  await assert.rejects(recover(async({op})=>op==='health'?{}:null,null,null,true),/Invalid/);
 });
 
 test('authenticated Azure timer reports missed deliveries and rejects missing health',async()=>{
