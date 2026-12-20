@@ -24,7 +24,7 @@ export async function audit(db, read, keys) {
     }
     for (const table of ['report_photos','resolution_evidence','community_board']) {
       await db.query(`declare photos cursor for
-        select image_key, sha256(image) digest from gaon_trial_01.${table}
+        select image_key, coalesce(sha256(image), decode(substring(image_key from '/([0-9a-f]{64})[.]jpg$'),'hex')) digest from gaon_trial_01.${table}
         where image_key is not null or image is not null`);
       while (true) {
         const {rows} = await db.query('fetch forward 50 from photos');
