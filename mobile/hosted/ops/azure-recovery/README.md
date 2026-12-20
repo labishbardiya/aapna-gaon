@@ -55,3 +55,41 @@ copy of the query to simulate losing all heartbeats. Expect a row with
 `ticks == 0`. Restore the original query and verify a healthy window.
 This checks query behavior only. Verify the configured notification
 destination separately. Allow for log ingestion and evaluation delays.
+
+## Staging test windows
+
+Keep the dedicated staging Function App **stopped** between test windows.
+The staging gateway, API, database and synthetic smoke tests remain available.
+A database query wakes the compute. With no other activity, it can sleep again
+after the provider's idle interval. Leave the production worker and its
+heartbeat rule enabled continuously.
+
+Before testing, verify the staging Function App has only the gaonRecovery
+timer and that its GAON_TARGET setting is staging. Check for a staging-only
+missing-heartbeat rule. Enable that rule only during the rehearsal. Prefer
+running the staging Insights query above manually for temporary tests.
+Use the following from a trusted Bash shell with Azure CLI access.
+
+```bash
+(
+  set -euo pipefail
+  stage=(-g rg-gaon-staging-worker -n gaon-staging-worker-2291)
+  target=$(az functionapp config appsettings list "${stage[@]}" \
+    --query "[?name=='GAON_TARGET'].value | [0]" -o tsv)
+  test "$target" = staging
+  trap 'az functionapp stop "${stage[@]}"' EXIT
+  az functionapp start "${stage[@]}"
+  # Run the synthetic staging drill and check at least two heartbeat records.
+  read -r -p 'Press Enter to stop the staging timer after the drill. '
+)
+az functionapp show -g rg-gaon-staging-worker -n gaon-staging-worker-2291 \
+  --query state -o tsv
+```
+
+Confirm the final state is Stopped, including after any interrupted rehearsal.
+If the shell was killed before cleanup, issue the same stop command manually.
+The monitored production tick reads health first, which also schedules image
+maintenance. It attempts up to four outstanding jobs. Counts describe the
+backlog at the start of the tick, so new failures are visible on the next tick.
+An idle tick uses one gateway and one API invocation. The manual emergency
+workflow retains its original four claim attempts and HTTP 204 response.
