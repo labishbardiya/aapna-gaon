@@ -58,7 +58,11 @@ export async function suggest(db,b,key,network) {
   if(b.mode==='open'){
     const token=z.string().regex(/^[0-9a-f]{64}$/).parse(b.token);
     const {rows}=await db.query(
-      `select n.ward,n.serial,s.image,(n.details - 'age') as details from mysociety.voter_names n
+      `select n.ward,n.serial,s.image,(n.details - 'age') ||
+         jsonb_strip_nulls(jsonb_build_object(
+           'sexText',n.transcript->'sexText','houseText',n.transcript->'houseText',
+           'epicText',n.transcript->'epicText','relationText',n.transcript->'relationText',
+           'relationship',n.transcript->'relationship')) as details from mysociety.voter_names n
        left join mysociety.electoral_slips s on s.lookup=n.token
        where n.token=$1 limit 1`,[token]);
     return rows.length ? {matched:true,...rows[0]} : {matched:false};

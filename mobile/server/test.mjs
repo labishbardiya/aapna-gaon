@@ -93,6 +93,19 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const opened=await call(first,'electoral',{mode:'open',token:found.items[0].token});
   assert.equal(opened.serial,777);
   assert.equal(opened.image,null);
+  const {Client:FixtureClient}=await import('pg');
+  const fixture=new FixtureClient({connectionString:process.env.DATABASE_URL});
+  const transcript={sexText:'F',epicText:'ABC0000123',houseText:'0023',relationText:'राम',relationship:'father'};
+  const selection={mode:'open',token:found.items[0].token};
+  await fixture.connect();
+  try {
+    await fixture.query('update mysociety.voter_names set transcript=$1 where token=$2',[{...transcript,age:88,privateNote:'fixture'},selection.token]);
+  } finally {await fixture.end();}
+  assert.deepEqual((await call(first,'electoral',{...selection})).details,{house:23,...transcript});
+  assert.deepEqual((await call(boss,'electoral',selection,200,publicApi)).details,{house:23,...transcript});
+  assert.deepEqual((await call(boss,'electoral',selection)).details,{house:23,...transcript});
+  const suggestion=await call(first,'electoral',{mode:'suggest',name:'Deepa'});
+  assert.deepEqual(Object.keys(suggestion.items[0]).sort(),['label','token','ward']);
   const photo = (await readFile('mobile/server/fixtures/fixture.jpg')).toString('base64');
   const report = {
     key: randomUUID(),

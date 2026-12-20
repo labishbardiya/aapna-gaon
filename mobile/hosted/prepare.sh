@@ -31,3 +31,4 @@ sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200001_electo
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200002_voter_names.sql" >>electoral.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200003_slip_fields.sql" >>electoral.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200004_private_access.sql" >private-access.sql
+sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200005_slip_transcript.sql" >>electoral.sql

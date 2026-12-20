@@ -3,6 +3,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('English slip keeps the original name and exact identifiers', (
+    tester,
+  ) async {
+    hi = false;
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SlipLayout(
+            name: 'दीपा शर्मा',
+            ward: 1,
+            serial: 3,
+            details: {
+              'relationship': 'father',
+              'relationText': 'राम',
+              'sexText': 'F',
+              'houseText': '0012',
+              'epicText': 'TEST/01/0001',
+            },
+          ),
+        ),
+      ),
+    );
+    for (final text in [
+      'Deepa Sharma (दीपा शर्मा)',
+      'Father',
+      'Ram (राम)',
+      'Female',
+      '0012',
+      'TEST/01/0001',
+    ]) {
+      expect(find.textContaining(text), findsOneWidget);
+    }
+    expect(find.byType(Image), findsNothing);
+  });
+
   testWidgets('Hindi slip omits age and wraps on narrow displays', (t) async {
     hi = true;
     t.view.devicePixelRatio = 1;
