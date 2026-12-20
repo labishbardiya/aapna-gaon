@@ -43,6 +43,24 @@ const protectedActions = new Set([
   'editNotice',
   'withdrawNotice',
 ]);
+// One server instance has one verified deployment database. Only cache
+// public reference data here. Never share feeds, activity or offer records.
+let reference;
+async function homeReference(db) {
+  const now=Date.now();
+  if (reference && reference.expires>now) return reference.value;
+  const previous=reference;
+  const {rows:[row]}=await db.query(`select
+    (select json_agg(w order by id) from
+      (select id,name from mysociety.wards where active) w) wards,
+    (select row_to_json(p) from (select title,detail from mysociety.village_posts
+      where kind in ('notice','power','water') order by id desc limit 1) p) notice`);
+  const value={init:{wards:row.wards??[],categories},notice:row.notice};
+  // Do not resurrect an older read racing with a committed edit.
+  if (reference===previous) reference={value,expires:now+15000};
+  return value;
+}
+
 async function execute(db, b, key, user, network, durable) {
   switch (b.action) {
     case 'addSlip': return addSlip(db,b,user);
@@ -87,7 +105,11 @@ async function execute(db, b, key, user, network, durable) {
       return file(db, b, key, user, network);
     case 'feed': {
       const result = await feed(db, b, key, user);
-      if (b.mine === true && b.activity === true) {
+      if (b.home === true) {
+        check(!b.mine && !b.search && !b.offset && !b.exclude && !b.ref && !b.stage && !b.ward);
+        result.home = await homeReference(db);
+      }
+      if (b.home === true || (b.mine === true && b.activity === true)) {
         result.activity = await followed(db,key);
         result.offerUpdates = await offerActivity(db,key);
       }
@@ -338,6 +360,18 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match) {
       }
     }
     await db.query('commit');
+    if (['publish','editNotice','withdrawNotice'].includes(b.action))
+      reference={expires:0};
+    if (b.conditional===true && (
+        (b.action==='feed' && b.home===true) ||
+        b.action==='localities' ||
+        (b.action==='village' && ['notice','area'].includes(b.kind)))) {
+      // Hash the authorized snapshot, including installation-specific state.
+      // No client token can suppress the authorization or visibility checks.
+      const revision=fingerprint(JSON.stringify([key,b.action,data]));
+      if (revision===b.revision) return {unchanged:true,revision};
+      data.revision=revision;
+    }
     return data;
   } catch (e) {
     await db.query('rollback');
