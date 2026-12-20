@@ -60,7 +60,7 @@ async function execute(db, b, key, user, network, durable) {
     case 'boardImage':
     case 'inspectImage':
       return community(db, b, key, user, network, durable);
-    case 'electoral': return electoral(db,b,key,network,Boolean(user));
+    case 'electoral': return electoral(db,b,key,network);
     case 'localities':
       return {
         items: (
@@ -288,8 +288,7 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match) {
     );
   if (b.action === 'login') return sessions.login(pool, b);
   if (b.action === 'logout') return sessions.admin(pool, req.headers.authorization, true);
-  const signedSlip = !citizenOnly && b.action==='electoral' && b.mode==='open' && req.headers.authorization;
-  const user = protectedActions.has(b.action) || signedSlip
+  const user = protectedActions.has(b.action)
     ? await sessions.admin(pool, req.headers.authorization)
     : null;
   if (b.action === 'changePassword') {

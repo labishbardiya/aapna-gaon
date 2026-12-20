@@ -15,8 +15,8 @@ export function lookupKey(ward, name, kind, number) {
     .update(['dhindha-2026-10',ward,voterName(name),kind,number].join(':')).digest('hex');
 }
 
-export async function electoral(db,b,key,network,isAdmin=false) {
-  if(b.mode==="suggest" || b.mode==="open") return suggest(db,b,key,network,isAdmin);
+export async function electoral(db,b,key,network) {
+  if(b.mode==="suggest" || b.mode==="open") return suggest(db,b,key,network);
   const q=z.object({
     ward:z.number().int().min(1).max(9),
     name:z.string().trim().min(2).max(100).regex(/^[a-zA-Z\u0900-\u0963\u200c\u200d .'-]+$/u),
@@ -51,7 +51,7 @@ export function nameIndex(names) {
   return {keys:[...keys],variants:[...new Set([...keys].filter(k=>k.length>=4).flatMap(variants))]};
 }
 
-export async function suggest(db,b,key,network,isAdmin=false) {
+export async function suggest(db,b,key,network) {
   check(network && process.env.GAON_ROLL_KEY?.length>=32,'Lookup unavailable',503);
   await limit(db,'names:'+key,45,60);
   await limit(db,'names-net:'+network,450,60);
@@ -59,10 +59,12 @@ export async function suggest(db,b,key,network,isAdmin=false) {
     const token=z.string().regex(/^[0-9a-f]{64}$/).parse(b.token);
     const {rows}=await db.query(
       `select n.ward,n.serial,s.image,(n.details - 'age') ||
-         case when $2::boolean then coalesce(n.transcript,'{}'::jsonb)
-           else jsonb_strip_nulls(jsonb_build_object('sexText',n.transcript->'sexText')) end as details from mysociety.voter_names n
+         jsonb_strip_nulls(jsonb_build_object(
+           'sexText',n.transcript->'sexText','houseText',n.transcript->'houseText',
+           'epicText',n.transcript->'epicText','relationText',n.transcript->'relationText',
+           'relationship',n.transcript->'relationship')) as details from mysociety.voter_names n
        left join mysociety.electoral_slips s on s.lookup=n.token
-       where n.token=$1 limit 1`,[token,isAdmin]);
+       where n.token=$1 limit 1`,[token]);
     return rows.length ? {matched:true,...rows[0]} : {matched:false};
   }
   const q=z.object({name:z.string().trim().min(2).max(80),
