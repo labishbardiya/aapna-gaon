@@ -92,7 +92,6 @@ class SlipLayout extends StatelessWidget {
         field(t('House', 'मकान संख्या'), 'house'),
         field(t('Voter ID', 'मतदाता आईडी'), 'epic'),
       ],
-      [field(t('Age', 'आयु'), 'age'), field(t('Sex', 'लिंग'), 'sex')],
     ];
     return ColoredBox(
       color: Colors.white,
@@ -113,6 +112,25 @@ class SlipLayout extends StatelessWidget {
                 for (final i in [0, 1])
                   for (final row in rows) row[i],
               ],
+              field(t('Sex', 'लिंग'), 'sex'),
+              if (details['relation'] case final String relation
+                  when relation.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 5,
+                  ),
+                  child: Image.memory(
+                    base64Decode(relation),
+                    height: MediaQuery.textScalerOf(context).scale(22),
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.contain,
+                    semanticLabel: t(
+                      "Father or husband's name from voter roll",
+                      'मतदाता सूची से पिता या पति का नाम',
+                    ),
+                  ),
+                ),
               const Divider(),
 
               Text(
