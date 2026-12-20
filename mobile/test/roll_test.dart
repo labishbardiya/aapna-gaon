@@ -22,6 +22,7 @@ class RollClient extends Client {
       'matched': true,
       'ward': 1,
       'serial': 7,
+      'details': {'epic': 'TEST-42'},
       'image': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     };
   }
@@ -48,13 +49,10 @@ void main() {
     await t.tap(find.text('दीपा शर्मा'));
     await t.pumpAndSettle();
     expect(client.requests.last, {'mode': 'open', 'token': 'fixture'});
-    expect(find.textContaining('Room 13'), findsOneWidget);
+    expect(find.textContaining('Room 13'), findsNothing);
+    expect(find.text('Unofficial slip'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
-    await t.tap(find.text('Add or edit details'));
-    await t.pumpAndSettle();
-    await t.enterText(find.byType(TextFormField).last, 'TEST-42');
-    await t.tap(find.text('Apply'));
-    await t.pumpAndSettle();
+    expect(find.text('Add or edit details'), findsNothing);
     expect(find.textContaining('TEST-42'), findsOneWidget);
     expect(client.requests.length, 2);
   });

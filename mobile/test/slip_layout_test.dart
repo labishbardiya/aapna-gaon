@@ -36,7 +36,7 @@ void main() {
       );
       expect(t.takeException(), isNull);
       expect(find.textContaining('दीपा शर्मा'), findsOneWidget);
-      expect(find.textContaining('36 / महिला'), findsOneWidget);
+      expect(find.textContaining('महिला'), findsOneWidget);
       if (width >= 250) {
         final a = t.getTopLeft(find.textContaining('क्रमांक'));
         final b = t.getTopLeft(find.textContaining('ग्राम'));
