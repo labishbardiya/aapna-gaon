@@ -194,12 +194,18 @@ async function execute(db, b, key, user, network, durable) {
     case 'editNotice':
     case 'withdrawNotice': {
       const id=z.string().regex(/^[1-9][0-9]{0,17}$/).parse(b.id);
-      const where="where id=$1 and kind in ('notice','water','power')";
+      // Older clients send only the announcement id.
+      const kind=z.enum(['notice','contact','area','scheme','office','event']).default('notice').parse(b.kind);
+      const kinds=kind==='notice'?['notice','water','power']:[kind];
+      const where='where id=$1 and kind::text=any($2::text[])';
+      if (b.action==='editNotice' && kind==='contact')
+        z.string().regex(/^[+]?[0-9]{3,15}$/).parse(b.detail);
       const result=b.action==='withdrawNotice'
-        ? await db.query(`delete from mysociety.village_posts ${where}`,[id])
-        : await db.query(`update mysociety.village_posts set title=$2,detail=$3 ${where}`,
-          [id,text(120).parse(b.title),text(1500).parse(b.detail)]);
-      check(result.rowCount,'Announcement unavailable',404);
+        ? await db.query(`delete from mysociety.village_posts ${where}`,[id,kinds])
+        : await db.query(`update mysociety.village_posts set title=$3,detail=$4,scheduled_for=$5 ${where}`,
+          [id,kinds,text(120).parse(b.title),text(1500).parse(b.detail),
+           kind==='event' && b.date!=null ? z.iso.date().parse(b.date) : null]);
+      check(result.rowCount,'Entry unavailable',404);
       return {};
     }
     case 'publish': {

@@ -17,6 +17,7 @@ part 'metrics.dart';
 part 'report.dart';
 part 'navigation.dart';
 part 'services.dart';
+part 'about.dart';
 part 'wards.dart';
 part 'art.dart';
 part 'register.dart';
@@ -732,7 +733,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   void navigate(int i, {String? section, bool reset = false}) {
     if (reset || i == 0 && tab != 0) {
       history.clear();
-      visit = _Visit(0);
+      visit = _Visit(reset ? i : 0);
       filter = null;
       area = null;
       onlyMine = popular = false;
@@ -862,7 +863,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         return;
       }
     }
-    if (mounted) navigate(0, reset: true);
+    if (mounted) navigate(2, reset: true);
   }
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -1073,11 +1074,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 720;
     final twoColumns = MediaQuery.sizeOf(context).width >= 880;
-    final order = admin ? [0, 1, 2] : [0, 3, 4, 1, 2];
+    final order = admin ? [2, 0, 4, 1] : [0, 3, 4, 1, 2];
     void go(int i) {
       final target = order[i];
       if (target == 4) {
         compose();
+        return;
+      }
+      if (admin && target == 2 && serviceKind != null) {
+        navigate(2, reset: true);
         return;
       }
       if (target == tab) {
@@ -1094,7 +1099,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final names = [
       admin ? t('Queue', 'कार्य') : t('Home', 'होम'),
       t('My issues', 'मेरी रिपोर्ट'),
-      t('Village', 'गाँव'),
+      admin ? t('Dashboard', 'डैशबोर्ड') : t('Village', 'गाँव'),
       t('Register', 'रजिस्टर'),
       t('Report', 'शिकायत'),
     ];
@@ -1122,7 +1127,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     access,
                     key: entry.serviceKey,
                     initial: entry.section,
-                    onSelect: service,
+                    onSelect: (key) {
+                      if (admin && key == 'queue') {
+                        navigate(0);
+                        return;
+                      }
+                      if (admin && key == 'assist') {
+                        compose();
+                        return;
+                      }
+                      service(key);
+                    },
                     back: back,
                     voterKey: entry.voterKey,
                     openWard: (ward) => register(ward: ward),
@@ -1191,18 +1206,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   ),
                 if (tab == 0)
                   SliverToBoxAdapter(child: admin ? adminStats() : overview()),
-                if (tab == 0 && admin)
-                  SliverToBoxAdapter(
-                    child: ListTile(
-                      leading: const Icon(Icons.how_to_vote_outlined),
-                      title: Text(t('Add slip', 'पर्ची जोड़ें')),
-                      trailing: const Icon(Icons.add),
-                      onTap: () => showDialog<void>(
-                        context: context,
-                        builder: (_) => const AddVoterSlip(),
-                      ),
-                    ),
-                  ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 12, 14, 10),
                   sliver: SliverToBoxAdapter(

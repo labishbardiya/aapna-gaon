@@ -230,6 +230,21 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     if(kind==='scheme') await call(boss,'withdrawNotice',{id:post.id},404);
     if (kind === 'facility') assert.equal((await call(first, 'facility', { id: post.id })).ward, 1);
   }
+  for(const kind of ['contact','area','scheme','office','event']){
+    const latest=async()=> (await call(first,'village',{kind})).items[0];
+    if(kind==='contact')await call(boss,'publish',{kind,title:'Test office',detail:'12345'});
+    const id=(await latest()).id;
+    const edit={kind,id,title:'Updated',detail:kind==='contact'?'123456':'New hours',date:'2027-03-01'};
+    for(const action of ['editNotice','withdrawNotice'])await call(first,action,edit,401);
+    await call(boss,'editNotice',{...edit,kind:'notice'},404);
+    if(kind==='contact')await call(boss,'editNotice',{...edit,detail:'invalid'},400);
+    if(kind==='event')await call(boss,'editNotice',{...edit,date:'2027-02-29'},400);
+    await call(boss,'editNotice',edit);
+    assert.equal((await latest()).title,'Updated');
+    if(kind==='event') assert.equal((await latest()).date,edit.date);
+    await call(boss,'withdrawNotice',edit);
+    assert.notEqual((await latest())?.id,id);
+  }
   await call(boss,'publish',{kind:'event',date:'2027-02-29',title:'Hall',detail:'Test'},400);
   await call(boss,'publish',{kind:'event',title:'Hall',detail:'Test'});
   assert.equal((await call(first,'village',{kind:'event'})).items[0].date,null);
