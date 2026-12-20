@@ -8,9 +8,9 @@ async function importRoll(db, records) {
     throw Error('Wrong roll target');
   if(records.length!==2611)throw Error('Unexpected count');
   const seen=new Set();
-  for(const {ward,serial,age,sex,house,epic} of records){
+  for(const {ward,serial,relation,sex,house,epic} of records){
     const id=ward+'/'+serial;
-    if(seen.has(id)||!age||!sex||[age,sex,house,epic].some(x=>x!==null&&
+    if(seen.has(id)||!relation||!sex||[relation,sex,house,epic].some(x=>x!==null&&
        (typeof x!=='string'||!x.startsWith('iVBOR')||x.length>10000)))throw Error('Invalid crop');
     seen.add(id);
   }
@@ -18,8 +18,8 @@ async function importRoll(db, records) {
   for(let i=0;i<records.length;i+=200){
     const result=await db.query(
       `update gaon_trial_01.voter_names n
-       set details=jsonb_build_object('age',f.age,'sex',f.sex,'house',f.house,'epic',f.epic)
-       from jsonb_to_recordset($1) f(ward int,serial int,age text,sex text,house text,epic text)
+       set details=jsonb_build_object('relation',f.relation,'sex',f.sex,'house',f.house,'epic',f.epic)
+       from jsonb_to_recordset($1) f(ward int,serial int,relation text,sex text,house text,epic text)
        join gaon_trial_01.electoral_slips s using(ward,serial)
        where n.token=s.lookup and n.ward=f.ward and n.serial=f.serial`,
       [JSON.stringify(records.slice(i,i+200))]);

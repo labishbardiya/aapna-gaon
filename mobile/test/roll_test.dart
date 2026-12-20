@@ -22,7 +22,11 @@ class RollClient extends Client {
       'matched': true,
       'ward': 1,
       'serial': 7,
-      'details': {'epic': 'TEST-42'},
+      'details': {
+        'epic': 'TEST-42',
+        'relation': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'age': 36,
+      },
       'image': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     };
   }
@@ -52,6 +56,14 @@ void main() {
     expect(find.textContaining('Room 13'), findsNothing);
     expect(find.text('Unofficial slip'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
+    expect(find.textContaining('Age'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(SlipLayout),
+        matching: find.byType(Image),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Add or edit details'), findsNothing);
     expect(find.textContaining('TEST-42'), findsOneWidget);
     expect(client.requests.length, 2);

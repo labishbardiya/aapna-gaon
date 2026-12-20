@@ -3,9 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('Hindi slip pairs four rows and wraps on narrow displays', (
-    t,
-  ) async {
+  testWidgets('Hindi slip omits age and wraps on narrow displays', (t) async {
     hi = true;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -37,6 +35,7 @@ void main() {
       expect(t.takeException(), isNull);
       expect(find.textContaining('दीपा शर्मा'), findsOneWidget);
       expect(find.textContaining('महिला'), findsOneWidget);
+      expect(find.textContaining('आयु'), findsNothing);
       if (width >= 250) {
         final a = t.getTopLeft(find.textContaining('क्रमांक'));
         final b = t.getTopLeft(find.textContaining('ग्राम'));
