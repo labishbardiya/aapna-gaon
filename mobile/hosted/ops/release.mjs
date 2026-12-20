@@ -1,3 +1,4 @@
+import {checkDownload} from './delivery.mjs';
 // Only stage or verify artifacts. Never publish a manifest ahead of its APK.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -56,9 +57,7 @@ if(mode==='rollback-check'){
   } else if(mode==='verify'){
     const release=JSON.parse(run('gh','api','repos/{owner}/{repo}/releases/tags/v'+version));
     requirePublished(current,release,{versionCode,version,sha256:sha});
-    const res=await fetch(base+'Gaon-Preview.apk',{redirect:'error',signal:AbortSignal.timeout(90000)});
-    assert.equal(res.status,200);
-    assert.equal(digest(new Uint8Array(await res.arrayBuffer())),sha);
+    await checkDownload(base,current);
   } else throw Error('Use stage APK NEW_DIRECTORY or verify APK');
   console.log({mode,version,versionCode,sha});
 }
