@@ -17,7 +17,7 @@ Future<void> showWardMap(BuildContext context, int ward) {
             Text(t(w['boundaryEn'], w['boundaryHi'])),
             const Divider(),
             Text(
-              "${t('Polling booth', 'मतदान केंद्र')} ${w['booth']}",
+              t('Polling station', 'मतदान केंद्र'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             Text(t(w['stationEn'], w['stationHi'])),
@@ -616,8 +616,8 @@ class _Services extends State<Services> {
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
                 labelText: t(
-                  'Ward number, locality or booth',
-                  'वार्ड संख्या, मोहल्ला या मतदान केंद्र',
+                  'Ward number or locality',
+                  'वार्ड संख्या या मोहल्ला',
                 ),
               ),
               onChanged: (v) => setState(() => wardQuery = v),

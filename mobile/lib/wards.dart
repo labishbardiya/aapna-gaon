@@ -8,7 +8,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Dhindha",
     "boundaryHi": "सरस्यों की ढाणी, घोडेलों की ढाणी, अहीरों की ढाणी, कारवालों की ढाणी, रेलवे स्टेशन की ढाणी",
     "boundaryEn": "Sarsyon Ki Dhani, Ghodelon Ki Dhani, Ahiron Ki Dhani, Karawalon Ki Dhani, Railway Station Ki Dhani",
-    "booth": 35,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 13",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 13",
     "male": 116,
@@ -22,7 +21,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Dhindha",
     "boundaryHi": "तेजाजी का चौक, मीणो का मोहल्ला, राजपूतो का मोहल्ला (अनुभाग 4), खातियों का मोहल्ला",
     "boundaryEn": "Tejaji Ka Chowk, Meeno Ka Mohalla, Rajputo Ka Mohalla (section 4), Khatiyon Ka Mohalla",
-    "booth": 36,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 15",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 15",
     "male": 161,
@@ -36,7 +34,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Dhindha, Chandsinghpura",
     "boundaryHi": "खेजड़ा की ढाणी, कुसुम्बीवालों की ढाणी, नुवासडा, सुण्डा की ढाणी, आमागढ़, खोराणियों की ढाणी",
     "boundaryEn": "Khejra Ki Dhani, Kusumbiwalon Ki Dhani, Nuvasra, Sunda Ki Dhani, Amagarh, Khoraniyon Ki Dhani",
-    "booth": 37,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 17",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 17",
     "male": 210,
@@ -50,7 +47,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Chandsinghpura",
     "boundaryHi": "इनाम वाली ढाणी, पाना वाली कोठी, नहर टिब्बा बालाजी रोड, चांदसिंहपुरा, कंदूदरा की ढाणी",
     "boundaryEn": "Inam Wali Dhani, Pana Wali Kothi, Nahar Tibba Balaji Road, Chandsinghpura, Kandudara Ki Dhani",
-    "booth": 37,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 17",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 17",
     "male": 256,
@@ -64,7 +60,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Kanderiyon Ki Dhani",
     "boundaryHi": "मकान सं. 192 से 211 तक",
     "boundaryEn": "Houses 192–211",
-    "booth": 36,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 15",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 15",
     "male": 123,
@@ -78,7 +73,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Kanderiyon Ki Dhani",
     "boundaryHi": "मकान सं. 172 से 191 तक",
     "boundaryEn": "Houses 172–191",
-    "booth": 36,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 15",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 15",
     "male": 135,
@@ -92,7 +86,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Dhindha",
     "boundaryHi": "जैनियों का मोहल्ला, नाईयों का मोहल्ला, ब्राह्मणों का मोहल्ला, राजपूतों का मोहल्ला (अनुभाग 8)",
     "boundaryEn": "Jainiyon Ka Mohalla, Naiyon Ka Mohalla, Brahmanon Ka Mohalla, Rajputon Ka Mohalla (section 8)",
-    "booth": 35,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 13",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 13",
     "male": 124,
@@ -106,7 +99,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Dhindha",
     "boundaryHi": "बलाईयों का मोहल्ला, बेरवों का मोहल्ला, गुर्जरों का मोहल्ला, राजपूतों का मोहल्ला (अनुभाग 11)",
     "boundaryEn": "Balaiyon Ka Mohalla, Berwon Ka Mohalla, Gurjaron Ka Mohalla, Rajputon Ka Mohalla (section 11)",
-    "booth": 35,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 13",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 13",
     "male": 120,
@@ -120,7 +112,6 @@ const wardDirectory = <Map<String, dynamic>>[
     "villageEn": "Dhindha",
     "boundaryHi": "कुमावतों का मोहल्ला, रेगरों का मोहल्ला",
     "boundaryEn": "Kumawaton Ka Mohalla, Regaron Ka Mohalla",
-    "booth": 35,
     "stationHi": "राजकीय उच्च माध्यमिक विद्यालय, ढीण्ढा, कमरा नं. 13",
     "stationEn": "Government Senior Secondary School, Dhindha, Room 13",
     "male": 113,
@@ -138,7 +129,6 @@ final _wardKeys = {
 bool matchesWard(Map<String, dynamic> row, String input) {
   final q = HindiSearchKey(input);
   return row['id'].toString() == q.text ||
-      row['booth'].toString() == q.text ||
       (_wardKeys[row] ??
               HindiSearchKey(row.values.whereType<String>().join(' ')))
           .matches(q);
