@@ -43,9 +43,9 @@ if(mode==='rollback-check'){
     assert.equal(run('git','status','--porcelain').trim(),'','Stage from a clean checkout');
     const head=run('git','rev-parse','HEAD').trim();
     assert.equal(run('git','ls-remote','origin','refs/heads/main').split(/\s/)[0],head);
-    const runs=JSON.parse(run('gh','run','list','--workflow','ci.yml','--branch','main','--event','push',
+    const runsFor=workflow=>JSON.parse(run('gh','run','list','--workflow',workflow,'--branch','main','--event','push',
       '--commit',head,'--json','conclusion,headSha'));
-    requireBuild(runs,head);
+    requireBuild(runsFor,head);
     const source=readFileSync(new URL('../../pubspec.yaml',import.meta.url),'utf8');
     assert.equal(source.match(/^version: (.+)$/m)?.[1],version+'+'+code);
     mkdirSync(directory,{recursive:false,mode:0o700});
