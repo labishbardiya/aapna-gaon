@@ -21,7 +21,8 @@ Replace the serial and APK path as needed. Without those environment variables t
 4. Sign out. The original device can confirm or reopen the resolution. Admins can merge a duplicate by entering an approved open target ticket in the same village and category. Tap the ticket in Details to select and copy it.
 5. Use Announcements for water and electricity updates. Schemes, localities, offices, events and contacts have separate lists.
 6. Test the board using fictional data. Sign in to approve a pending lost-and-found post or donor registration. Check that another installation sees reviewed items and donor group totals only. Consented blood requests publish immediately. Check that only the group, time and request ID are public. Keep names and phone numbers private. A volunteer can withdraw their own entry. Contact is mediated manually and requires renewed permission before disclosing a number.
-7. Open Village → Voter & family slips. Add a fictional household slip or import the example below. Try Deepa or दीपा, switch to family mode and check the unofficial label on exports. Remove the slip after testing.
+7. Open Village → Voter slips. Search by name. Only signed-in admins can add a public slip from the dashboard. Use fictional entries only in isolated test environments.
+
 
 ## Drafts and queued reports
 
@@ -56,20 +57,10 @@ For a persistent environment, use an isolated PostgreSQL database, apply every f
 - Overview statistics use approved complaints. Admins can publish a safe landmark and an opted-in, reviewed photo. Callback details stay in the authenticated queue. Verify retention requirements before accepting anyone’s personal information.
 - Before wider deployment, verify real Supabase sign-in, signing, native voice and photos, tablet accessibility, iOS on hardware, revocation and retention, offline recovery, representative load and notification delivery. The local test APK was built using the Flutter AOT compiler and Android SDK tools. The standard Gradle and Xcode builds are separate verification steps.
 
-### Household slip import
-
-Paste a JSON array under **Import JSON**. Example with fictional data
-
-```json
-[{"name":"दीपा","relative":"मोहन","age":36,"sex":"F","ward":1,"house":"11","serial":1}]
-```
-
-Use only your household's verified entries from the Dhindha 2026 roll. Each entry requires all fields shown. Optional `en` provides an English spelling. Use age 18–150, sex F/M/O, ward 1–9 and positive serial numbers. The ward and serial pair must be unique. The app derives polling stations from the ward, groups family members by ward and house, and saves up to 32 slips in device secure storage. Anyone using the unlocked app can view them. Remove each slip before handing over a device. Exports and clipboard copies remain outside app control. The app does not verify identities or issue official slips.
-
 ### Dhindha voter lookup
 
-Under Voter slip, open Search 2026 voter roll. Type a Hindi or Latin name and select a suggestion. Ward, house number and serial filters are optional. The name and ward are publicly discoverable. Opening a suggestion returns the printed name and serial for an unofficial polling reference. Check the current record with Rajasthan SEC. OCR and transliteration are approximate.
+Open Voter slip. Type a Hindi or Latin name and select a suggestion. Ward, house number and serial filters are optional. The name and ward are publicly discoverable. Opening a suggestion returns the printed name and serial for an unofficial polling reference. Check the current record with Rajasthan SEC. OCR and transliteration are approximate.
 
-Queries wait 325 ms after typing stops. Postgres GIN indexes support prefix and spelling variant matches. Results are capped at eight with installation and network rate limits. These controls do not authenticate residents. No house numbers, relatives or voter IDs are returned.
+Queries wait 325 ms after typing stops. Postgres GIN indexes support prefix and spelling variant matches. Results are capped at eight with installation and network rate limits. These controls do not authenticate residents. No house numbers or voter IDs are returned.
 
 Operators must keep source documents, extraction output and GAON_ROLL_KEY outside the repository and deployment directories. Run mobile/hosted/ops/import-roll.mjs locally with the protected database connection, matching key and private input path. The script rolls back unless passed --commit. It checks the dedicated production database identity and per-ward totals. A changed spelling algorithm or key requires reindexing. Never use production rolls for staging or tests.

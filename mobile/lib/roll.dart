@@ -1,13 +1,23 @@
 part of 'main.dart';
 
 class RollLookup extends StatefulWidget {
-  const RollLookup({super.key});
+  const RollLookup({super.key, this.back});
+  final VoidCallback? back;
   @override
   State<RollLookup> createState() => _RollLookupState();
 }
 
 class _RollLookupState extends State<RollLookup> {
   Map<String, String> details = {};
+  bool closeDetail() {
+    if (result == null) return false;
+    setState(() {
+      result = null;
+      details = {};
+    });
+    return true;
+  }
+
   final boundary = GlobalKey();
   final query = TextEditingController();
   final house = TextEditingController();
@@ -97,12 +107,26 @@ class _RollLookupState extends State<RollLookup> {
     final record = result;
     final int? ward = record?['ward'];
 
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 18),
-      contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      title: Text(t('Dhindha voter slip', 'ढीण्ढा मतदाता पर्ची')),
-      content: SingleChildScrollView(
-        child: record == null
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+      children: [
+        Row(
+          children: [
+            BackButton(
+              onPressed: () {
+                if (!closeDetail()) widget.back?.call();
+              },
+            ),
+            Expanded(
+              child: Text(
+                t('Voter slips', 'मतदाता पर्ची'),
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        record == null
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,12 +142,22 @@ class _RollLookupState extends State<RollLookup> {
                       ),
                       counterText: '',
                       prefixIcon: const Icon(Icons.search),
+                      suffixIcon: query.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: t('Clear search', 'खोज हटाएँ'),
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                query.clear();
+                                changed();
+                              },
+                            ),
                     ),
                   ),
                   Text(
                     t(
-                      'Type at least 2 letters. Search uses the village server.',
-                      'कम से कम 2 अक्षर लिखें। खोज गाँव के सर्वर पर होगी।',
+                      'Type your name to search the 2026 roll.',
+                      '2026 की सूची में अपना नाम खोजें।',
                     ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -192,10 +226,11 @@ class _RollLookupState extends State<RollLookup> {
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Image.memory(
-                    base64Decode(record['image']),
-                    semanticLabel: name,
-                  ),
+                  if (record['image'] != null)
+                    Image.memory(
+                      base64Decode(record['image']),
+                      semanticLabel: name,
+                    ),
                   TextButton.icon(
                     icon: const Icon(Icons.edit_outlined),
                     label: Text(
@@ -223,26 +258,41 @@ class _RollLookupState extends State<RollLookup> {
                   ),
                 ],
               ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t('Close', 'बंद करें')),
-        ),
-        if (record != null) ...[
-          TextButton(
-            onPressed: () => setState(() => result = null),
-            child: Text(t('Back', 'वापस')),
-          ),
-          for (final action in [
-            ('saveImage', t('Save', 'सहेजें')),
-            ('printImage', t('Print', 'प्रिंट')),
-          ])
-            TextButton(
-              onPressed: () => exportSlip(context, boundary, action.$1),
-              child: Text(action.$2),
+        if (record == null) ...[
+          const Divider(height: 32),
+          TextButton.icon(
+            icon: const Icon(Icons.open_in_new),
+            label: Text(
+              t(
+                'Find a voter · Rajasthan SEC',
+                'मतदाता खोजें · राजस्थान निर्वाचन आयोग',
+              ),
             ),
-        ],
+            onPressed: () async {
+              try {
+                if (await device.invokeMethod<bool>('voterSearch') == true)
+                  return;
+              } on PlatformException {
+                // The device may have no browser.
+              }
+              if (context.mounted)
+                message(context, 'sec.rajasthan.gov.in → Search Voter');
+            },
+          ),
+        ] else
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              for (final action in [
+                ('saveImage', t('Save', 'सहेजें')),
+                ('printImage', t('Print', 'प्रिंट')),
+              ])
+                TextButton(
+                  onPressed: () => exportSlip(context, boundary, action.$1),
+                  child: Text(action.$2),
+                ),
+            ],
+          ),
       ],
     );
   }

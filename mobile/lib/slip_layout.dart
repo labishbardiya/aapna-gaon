@@ -57,7 +57,7 @@ class SlipLayout extends StatelessWidget {
         cell(t('Ward', 'वार्ड'), '$ward', bold: true),
       ],
       [
-        cell(t('Father / spouse', 'पिता/ पति'), value('relative')),
+        cell(t('Booth', 'बूथ'), area['booth'].toString()),
         cell(t('Voter ID', 'मतदाता आईडी'), value('epic')),
       ],
       [
@@ -85,7 +85,7 @@ class SlipLayout extends StatelessWidget {
                   for (final row in rows) row[i],
               ],
               const Divider(),
-              Text("${t('Polling booth', 'मतदान केंद्र')} ${area['booth']}"),
+
               Text(t(area['stationEn'], area['stationHi'])),
               Text(
                 t(
@@ -104,9 +104,8 @@ class SlipLayout extends StatelessWidget {
 
 Future<Map<String, String>?> editSlipFields(
   BuildContext context,
-  Map<String, String> current, {
-  bool household = false,
-}) {
+  Map<String, String> current,
+) {
   final draft = Map.of(current);
   return showDialog<Map<String, String>>(
     context: context,
@@ -124,12 +123,10 @@ Future<Map<String, String>?> editSlipFields(
           ),
           for (final field in {
             'village': t('Village', 'ग्राम'),
-            if (!household) ...{
-              'relative': t('Father / spouse', 'पिता/ पति'),
-              'house': t('House number', 'मकान संख्या'),
-              'age': t('Age', 'आयु'),
-              'sex': t('Sex', 'लिंग'),
-            },
+
+            'house': t('House number', 'मकान संख्या'),
+            'age': t('Age', 'आयु'),
+            'sex': t('Sex', 'लिंग'),
             'epic': t('Voter ID', 'मतदाता आईडी'),
           }.entries)
             TextFormField(

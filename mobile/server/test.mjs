@@ -75,6 +75,18 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   token = (await call(boss, 'login', { email: 'admin@demo.example', password })).token;
   for (const action of ['login', 'queue', 'original', 'approve', 'publish'])
     await call(boss, action, {}, 403, publicApi);
+  process.env.GAON_ROLL_KEY=randomBytes(32).toString('hex');
+  const slip={name:'दीपा शर्मा',ward:1,serial:777,house:23};
+  await call(first,'addSlip',slip,401);
+  await call(boss,'addSlip',slip,403,publicApi);
+  await call(boss,'addSlip',{...slip,extra:'forbidden'},400);
+  await call(boss,'addSlip',slip);
+  await call(boss,'addSlip',slip,409);
+  const found=await call(first,'electoral',{mode:'suggest',name:'Deepa',house:23});
+  assert.equal(found.items.length,1);
+  const opened=await call(first,'electoral',{mode:'open',token:found.items[0].token});
+  assert.equal(opened.serial,777);
+  assert.equal(opened.image,null);
   const photo = (await readFile('mobile/server/fixtures/fixture.jpg')).toString('base64');
   const report = {
     key: randomUUID(),

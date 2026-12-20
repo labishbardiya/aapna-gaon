@@ -8,11 +8,11 @@ class _Visit {
   final scrollKey = UniqueKey();
   final int tab;
   final String? section;
-  final GlobalKey<_VoterSlips>? voterKey;
+  final GlobalKey<_RollLookupState>? voterKey;
   final bool admin;
   _Visit(this.tab, {this.section})
     : admin = api.admin != null,
-      voterKey = section == 'voter' ? GlobalKey<_VoterSlips>() : null;
+      voterKey = section == 'voter' ? GlobalKey<_RollLookupState>() : null;
   String? filter;
   int? area;
   bool onlyMine = false,

@@ -1,4 +1,3 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -1192,6 +1191,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                   ),
                 if (tab == 0)
                   SliverToBoxAdapter(child: admin ? adminStats() : overview()),
+                if (tab == 0 && admin)
+                  SliverToBoxAdapter(
+                    child: ListTile(
+                      leading: const Icon(Icons.how_to_vote_outlined),
+                      title: Text(t('Add slip', 'पर्ची जोड़ें')),
+                      trailing: const Icon(Icons.add),
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => const AddVoterSlip(),
+                      ),
+                    ),
+                  ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(18, 12, 14, 10),
                   sliver: SliverToBoxAdapter(

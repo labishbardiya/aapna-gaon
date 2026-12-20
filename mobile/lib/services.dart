@@ -218,7 +218,7 @@ class Services extends StatefulWidget {
   final String? initial;
   final ValueChanged<String> onSelect;
   final VoidCallback back;
-  final GlobalKey<_VoterSlips>? voterKey;
+  final GlobalKey<_RollLookupState>? voterKey;
   final ValueChanged<int> openWard;
   const Services(
     this.admin,
@@ -299,7 +299,7 @@ class _Services extends State<Services> {
     'lost' => t('Lost & found', 'खोया पाया'),
     'event' => t('Village events & meetings', 'कार्यक्रम और ग्राम सभा'),
     'scheme' => t('Government schemes', 'सरकारी योजनाएँ'),
-    'voter' => t('Voter & family slips', 'मतदाता व परिवार पर्ची'),
+    'voter' => t('Voter slips', 'मतदाता पर्ची'),
     'blood' => t('Blood donors & requests', 'रक्तदाता और ज़रूरत'),
     _ => t('Announcements', 'सूचनाएँ'),
   };
@@ -524,7 +524,7 @@ class _Services extends State<Services> {
         ),
       );
     final back = widget.back;
-    if (k == 'voter') return VoterSlips(back, key: widget.voterKey);
+    if (k == 'voter') return RollLookup(back: back, key: widget.voterKey);
     if (k == 'blood' || k == 'lost')
       return Board(k, widget.admin, back, key: boardKey);
     return RefreshIndicator(
