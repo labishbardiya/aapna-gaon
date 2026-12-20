@@ -32,15 +32,15 @@ try {
   await db.query(`create table if not exists gaon_trial_01.owner_login (
     user_id uuid primary key references gaon_trial_01.staff_members, key_hash text unique not null);
     revoke all on gaon_trial_01.owner_login from public`);
-  const { ownerHash } = JSON.parse(readFileSync('public-key.json', 'utf8'));
+  const { ownerHash, rotateOwner } = JSON.parse(readFileSync('public-key.json', 'utf8'));
   if (ownerHash) {
     if (!/^[a-f0-9]{64}$/.test(ownerHash)) throw Error('Invalid owner configuration');
     const changed = await db.query(
       `insert into gaon_trial_01.owner_login as o values ('a307d15d-0836-4ed7-a266-b903d96d01c5',$1)
-       on conflict(user_id) do update set key_hash=excluded.key_hash where o.key_hash<>excluded.key_hash`,
-      [ownerHash],
+       on conflict(user_id) do update set key_hash=excluded.key_hash where $2::boolean and o.key_hash<>excluded.key_hash`,
+      [ownerHash,rotateOwner===true],
     );
-    if (changed.rowCount && JSON.parse(readFileSync('public-key.json','utf8')).rotateOwner) {
+    if (changed.rowCount && rotateOwner===true) {
       await db.query("delete from gaon_trial_01.mobile_sessions where user_id='a307d15d-0836-4ed7-a266-b903d96d01c5'");
     }
   }

@@ -27,15 +27,19 @@ import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import {login,admin} from './pilot-session.mjs';
+import {login,admin,changePassword} from './pilot-session.mjs';
 const db=new pg.Client({connectionString:process.env.DATABASE_URL});
 await db.connect();
 const run=(file,...args)=>execFileSync(process.execPath,[process.env.OPS+'/'+file+'.mjs',...args]);
-const first=randomUUID(),second=randomUUID();
+const first=randomUUID(),second='a307d15d-0836-4ed7-a266-b903d96d01c5';
 const signIn=async file=>'Bearer '+(await login(db,{email:'admin@pilot.local',password:readFileSync(file,'utf8')})).token;
 for(const id of [first,second]) {
   run('owner','--create',id);
-  run('admin','create',id,id);
+  if(id===first) run('admin','create',id,id);
+  else {
+    run('owner','--stage',id);
+    execFileSync(process.execPath,['setup.mjs']);
+  }
 }
 const one=await signIn(first),two=await signIn(second);
 assert.equal(await admin(db,one),first);
@@ -49,12 +53,32 @@ run('admin','revoke',first);
 await assert.rejects(admin(db,next));
 await assert.rejects(signIn('replacement'));
 assert.equal(await admin(db,two),second);
-await db.query("update gaon_trial_01.mobile_sessions set expires_at=now()-interval '1 second'");
+const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+const old=readFileSync(second,'utf8');
+const newPassword='New test passphrase '+randomUUID();
+const change=(currentPassword,password)=>changePassword(pool,second,{currentPassword,newPassword:password},two);
+await assert.rejects(change(old,'short'));
+await assert.rejects(change('incorrect password',newPassword));
+await assert.rejects(change(old,old));
+const another=await signIn(second);
+await db.query("insert into gaon_trial_01.access_codes(code_hash,user_id,expires_at) values('fixture',$1,now()+interval '1 min')",[second]);
+await change(old,newPassword);
+await assert.rejects(admin(db,another));
 await assert.rejects(admin(db,two));
+await assert.rejects(signIn(second));
+assert.equal((await db.query('select user_id from gaon_trial_01.access_codes where user_id=$1',[second])).rowCount,0);
+execFileSync(process.execPath,['setup.mjs']);
+await assert.rejects(signIn(second));
+const fresh='Bearer '+(await login(db,{email:'admin@pilot.local',password:newPassword})).token;
+assert.equal(await admin(db,fresh),second);
+await pool.end();
+await db.query("update gaon_trial_01.mobile_sessions set expires_at=now()-interval '1 second'");
+await assert.rejects(admin(db,fresh));
 await db.end();
 console.log('Admin separation, rotation, revocation and expiry passed');
 JS
 # Pin two disposable databases. Swapped app configuration must fail on setup.
+node --input-type=module -e "import fs from 'node:fs';const p='public-key.json';const k=JSON.parse(fs.readFileSync(p));delete k.ownerHash;fs.writeFileSync(p,JSON.stringify(k))"
 export GAON_VILLAGE=alpha GAON_TARGET=staging VERCEL_PROJECT_ID=prj_alpha
 export GAON_GATEWAY_SECRET=$(openssl rand -hex 32)
 node setup.mjs

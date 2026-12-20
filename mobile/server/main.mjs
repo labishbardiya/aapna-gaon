@@ -23,6 +23,7 @@ const text = (n) => z.string().trim().min(1).max(n);
 const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area']);
 const protectedActions = new Set([
   'addSlip',
+  'changePassword',
   'shareOffer',
   'adminHistory',
   'queue',
@@ -290,6 +291,10 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match) {
   const user = protectedActions.has(b.action)
     ? await sessions.admin(pool, req.headers.authorization)
     : null;
+  if (b.action === 'changePassword') {
+    check(user && sessions.changePassword, 'Password management unavailable', 403);
+    return sessions.changePassword(pool, user, b, req.headers.authorization);
+  }
   let network;
   if (['file', 'support', 'submitEntry', 'offerBlood','electoral'].includes(b.action)) {
     if (gateway) {

@@ -17,6 +17,7 @@ part 'metrics.dart';
 part 'report.dart';
 part 'navigation.dart';
 part 'services.dart';
+part 'change_password.dart';
 part 'about.dart';
 part 'wards.dart';
 part 'art.dart';
