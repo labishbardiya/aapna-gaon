@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 
-export function requireBuild(runs, head) {
-  assert.equal(runs[0]?.headSha, head, 'Missing CI for the selected commit');
-  assert.equal(runs[0]?.conclusion, 'success', 'Main CI must pass first');
+export function requireBuild(runsFor, head) {
+  for (const workflow of ['ci.yml','defense.yml']) {
+    const [latest] = runsFor(workflow);
+    assert.equal(latest?.headSha, head, 'Missing '+workflow+' for the selected commit');
+    assert.equal(latest?.conclusion, 'success', workflow+' must pass first');
+  }
 }
 
 export function requirePublished(current, release, expected) {
