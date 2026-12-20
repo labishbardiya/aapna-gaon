@@ -16,6 +16,7 @@ export function lookupKey(ward, name, kind, number) {
 }
 
 export async function electoral(db,b,key,network) {
+  if(b.mode==="suggest" || b.mode==="open") return suggest(db,b,key,network);
   const q=z.object({
     ward:z.number().int().min(1).max(9),
     name:z.string().trim().min(2).max(100).regex(/^[a-zA-Z\u0900-\u0963\u200c\u200d .'-]+$/u),
@@ -29,4 +30,50 @@ export async function electoral(db,b,key,network) {
     [lookupKey(q.ward,q.name,q.kind,q.number),q.ward]);
   if(rows.length!==1) return {matched:false,ambiguous:rows.length>1};
   return {matched:true,serial:rows[0].serial,image:rows[0].image};
+}
+
+// Symmetric deletion keys allow a single typo without scanning the roll.
+export function variants(word) {
+  const keys=[word];
+  if(word.length>=4) for(let n=0;n<word.length;n++)
+    keys.push(word.slice(0,n)+word.slice(n+1));
+  return keys;
+}
+
+export function nameIndex(names) {
+  const keys=new Set();
+  for(const name of names) {
+    for(const term of [name,...name.split(/\s+/)]) {
+      const word=voterName(term);
+      for(let n=2;n<=word.length;n++) keys.add(word.slice(0,n));
+    }
+  }
+  return {keys:[...keys],variants:[...new Set([...keys].filter(k=>k.length>=4).flatMap(variants))]};
+}
+
+export async function suggest(db,b,key,network) {
+  check(network && process.env.GAON_ROLL_KEY?.length>=32,'Lookup unavailable',503);
+  await limit(db,'names:'+key,45,60);
+  await limit(db,'names-net:'+network,450,60);
+  if(b.mode==='open'){
+    const token=z.string().regex(/^[0-9a-f]{64}$/).parse(b.token);
+    const {rows}=await db.query(
+      'select ward,serial,image from mysociety.electoral_slips where lookup=$1 limit 1',[token]);
+    return rows.length ? {matched:true,...rows[0]} : {matched:false};
+  }
+  const q=z.object({name:z.string().trim().min(2).max(80),
+    ward:z.number().int().min(1).max(9).optional(),
+    house:z.number().int().min(0).max(999999).optional(),
+    serial:z.number().int().min(1).max(999999).optional()}).parse(b);
+  const word=voterName(q.name);
+  if(word.length<2)return {items:[]};
+  const {rows}=await db.query(
+    `select token,ward,label from mysociety.voter_names
+     where (keys @> array[$1::text] or variants && $2::text[])
+       and ($3::int is null or ward=$3) and ($4::int is null or serial=$4)
+       and ($5::text is null or house_key=$5)
+     order by (keys @> array[$1::text]) desc, length(label),ward,serial limit 8`,
+    [word,word.length>=4?variants(word):[],q.ward??null,q.serial??null,
+      q.house==null?null:lookupKey(0,'','house',q.house)]);
+  return {items:rows};
 }

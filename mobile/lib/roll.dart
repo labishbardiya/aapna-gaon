@@ -7,150 +7,183 @@ class RollLookup extends StatefulWidget {
 }
 
 class _RollLookupState extends State<RollLookup> {
-  final form = GlobalKey<FormState>();
   final boundary = GlobalKey();
-  String name = '', number = '';
-  int? ward;
-  bool serial = false, loading = false;
+  final query = TextEditingController();
+  final house = TextEditingController();
+  final serial = TextEditingController();
+  int? filter;
+  int generation = 0;
+  Timer? timer;
+  bool loading = false;
+  List items = [];
   String? error;
   RowData? result;
+  String name = '';
 
-  Future<void> search() async {
-    if (loading || !form.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
+  @override
+  void dispose() {
+    timer?.cancel();
+    query.dispose();
+    house.dispose();
+    serial.dispose();
+    super.dispose();
+  }
+
+  void changed() {
+    timer?.cancel();
+    final request = ++generation;
+    final value = query.text.trim();
     setState(() {
-      loading = true;
       error = null;
+      items = [];
+      loading = value.length >= 2;
     });
+    if (!loading) return;
+    timer = Timer(
+      const Duration(milliseconds: 325),
+      () => load(request, {
+        'mode': 'suggest',
+        'name': value,
+        if (filter != null) 'ward': filter,
+        if (house.text.isNotEmpty) 'house': slipNumber(house.text),
+        if (serial.text.isNotEmpty) 'serial': slipNumber(serial.text),
+      }),
+    );
+  }
+
+  Future<void> load(int request, RowData fields) async {
     try {
-      final data = await api.call('electoral', {
-        'name': name.trim(),
-        'ward': ward,
-        'kind': serial ? 'serial' : 'house',
-        'number': slipNumber(number),
-      });
-      if (!mounted) return;
-      if (data['matched'] == true) {
+      final data = await api.call('electoral', fields);
+      if (!mounted || request != generation) return;
+      if (fields['mode'] == 'open') {
+        if (data['matched'] != true) throw StateError('Missing slip');
         result = data;
       } else {
-        error = data['ambiguous'] == true
-            ? t(
-                'Several matches. Use your roll serial number.',
-                'एक से अधिक मिलान मिले। मतदाता क्रमांक डालें।',
-              )
-            : t(
-                'No exact match. Check the full Hindi spelling and numbers or use Rajasthan SEC.',
-                'मिलान नहीं मिला। हिंदी में पूरा नाम और संख्या जाँचें या निर्वाचन आयोग की वेबसाइट देखें।',
-              );
+        items = data['items'];
+        if (items.isEmpty)
+          error = t(
+            'No matches. Try another spelling or remove filters.',
+            'कोई मिलान नहीं मिला। वर्तनी बदलें या फ़िल्टर हटाएँ।',
+          );
       }
     } catch (e) {
+      if (!mounted || request != generation) return;
       error = e.toString().contains('later')
-          ? t(
-              'Too many attempts. Try again in a minute.',
-              'एक मिनट बाद फिर कोशिश करें।',
-            )
+          ? t('Try again in a minute.', 'एक मिनट बाद कोशिश करें।')
           : t(
-              'Search unavailable. Please retry.',
-              'खोज उपलब्ध नहीं है। फिर कोशिश करें।',
+              'Search unavailable. Check your connection.',
+              'खोज उपलब्ध नहीं है। कनेक्शन जाँचें।',
             );
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && request == generation) setState(() => loading = false);
     }
   }
+
+  Widget number(TextEditingController controller, String title) => TextField(
+    controller: controller,
+    keyboardType: TextInputType.number,
+    inputFormatters: [
+      FilteringTextInputFormatter.allow(RegExp('[0-9०-९]')),
+      LengthLimitingTextInputFormatter(6),
+    ],
+    decoration: InputDecoration(labelText: title),
+    onChanged: (_) => changed(),
+  );
 
   @override
   Widget build(BuildContext context) {
     final record = result;
-    final area = ward == null ? null : wardDirectory[ward! - 1];
+    final int? ward = record?['ward'];
+    final area = ward == null ? null : wardDirectory[ward - 1];
     return AlertDialog(
       title: Text(t('Dhindha voter slip', 'ढीण्ढा मतदाता पर्ची')),
       content: SingleChildScrollView(
         child: record == null
-            ? Form(
-                key: form,
-                child: AbsorbPointer(
-                  absorbing: loading,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: query,
+                    maxLength: 80,
+                    onChanged: (_) => changed(),
+                    decoration: InputDecoration(
+                      labelText: t(
+                        'Name · Hindi or English',
+                        'नाम · हिंदी या अंग्रेज़ी',
+                      ),
+                      counterText: '',
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                  ),
+                  Text(
+                    t(
+                      'Type at least 2 letters. Search uses the village server.',
+                      'कम से कम 2 अक्षर लिखें। खोज गाँव के सर्वर पर होगी।',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    maintainState: true,
+                    title: Text(t('Optional filters', 'वैकल्पिक फ़िल्टर')),
                     children: [
-                      Text(
-                        t(
-                          'Use your details as printed in the October 2026 roll. Search is sent to the village server.',
-                          'अक्टूबर 2026 की सूची के अनुसार अपना विवरण भरें। खोज गाँव के सर्वर पर भेजी जाएगी।',
-                        ),
-                      ),
-                      TextFormField(
-                        decoration: InputDecoration(
-                          labelText: t(
-                            'Full name · Hindi or English',
-                            'पूरा नाम · हिंदी या अंग्रेज़ी',
-                          ),
-                        ),
-                        onChanged: (v) => name = v,
-                        validator: (v) =>
-                            (v ?? '').trim().length < 2 || v!.length > 100
-                            ? t('Enter your full name', 'पूरा नाम लिखें')
-                            : null,
-                      ),
                       DropdownButtonFormField<int>(
                         decoration: InputDecoration(
                           labelText: t('Ward', 'वार्ड'),
                         ),
+                        initialValue: filter ?? 0,
                         items: [
+                          DropdownMenuItem(
+                            value: 0,
+                            child: Text(t('All wards', 'सभी वार्ड')),
+                          ),
                           for (final w in wardDirectory)
                             DropdownMenuItem<int>(
                               value: w['id'],
-                              child: Text("${w['id']}"),
+                              child: Text(w['id'].toString()),
                             ),
                         ],
-                        validator: (v) =>
-                            v == null ? t('Select ward', 'वार्ड चुनें') : null,
-                        onChanged: (v) => setState(() => ward = v),
+                        onChanged: (v) {
+                          filter = v == 0 ? null : v;
+                          changed();
+                        },
                       ),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final s in [false, true])
-                            ChoiceChip(
-                              label: Text(
-                                s
-                                    ? t('Roll serial', 'मतदाता क्रमांक')
-                                    : t('House number', 'मकान संख्या'),
-                              ),
-                              selected: s == serial,
-                              onSelected: (_) => setState(() {
-                                if (serial != s) {
-                                  serial = s;
-                                  number = '';
-                                  error = null;
-                                }
-                              }),
-                            ),
-                        ],
-                      ),
-                      TextFormField(
-                        key: ValueKey(serial),
-                        decoration: InputDecoration(
-                          labelText: serial
-                              ? t('Roll serial', 'मतदाता क्रमांक')
-                              : t('House number', 'मकान संख्या'),
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp('[0-9०-९]')),
-                          LengthLimitingTextInputFormatter(6),
-                        ],
-                        onChanged: (v) => number = v,
-                        validator: (v) => slipNumber(v ?? '') == null
-                            ? t('Enter a number', 'संख्या लिखें')
-                            : null,
-                      ),
-                      if (error != null)
-                        Text(error!, style: const TextStyle(color: rust)),
-                      if (loading) const LinearProgressIndicator(),
+                      number(house, t('House number', 'मकान संख्या')),
+                      number(serial, t('Roll serial', 'मतदाता क्रमांक')),
                     ],
                   ),
-                ),
+                  if (loading) const LinearProgressIndicator(),
+                  if (error != null) Text(error!),
+                  for (final item in items)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(item['label']),
+                      subtitle: Text("${t('Ward', 'वार्ड')} ${item['ward']}"),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: loading
+                          ? null
+                          : () {
+                              FocusScope.of(context).unfocus();
+                              name = item['label'];
+                              setState(() {
+                                loading = true;
+                                error = null;
+                              });
+                              load(++generation, {
+                                'mode': 'open',
+                                'token': item['token'],
+                              });
+                            },
+                    ),
+                  if (items.length == 8)
+                    Text(
+                      t(
+                        'Type more letters or filter to narrow results.',
+                        'और अक्षर लिखें या फ़िल्टर लगाएँ।',
+                      ),
+                    ),
+                ],
               )
             : RepaintBoundary(
                 key: boundary,
@@ -200,12 +233,11 @@ class _RollLookupState extends State<RollLookup> {
           onPressed: () => Navigator.pop(context),
           child: Text(t('Close', 'बंद करें')),
         ),
-        if (record == null)
-          FilledButton(
-            onPressed: loading ? null : search,
-            child: Text(t('Search roll', 'सूची में खोजें')),
-          )
-        else
+        if (record != null) ...[
+          TextButton(
+            onPressed: () => setState(() => result = null),
+            child: Text(t('Back', 'वापस')),
+          ),
           for (final action in [
             ('saveImage', t('Save', 'सहेजें')),
             ('printImage', t('Print', 'प्रिंट')),
@@ -214,6 +246,7 @@ class _RollLookupState extends State<RollLookup> {
               onPressed: () => exportSlip(context, boundary, action.$1),
               child: Text(action.$2),
             ),
+        ],
       ],
     );
   }

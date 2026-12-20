@@ -22,3 +22,23 @@ test('electoral lookup binds full spelling, ward and house, suppresses collision
   assert.deepEqual(await search({}),{matched:false,ambiguous:true});
   await assert.rejects(search({name:'%'}));
 });
+
+test('live lookup indexes partial, mixed and misspelled names',async()=>{
+  const {nameIndex,voterName,variants}=await import('../server/electoral.mjs');
+  const index=nameIndex(['रमेश शर्मा']);
+  for(const word of ['Ram','रमेश','Ramesh शर्मा','Sharma'])
+    assert.ok(index.keys.includes(voterName(word)));
+  assert.ok(variants(voterName('Ramesh Sherma')).some(k=>index.variants.includes(k)));
+  let reads=0;
+  const db={async query(sql,args){
+    if(sql.includes('mobile_limits'))return {rowCount:1};
+    reads++;
+    assert.match(sql,/limit 8/);
+    assert.equal(args[2],2);
+    assert.equal(args[3],7);
+    assert.notEqual(args[4],42);
+    return {rows:[]};
+  }};
+  await electoral(db,{mode:'suggest',name:'Ram',ward:2,serial:7,house:42},'app','net');
+  assert.equal(reads,1);
+});

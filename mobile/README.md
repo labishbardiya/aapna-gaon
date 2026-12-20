@@ -68,8 +68,8 @@ Use only your household's verified entries from the Dhindha 2026 roll. Each entr
 
 ### Dhindha voter lookup
 
-Under Voter slip, open Search 2026 voter roll. Enter the full name in Hindi or Latin script, select the ward, then enter the house number as printed or choose the roll serial. Use the serial if the house is missing, nonnumeric or ambiguous. Check the printed name before saving. This is an unofficial reference for the 7 October 2026 roll. OCR and transliteration can miss or confuse names. The Rajasthan SEC link remains available for confirmation.
+Under Voter slip, open Search 2026 voter roll. Type a Hindi or Latin name and select a suggestion. Ward, house number and serial filters are optional. The name and ward are publicly discoverable. Opening a suggestion returns the printed name and serial for an unofficial polling reference. Check the current record with Rajasthan SEC. OCR and transliteration are approximate.
 
-The API uses an indexed, keyed lookup and returns a cropped name line and serial only for a unique match. Ward and polling station details come from the app. These inputs narrow the search but do not authenticate a person. The service limits lookups by installation and network. Keep saved copies private.
+Queries wait 325 ms after typing stops. Postgres GIN indexes support prefix and spelling variant matches. Results are capped at eight with installation and network rate limits. These controls do not authenticate residents. No house numbers, relatives or voter IDs are returned.
 
 Operators must keep source documents, extraction output and GAON_ROLL_KEY outside the repository and deployment directories. Run mobile/hosted/ops/import-roll.mjs locally with the protected database connection, matching key and private input path. The script rolls back unless passed --commit. It checks the dedicated production database identity and per-ward totals. A changed spelling algorithm or key requires reindexing. Never use production rolls for staging or tests.
