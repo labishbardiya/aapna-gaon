@@ -29,12 +29,12 @@ async function importRoll(db, records) {
       for(const lookup of lookups)keys.push({lookup,ward,serial,image});
     }
   if(expected.some(n=>n!==0)) throw Error('Ward totals differ');
+  await db.query('delete from gaon_trial_01.voter_names where token in (select lookup from gaon_trial_01.electoral_slips)');
   await db.query('delete from gaon_trial_01.electoral_slips');
   for(let i=0;i<keys.length;i+=100)
     await db.query('insert into gaon_trial_01.electoral_slips select * from json_populate_recordset(null::gaon_trial_01.electoral_slips,$1)',[JSON.stringify(keys.slice(i,i+100))]);
   const {rows}=await db.query('select count(distinct (ward,serial))::int n from gaon_trial_01.electoral_slips');
   if(rows[0].n!==2611)throw Error('Roll incomplete');
-  await db.query('delete from gaon_trial_01.voter_names');
   for(let i=0;i<index.length;i+=100)
     await db.query('insert into gaon_trial_01.voter_names select * from json_populate_recordset(null::gaon_trial_01.voter_names,$1)',[JSON.stringify(index.slice(i,i+100))]);
   const joined=await db.query('select count(*)::int n from gaon_trial_01.voter_names n join gaon_trial_01.electoral_slips s on s.lookup=n.token and s.ward=n.ward and s.serial=n.serial');

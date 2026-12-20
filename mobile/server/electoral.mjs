@@ -58,7 +58,9 @@ export async function suggest(db,b,key,network) {
   if(b.mode==='open'){
     const token=z.string().regex(/^[0-9a-f]{64}$/).parse(b.token);
     const {rows}=await db.query(
-      'select ward,serial,image from mysociety.electoral_slips where lookup=$1 limit 1',[token]);
+      `select n.ward,n.serial,s.image from mysociety.voter_names n
+       left join mysociety.electoral_slips s on s.lookup=n.token
+       where n.token=$1 limit 1`,[token]);
     return rows.length ? {matched:true,...rows[0]} : {matched:false};
   }
   const q=z.object({name:z.string().trim().min(2).max(80),
@@ -76,4 +78,25 @@ export async function suggest(db,b,key,network) {
     [word,word.length>=4?variants(word):[],q.ward??null,q.serial??null,
       q.house==null?null:lookupKey(0,'','house',q.house)]);
   return {items:rows};
+}
+
+// Staff additions have no scanned source image. Never overwrite a roll entry.
+export async function addSlip(db,b,user) {
+  check(user,'Admin required',403);
+  const {name,ward,serial,house}=z.object({
+    action:z.literal('addSlip'),
+    name:z.string().trim().min(2).max(80).regex(/^[a-zA-Z\u0900-\u0963\u200c\u200d .'-]+$/u),
+    ward:z.number().int().min(1).max(9),
+    serial:z.number().int().min(1).max(999999),
+    house:z.number().int().min(0).max(999999).optional(),
+  }).strict().parse(b);
+  const {keys,variants}=nameIndex([name]);
+  check(keys.length>0);
+  const inserted=await db.query(
+    `insert into mysociety.voter_names(token,ward,label,keys,variants,house_key,serial)
+     values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing`,
+    [lookupKey(ward,name,'serial',serial),ward,name,keys,variants,
+     house==null?null:lookupKey(0,'','house',house),serial]);
+  check(inserted.rowCount===1,'Ward and serial already exist',409);
+  return {added:true};
 }

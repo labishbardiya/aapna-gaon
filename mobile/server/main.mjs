@@ -1,4 +1,4 @@
-import {electoral} from './electoral.mjs';
+import {electoral, addSlip} from './electoral.mjs';
 import {verifyDatabase} from '../hosted/backend/isolation.mjs';
 import {imageBytes} from './images.mjs';
 import { exchange, offerActivity } from './offers.mjs';
@@ -22,6 +22,7 @@ pool.on('error', () => console.error('Idle database connection lost'));
 const text = (n) => z.string().trim().min(1).max(n);
 const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area']);
 const protectedActions = new Set([
+  'addSlip',
   'shareOffer',
   'adminHistory',
   'queue',
@@ -43,6 +44,7 @@ const protectedActions = new Set([
 ]);
 async function execute(db, b, key, user, network, durable) {
   switch (b.action) {
+    case 'addSlip': return addSlip(db,b,user);
     case 'offerBlood':
     case 'shareOffer':
     case 'withdrawOffer':

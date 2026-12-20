@@ -7,6 +7,9 @@ plugins {
 val hostedPilot = System.getenv("GAON_SIGN_PILOT") == "1"
 
 android {
+    // Compress native libraries while retaining all supported CPU architectures.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     namespace = "in.aapnogaon.mobile"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion

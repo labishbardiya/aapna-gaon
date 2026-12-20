@@ -1,4 +1,3 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -158,29 +157,18 @@ void main() {
   );
 
   testWidgets(
-    'voter detail, results and services menu unwind separately on phones',
+    'voter search and services menu unwind separately on phones',
     (t) async {
       t.view.physicalSize = const Size(410, 900);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       await home(t);
       await tap(t, 'Village');
-      FlutterSecureStorage.setMockInitialValues({
-        slipStorageKey: '[{"name":"दीपा","en":"Deepa","relative":"मोहन","age":36,"sex":"F","ward":1,"house":"11","serial":1}]',
-      });
-      await tap(t, 'Voter & family slips');
-      await t.enterText(find.byType(TextField).first, 'Deepa');
-      await t.pumpAndSettle();
-      await tap(t, 'Deepa');
-      expect(find.text('Family slip'), findsOneWidget);
+      await tap(t, 'Voter slips');
+      expect(find.byType(RollLookup), findsOneWidget);
+      expect(find.text('Add slip'), findsNothing);
       await back(t);
-      expect(find.byType(TextField), findsWidgets);
-      expect(
-        t.widget<TextField>(find.byType(TextField).first).controller!.text,
-        'Deepa',
-      );
-      await back(t);
-      expect(find.byType(VoterSlips), findsNothing);
+      expect(find.byType(RollLookup), findsNothing);
       await back(t);
       expect(find.text('Village feed'), findsOneWidget);
       await t.pumpWidget(const SizedBox());

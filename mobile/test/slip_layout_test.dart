@@ -23,7 +23,6 @@ void main() {
                   ward: 1,
                   serial: 7,
                   details: {
-                    'relative': 'मोहन',
                     'house': '11',
                     'epic': 'TEST-42',
                     'age': 36,
