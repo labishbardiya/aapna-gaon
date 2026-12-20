@@ -16,9 +16,10 @@ void main() {
     for (final w in wardDirectory) {
       expect(w['male'] + w['female'] + w['other'], w['total']);
     }
-    for (final q in ['१', '३५', 'रेलवे', 'railway']) {
+    for (final q in ['१', 'रेलवे', 'railway']) {
       expect(matchesWard(wardDirectory.first, q), isTrue);
     }
+    expect(matchesWard(wardDirectory.first, '३५'), isFalse);
     expect(matchesWard(wardDirectory.first, 'unknown'), isFalse);
   });
   testWidgets(
@@ -48,7 +49,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ward 1').last);
       await tester.pumpAndSettle();
-      expect(find.text('Polling booth 35'), findsOneWidget);
+      expect(find.textContaining('Polling booth'), findsNothing);
       expect(find.textContaining('Room 13'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
       expect(
