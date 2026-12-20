@@ -73,6 +73,10 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     return body;
   }
   token = (await call(boss, 'login', { email: 'admin@demo.example', password })).token;
+  for (const action of ['queue','adminHistory','shareOffer','inspectImage','boardAdmin',
+    'moderateEntry','assist','original','approve','start','update','reject','resolve',
+    'merge','refer','publish','editNotice','withdrawNotice'])
+    await call(first,action,{},401);
   for (const action of ['login', 'queue', 'original', 'approve', 'publish'])
     await call(boss, action, {}, 403, publicApi);
   process.env.GAON_ROLL_KEY=randomBytes(32).toString('hex');

@@ -28,7 +28,8 @@ async function burst(concurrency,rounds,ramp=false,phase='burst'){
   const status={};
   const start=performance.now();
   await Promise.all(Array.from({length:concurrency},async(_,index)=>{
-    if(ramp)await sleep(Math.floor(index/25)*20);
+    if(phase==="village")await sleep(index*20);
+    else if(ramp)await sleep(Math.floor(index/25)*20);
     for(let n=0;n<rounds;n++){
       const i=cursor++;
       const t=performance.now();
@@ -68,6 +69,9 @@ try{
     console.log(JSON.stringify({afterRamp:ramp,baselineP95ms:baseline.p95ms,
       recoveryP95ms:recovery.p95ms,recoveryErrors:recovery.errors}));
   }
+  // One request per installation spread over a minute.
+  cursor=0;
+  await burst(3000,1,true,'village');
   const alerts=issueAlerts({action:'approve',ref:'AG-1',topics:installations.map(x=>'gi_'+x)});
   const fake=async()=>Response.json({access_token:'mock',accessToken:'mock'});
   for(let n=0;n<alerts.length;n+=4) await Promise.all(alerts.slice(n,n+4).map(m=>send(m,'mock',true,fake)));

@@ -7,6 +7,7 @@ import { getVercelOidcToken } from '@vercel/oidc';
 import { alertFor, send } from '../lib/blood.mjs';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private,no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   if (!stageAccess(req.headers)) return res.status(403).json({error:'Unavailable'});
   if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json'))
     return res.status(400).json({ error: 'Expected JSON' });

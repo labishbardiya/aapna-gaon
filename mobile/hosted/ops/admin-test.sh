@@ -20,7 +20,36 @@ ln -s "$base/../node_modules" "$PGHOST/build/node_modules"
 export OPS="$base/hosted"
 cd "$PGHOST/build"
 node setup.mjs
+psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
+create role anon nologin;
+create role authenticated nologin;
+grant usage on schema gaon_trial_01 to anon, authenticated;
+grant select on all tables in schema gaon_trial_01 to anon, authenticated;
+SQL
 node setup.mjs
+psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
+begin;
+do $$
+begin
+  if exists (select from pg_class where relnamespace='gaon_trial_01'::regnamespace
+             and relkind in ('r','p') and not relrowsecurity)
+     or exists (select from pg_policies where schemaname='gaon_trial_01')
+     or not exists (select from gaon_trial_01.staff_members)
+  then raise exception 'Expected private tables with seeded staff'; end if;
+  if exists (select from pg_roles where rolname in ('anon','authenticated') and
+    (has_schema_privilege(oid,'gaon_trial_01','USAGE') or
+     has_table_privilege(oid,'gaon_trial_01.staff_members','SELECT')))
+  then raise exception 'Client grants still present'; end if;
+end $$;
+grant usage on schema gaon_trial_01 to authenticated;
+grant select on gaon_trial_01.staff_members to authenticated;
+set local role authenticated;
+do $$ begin
+  if exists (select from gaon_trial_01.staff_members)
+  then raise exception 'Client role saw staff rows'; end if;
+end $$;
+rollback;
+SQL
 node --input-type=module <<'JS'
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
