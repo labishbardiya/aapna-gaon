@@ -30,7 +30,7 @@ for action, code, fields in [
         media_type="application/json", headers=headers)
     result = case.call(base_url=origin, timeout=5, allow_redirects=False)
     assert result.status_code == code
-    assert "no-store" in result.headers["Cache-Control"]
-    assert result.headers["X-Content-Type-Options"] == "nosniff"
+    assert "no-store" in ",".join(result.headers["cache-control"])
+    assert result.headers["x-content-type-options"] == ["nosniff"]
     case.validate_response(result)
     print(action, code)
