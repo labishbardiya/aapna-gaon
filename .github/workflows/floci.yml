@@ -1,0 +1,37 @@
+name: Offline storage rehearsal
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/floci.yml'
+      - 'mobile/hosted/ops/floci-test.mjs'
+      - 'mobile/server/images.mjs'
+permissions:
+  contents: read
+jobs:
+  synthetic-s3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Exercise private object integrity on loopback
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/floci-io/floci/releases/download/2.7.0/floci-aws-linux-amd64 -o floci
+          echo 'ce417f693d03c28efb4f12048c3e60d48c14816d413e36a245c6e44624d8ecc1  floci' | sha256sum -c -
+          chmod +x floci
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" QUARKUS_HTTP_HOST=127.0.0.1 QUARKUS_HTTP_PORT=4566 ./floci >floci.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..45}; do
+            kill -0 "$pid"
+            if curl -s --max-time 2 http://127.0.0.1:4566/ -o /dev/null; then break; fi
+            sleep 1
+          done
+          node "$GITHUB_WORKSPACE/mobile/hosted/ops/floci-test.mjs"
