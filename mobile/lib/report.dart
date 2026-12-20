@@ -509,7 +509,8 @@ class _Report extends State<Report> {
                                 thumbnail: true,
                                 key: ValueKey(x['ticket']),
                               ),
-                            if (x['place'] != null) Text(x['place']),
+                            if (x['place'] != null)
+                              PublishedText(x['place'], hindi: hi),
                             PublishedText(
                               x['description'],
                               hindi: hi,

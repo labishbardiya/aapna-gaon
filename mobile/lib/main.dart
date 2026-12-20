@@ -1587,11 +1587,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                [
-                  village(x['village']),
-                  x['place'],
-                ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+              PublishedText(
+                x['place'] ?? '',
+                hindi: hi,
+                prefix:
+                    village(x['village']) +
+                    ((x['place'] ?? '') == '' ? '' : ' · '),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
@@ -1803,7 +1804,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
               if (x['department'] != null)
-                Text('${t('Referred to', 'विभाग')} · ${x['department']}'),
+                PublishedText(
+                  x['department'],
+                  hindi: hi,
+                  prefix: t('Referred to · ', 'विभाग · '),
+                ),
               if (x['place'] != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
@@ -1812,8 +1817,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       const Icon(Icons.place_outlined, size: 18, color: muted),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(
+                        child: PublishedText(
                           x['place'],
+                          hindi: hi,
                           style: const TextStyle(color: muted),
                         ),
                       ),
