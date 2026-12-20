@@ -14,7 +14,7 @@ if [[ ${1:-} == --check ]]; then
   for archive in gaon-????????T??????Z.dump.gpg; do
     # Require both halves to be recent private files owned by the backup user.
     if [[ $(find "$archive" "$archive.checkpoint" -maxdepth 0 -type f -size +0c \
-        -user "$(id -un)" -perm 0600 -mmin -1500 -printf x 2>/dev/null) == xx ]]; then
+        -user "$(id -un)" -perm 0600 -mmin -1500 -print 2>/dev/null | wc -l) -eq 2 ]]; then
       exit 0
     fi
   done
@@ -31,11 +31,23 @@ trap 'rm -f "$tmp/archive" "$tmp/checkpoint"; rmdir "$tmp"' EXIT
 export GAON_DUMP="$PWD/$tmp/archive" RECIPIENT
 # Hold the exporting transaction open until pg_dump finishes. The SQL and
 # shell command are fixed, with no service names interpolated into SQL.
-psql -XAtq -v ON_ERROR_STOP=1 -f - -f "$ops/backup-checkpoint.sql" -c 'commit' <<'SQL' |
+flags=(-v restricted=0)
+if [[ "$PGSERVICE" == gaon_backup ]]; then
+  flags=(-v restricted=1)
+  export GAON_PREFLIGHT="$ops/backup-preflight.sql"
+  export GAON_EXPORT_FLAGS="--enable-row-security --inserts --rows-per-insert=50"
+else
+  export GAON_EXPORT_FLAGS=""
+fi
+psql -XAtq -v ON_ERROR_STOP=1 "${flags[@]}" -f - -f "$ops/backup-checkpoint.sql" -c 'commit' <<'SQL' |
 begin isolation level repeatable read read only;
+\if :restricted
+\getenv preflight GAON_PREFLIGHT
+\i :preflight
+\endif
 select pg_export_snapshot() as snapshot \gset
 \setenv GAON_SNAPSHOT :snapshot
-\! bash -eo pipefail -c 'pg_dump --snapshot="$GAON_SNAPSHOT" --no-owner --no-privileges --no-blobs -Fc -n gaon_trial_01 | gpg --batch --no-auto-key-locate --trust-model always --recipient "$RECIPIENT" --encrypt >"$GAON_DUMP"'
+\! bash -eo pipefail -c 'pg_dump $GAON_EXPORT_FLAGS --snapshot="$GAON_SNAPSHOT" --no-owner --no-privileges --no-blobs -Fc -n gaon_trial_01 | gpg --batch --no-auto-key-locate --trust-model always --recipient "$RECIPIENT" --encrypt >"$GAON_DUMP"'
 \if :SHELL_ERROR
   rollback;
   do $$ begin raise exception 'Encrypted export failed'; end $$;

@@ -51,4 +51,28 @@ bash hosted/ops/restore-drill.sh "$PGHOST/second/$second" || code=$?
 test "$code" = 5
 chmod 0755 "$BACKUP_DIR"
 if bash hosted/ops/backup.sh; then exit 1; fi
+export PGSERVICE=pilot
+psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
+create role gaon_backup_reader login;
+create role ordinary_client nologin;
+alter table gaon_trial_01.reports enable row level security;
+alter table gaon_trial_01.report_support enable row level security;
+grant usage on schema gaon_trial_01 to ordinary_client;
+grant select on all tables in schema gaon_trial_01 to ordinary_client;
+\i hosted/ops/backup-access.sql
+\i hosted/ops/backup-access.sql
+set role ordinary_client;
+do $$ begin
+  if exists (select from gaon_trial_01.reports) then raise exception 'client read'; end if;
+end $$;
+SQL
+printf '[gaon_backup]\ndbname=pilot\nuser=gaon_backup_reader\nhost=%s\nport=%s\n' "$PGHOST" "$PGPORT" >>"$PGSERVICEFILE"
+export PGSERVICE=gaon_backup BACKUP_DIR="$PGHOST/scoped"
+mkdir -m700 "$BACKUP_DIR"
+test "$(psql -XAtc "select count(*) from gaon_trial_01.reports")" = 1
+test "$(psql -XAtc "select has_table_privilege('gaon_trial_01.reports','UPDATE')")" = f
+archive=$(bash hosted/ops/backup.sh)
+bash hosted/ops/restore-drill.sh "$BACKUP_DIR/$archive"
+PGSERVICE=pilot psql -Xq -v ON_ERROR_STOP=1 -c 'drop policy archive_read on gaon_trial_01.reports'
+if bash hosted/ops/backup.sh; then exit 1; fi
 echo PASS
