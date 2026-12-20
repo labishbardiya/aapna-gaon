@@ -56,3 +56,45 @@ drain schedules a background batch of up to ten operations. The old 204-only
 scheduler skips this work. Watch for “Private image sync failed” in API logs.
 Use the operator job above for a backlog. Disable GAON_COPY_IMAGES and
 GAON_IMAGE_READS together to return to database copies during storage outages.
+
+## Verified offsite archive and opt-in retirement
+
+New uploads always retain the database copy and remain covered by the regular
+encrypted SQL backup. The API never retires bytes by itself. Only retire a
+batch during a quiet maintenance window after a current SQL backup and restore
+drill and a successful independent object recovery. The SQL backup contains
+the object keys needed for recovery. Keep both copies and the decryption key
+available for the complete lifetime of the references and retained snapshots.
+
+Use a trusted operator environment with deployment-bound production Neon
+credentials, Azure CLI, GPG, and an isolated temporary GNUPGHOME. Import the
+approved recovery key directly from the protected operator store. Verify its
+fingerprint in RECIPIENT. Never put that key on the API or in CI. The private
+photo-recovery Azure container requires narrowly scoped write access for the
+archive step and read access for recovery. Remove temporary roles immediately
+after use. Disable public access. Do not apply the SQL dump expiry policy to
+these objects. Reconcile orphan archives manually against all retained backups
+and the applicable data retention requirements. No automatic purge runs.
+
+1. Run `node mobile/hosted/ops/image-archive.mjs archive`. A full Neon inventory
+   must reconcile before copying. Each blob is encrypted before upload under a
+   deterministic opaque key, created without overwrite, downloaded again,
+   decrypted and compared against the original bytes and the key digest.
+   Existing objects are reverified on retry.
+2. Deploy the archived-image migration and compatible readers everywhere.
+   Run `GAON_IMAGE_CHANGE=retire node mobile/hosted/ops/image-archive.mjs retire`
+   only after the checks above. Each row requires a fresh object comparison,
+   independent decryption and byte-for-byte SQL match. A failed run can be
+   repeated. A new upload without an archive keeps its inline bytes.
+3. Before rolling back to older readers, disable image copying and object
+   reads. Run `GAON_IMAGE_CHANGE=restore node mobile/hosted/ops/image-archive.mjs restore`
+   against the correct bound database. It needs only the Azure copy and does
+   not contact Neon object storage. Restored bytes invalidate the old key.
+   Normal synchronization can repopulate storage later. Verify authorized
+   reads before reverting the API. Remove the temporary keyring.
+
+The database read flag alone cannot recover retired copies. Current readers
+still use object storage when the database has no bytes. If an object is
+unavailable, restore from the archive before switching back. Reclamation
+makes space reusable by PostgreSQL after vacuum. It does not guarantee an
+immediate reduction in billed storage.

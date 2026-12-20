@@ -58,7 +58,7 @@ export async function community(db, b, key, admin, network, durable = true) {
   }
   if (b.action === 'boardImage' || b.action === 'inspectImage') {
     const { rows } = await db.query(
-      `select image,image_key from ${table} where id=$1 and image is not null and (state='active' or $2)`,
+      `select image,image_key from ${table} where id=$1 and (image is not null or image_key is not null) and (state='active' or $2)`,
       [z.uuid().parse(b.id), !!admin],
     );
     check(rows.length, 'Unavailable', 404);
@@ -95,7 +95,7 @@ export async function community(db, b, key, admin, network, durable = true) {
   mysociety.public_text(title) title,
   case when kind='need' and not $2 and owner_key<>$1 then '' else mysociety.public_text(place) end place,
   case when kind='need' and not $2 and owner_key<>$1 then '' else mysociety.public_text(detail) end detail,
-  image is not null photo,case when $2 then person end person,case when $2 then phone end phone
+  (image is not null or image_key is not null) photo,case when $2 then person end person,case when $2 then phone end phone
   from ${table} where kind=any($3) and (kind<>'need' or ${bloodExpiry}>now()) and ($2 or owner_key=$1 or (kind in ('lost','found') and state='active')
     or (kind='need' and state='active' and reviewed_by is null))
   order by (state='pending') desc,created_at desc limit 30 offset $4`,

@@ -60,9 +60,9 @@ export async function verifiedBytes(store,key) {
 }
 
 // The caller must first authorize access with the existing report or board query.
-export async function imageBytes(row) {
-  if (process.env.GAON_IMAGE_READS==='1' && row.image_key)
-    return verifiedBytes(await privateStore(),row.image_key);
+export async function imageBytes(row, open=privateStore) {
+  if (row.image_key && (row.image==null || process.env.GAON_IMAGE_READS==='1'))
+    return verifiedBytes(await open(),row.image_key);
   return row.image;
 }
 

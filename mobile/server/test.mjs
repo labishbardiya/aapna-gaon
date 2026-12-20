@@ -428,9 +428,35 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     assert.equal(await migrateOne(clock,store),true);
     const [path,bytes]=[...files.entries()][0];
     assert.deepEqual(await verifiedBytes(store,path),bytes);
+    const {processImage}=await import('../hosted/ops/image-archive.mjs');
+    const {imageBytes}=await import('./images.mjs');
+    const tx={query:(q,params)=>clock.query(q==='begin'?'savepoint copy':
+      q==='rollback'?'rollback to copy':q==='commit'?'release copy':q.replaceAll('gaon_trial_01.','mysociety.'),params)};
+    const table='report_photos';
+    const row=async()=> (await clock.query('select image,image_key from mysociety.report_photos where image_key=$1',[path])).rows[0];
+    let saved;
+    const archive={
+      save:async(k,b)=>{saved=Buffer.from(b);},
+      download:async()=>({data:new Blob([saved])}),
+    };
+    const run=mode=>processImage(tx,table,path,mode,store,archive);
+    await assert.rejects(run('retire'),/integrity/);
+    assert.deepEqual((await row()).image,bytes);
+    assert.equal(await run('archive'),1);
+    assert.equal(await run('retire'),1);
+    assert.equal(await run('retire'),0);
+    assert.equal((await row()).image,null);
+    assert.deepEqual(await imageBytes(await row(),async()=>store),bytes);
+    assert.equal((await clock.query('select path from mysociety.image_cleanup where path=$1',[path])).rowCount,0);
     files.set(path,Buffer.from('corrupt'));
     await assert.rejects(verifiedBytes(store,path),/integrity/);
-    await clock.query('delete from mysociety.report_photos where image_key=$1',[path]);
+    assert.equal(await run('restore'),1);
+    assert.equal(await run('restore'),0);
+    assert.deepEqual((await clock.query('select image from mysociety.report_photos where image=$1',[bytes])).rows[0].image,bytes);
+    assert.equal(await migrateOne(clock,store),true);
+    assert.equal(files.size,0);
+    assert.equal(await migrateOne(clock,store),true);
+    await clock.query('delete from mysociety.report_photos where image_key=$1',[[...files.keys()][0]]);
     assert.equal(await migrateOne(clock,store),true);
     assert.equal(files.size,0);
   } finally {await clock.query('rollback');}

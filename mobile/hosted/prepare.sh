@@ -27,6 +27,7 @@ sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190002_alert_
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190004_blood_offers.sql" >offers.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190005_admin_audit.sql" >audit.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612190006_private_images.sql" >images.sql
+sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200007_archived_images.sql" >>images.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200001_electoral.sql" >electoral.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200002_voter_names.sql" >>electoral.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200003_slip_fields.sql" >>electoral.sql
