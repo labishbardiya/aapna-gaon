@@ -93,6 +93,17 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const opened=await call(first,'electoral',{mode:'open',token:found.items[0].token});
   assert.equal(opened.serial,777);
   assert.equal(opened.image,null);
+  const {Client:FixtureClient}=await import('pg');
+  const fixture=new FixtureClient({connectionString:process.env.DATABASE_URL});
+  const transcript={sexText:'F',epicText:'ABC0000123',houseText:'0023',relationText:'राम',relationship:'father'};
+  const selection={mode:'open',token:found.items[0].token};
+  await fixture.connect();
+  try {
+    await fixture.query('update mysociety.voter_names set transcript=$1 where token=$2',[transcript,selection.token]);
+  } finally {await fixture.end();}
+  assert.deepEqual((await call(first,'electoral',{...selection,isAdmin:true})).details,{house:23,sexText:'F'});
+  assert.deepEqual((await call(boss,'electoral',selection,200,publicApi)).details,{house:23,sexText:'F'});
+  assert.deepEqual((await call(boss,'electoral',selection)).details,{house:23,...transcript});
   const photo = (await readFile('mobile/server/fixtures/fixture.jpg')).toString('base64');
   const report = {
     key: randomUUID(),
