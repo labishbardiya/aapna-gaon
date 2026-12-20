@@ -24,6 +24,7 @@ part 'register.dart';
 part 'board.dart';
 part 'slips.dart';
 part 'roll.dart';
+part 'slip_layout.dart';
 
 const navy = Color(0xff183047),
     rust = Color(0xffb74420),

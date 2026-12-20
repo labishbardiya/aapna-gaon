@@ -50,5 +50,12 @@ void main() {
     expect(client.requests.last, {'mode': 'open', 'token': 'fixture'});
     expect(find.textContaining('Room 13'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
+    await t.tap(find.text('Add or edit details'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField).last, 'TEST-42');
+    await t.tap(find.text('Apply'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('TEST-42'), findsOneWidget);
+    expect(client.requests.length, 2);
   });
 }
