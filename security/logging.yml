@@ -1,0 +1,12 @@
+rules:
+  - id: gaon-no-private-logging
+    languages: [javascript]
+    message: Log aggregate metrics rather than request bodies, credentials or headers.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: console.$LOG(..., req.body, ...)
+          - pattern: console.$LOG(..., req.headers, ...)
+          - pattern: console.$LOG(..., process.env, ...)
+          - pattern: console.$LOG(..., JSON.stringify(req.body), ...)
+          - pattern: console.$LOG(..., req.headers.authorization, ...)
