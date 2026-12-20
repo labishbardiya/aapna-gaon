@@ -2,7 +2,15 @@
 set local timezone='UTC';
 set local datestyle='ISO, YMD';
 set local bytea_output='hex';
+\if :{?restricted}
+\else
+\set restricted 0
+\endif
+\if :restricted
+set local row_security=on;
+\else
 set local row_security=off;
+\endif
 select format($query$
   select %L,count(*),encode(sha256(coalesce(string_agg(d,''::bytea order by d),''::bytea)),'hex')
   from (select sha256(convert_to(to_jsonb(r)::text,'UTF8')) d from %I.%I r) hashed

@@ -107,3 +107,23 @@ Each write requires an unused name. The dump is published after the checkpoint.
 Ignore incomplete pairs and investigate the job if either file is missing.
 Download both matching files with operator credentials and run the timed
 restore rehearsal above. Alert on failed executions and missing backups.
+
+## Export with row security
+
+Use a dedicated non-owner login named `gaon_backup_reader` with no elevated
+roles or bypass privileges. Configure the service name `gaon_backup`.
+Run `backup-access.sql` as the application owner after applying migrations.
+The hosted setup includes this step if the role exists. It grants only schema
+usage and read access on the application tables and sequences. Each table
+gets a SELECT policy limited to that reader. Include `backup-preflight.sql`
+in the job bundle alongside the checkpoint script. A missing grant or
+policy must stop the job before it publishes an incomplete archive.
+
+Both export and checkpoint use row security with the restricted service.
+Other services retain the original owner-mode behaviour. The isolated
+drill creates a non-login placeholder for the policy target. Before a
+manual restore into a different cluster provision that same placeholder,
+restore as the table owner, then separately configure the backup login and
+run the access script. Archive restores omit grants. Rehearse these steps
+after schema changes. Keep image rollback copies until a separate object
+restore has been verified.
