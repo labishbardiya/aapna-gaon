@@ -3,7 +3,7 @@
   "regions": ["sin1"],
   "outputDirectory": "public",
   "functions": {"api/v1.mjs":{"maxDuration":60},"api/drain.mjs":{"maxDuration":60}},
-  "redirects": [{"source":"/Gaon-Preview.apk","destination":"https://github.com/labishbardiya/aapna-gaon/releases/download/v0.5.16/Aapna-Gaon-0.5.16.apk","permanent":false}],
+  "redirects": [{"source":"/Gaon-Preview.apk","destination":"https://github.com/labishbardiya/aapna-gaon/releases/download/v0.5.17/Aapna-Gaon-0.5.17.apk","permanent":false}],
   "headers": [
     {"source":"/preview.json","headers":[{"key":"Cache-Control","value":"no-store"}]},
     {"source":"/Gaon-Preview.apk","headers":[
