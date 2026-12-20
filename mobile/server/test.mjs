@@ -77,6 +77,8 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     await call(boss, action, {}, 403, publicApi);
   process.env.GAON_ROLL_KEY=randomBytes(32).toString('hex');
   const slip={name:'दीपा शर्मा',ward:1,serial:777,house:23};
+  await call(first,'changePassword',{},401);
+  await call(boss,'changePassword',{},403,publicApi);
   await call(first,'addSlip',slip,401);
   await call(boss,'addSlip',slip,403,publicApi);
   await call(boss,'addSlip',{...slip,extra:'forbidden'},400);

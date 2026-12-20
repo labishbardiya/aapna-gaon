@@ -565,6 +565,17 @@ class _Services extends State<Services> {
               ),
               const SizedBox(height: 20),
             ],
+            if (widget.admin)
+              ListTile(
+                leading: const Icon(Icons.lock_outline, color: rust),
+                title: Text(t('Change password', 'पासवर्ड बदलें')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showDialog<void>(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) => const _ChangePassword(),
+                ),
+              ),
             const SizedBox(height: 10),
             TextButton.icon(
               onPressed: widget.access,
@@ -610,7 +621,7 @@ class _Services extends State<Services> {
                 'गाँव की खबरें, जल आपूर्ति और बिजली की सूचनाएँ',
               ),
             ),
-          if (widget.admin)
+          if (widget.admin && k != 'area')
             FilledButton(
               onPressed: () => edit(k),
               child: Text(t('Publish', 'प्रकाशित करें')),

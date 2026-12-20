@@ -8,7 +8,9 @@ Use fictional records on isolated staging for all tests. The production gateway 
 
 ## Reviewing complaints
 
-Use Gaon-Admin-Password.command on the trusted Mac to show the reusable password. Press Return to clear the window. The pilot accepts this password in the existing code field and the updated password field. Keep it in a password manager and use temporary codes for short-term access. Both paths grant full admin rights for one hour. The app retains the session in memory only.
+Open **Dashboard → Change password** and enter the current reusable password. Confirm a new passphrase of 15–128 characters without leading or trailing spaces. Save it in a password manager. The change expires that account’s sessions and outstanding access codes. A temporary code cannot replace the current password. The hosted verifier uses the deployment receipt secret for key derivation, so plan credential recovery before replacing that secret.
+
+Gaon-Admin-Password.command on the trusted Mac shows the original generated password only. After an in-app change the launcher will still display the obsolete value. Press Return to clear the window. The pilot accepts this password in the existing code field and the updated password field. Keep it in a password manager and use temporary codes for short-term access. Both paths grant full admin rights for one hour. The app retains the session in memory only.
 
 For initial setup generate a private key with `node mobile/hosted/owner.mjs --create /private/path/owner.key` and pass its absolute path as the third argument to prepare.sh. Only the digest goes to the staged server. Routine deployments can omit the third argument to preserve the current digest. To rotate, create a fresh key at a different path and run prepare.sh with ROTATE_OWNER=yes and the new path. Building that deployment updates the dedicated database and revokes existing sessions. Update the Mac launcher to use the new key after verifying login. Never restore an older staged configuration containing a retired digest.
 

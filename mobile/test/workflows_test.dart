@@ -27,6 +27,7 @@ class LocalClient extends Client {
   Future<RowData> call(String action, [RowData fields = const {}]) async {
     calls.add(action);
     if(action=='login')return {'token':'test'};
+    if(action=='changePassword')return {'changed':true};
     if (action == 'queue' && pendingQueue != null) return pendingQueue!.future;
     if (offline) throw const SocketException('offline');
     if (action == 'summary') {
@@ -255,6 +256,48 @@ void main() {
     await tap(t,'Dashboard');
     await tap(t,'Add slip');
     expect(find.byType(AddVoterSlip),findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('admin ward directory has no Publish and announcements still do', (t) async {
+    client.admin = 'test';
+    await home(t);
+    final dynamic state = t.state(find.byType(Home));
+    state.service('area');
+    await t.pumpAndSettle();
+    expect(find.text('Wards & localities'), findsOneWidget);
+    expect(find.text('Publish'), findsNothing);
+    await back(t);
+    state.service('notice');
+    await t.pumpAndSettle();
+    expect(find.text('Publish'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('password change checks confirmation and returns to resident home', (t) async {
+    t.view.physicalSize = const Size(390, 820);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    client.admin = 'test';
+    await home(t);
+    await tap(t, 'Dashboard');
+    await tap(t, 'Change password');
+    final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    expect(fields, findsNWidgets(3));
+    for (final input in t.widgetList<TextField>(fields)) {
+      expect(input.obscureText, isTrue);
+    }
+    await t.enterText(fields.at(0), 'old test password');
+    await t.enterText(fields.at(1), 'updated test password');
+    await t.enterText(fields.at(2), 'wrong confirmation');
+    await tap(t, 'Save password');
+    expect(find.text('New passwords do not match.'), findsOneWidget);
+    expect(client.calls, isNot(contains('changePassword')));
+    await t.enterText(fields.at(2), 'updated test password');
+    await tap(t, 'Save password');
+    expect(client.admin, isNull);
+    expect(find.text('Village feed'), findsOneWidget);
+    expect(find.text('Change password'), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 
