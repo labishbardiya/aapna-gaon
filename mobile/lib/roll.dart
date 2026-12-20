@@ -7,6 +7,7 @@ class RollLookup extends StatefulWidget {
 }
 
 class _RollLookupState extends State<RollLookup> {
+  Map<String, String> details = {};
   final boundary = GlobalKey();
   final query = TextEditingController();
   final house = TextEditingController();
@@ -57,6 +58,7 @@ class _RollLookupState extends State<RollLookup> {
       if (!mounted || request != generation) return;
       if (fields['mode'] == 'open') {
         if (data['matched'] != true) throw StateError('Missing slip');
+        details = {};
         result = data;
       } else {
         items = data['items'];
@@ -94,8 +96,10 @@ class _RollLookupState extends State<RollLookup> {
   Widget build(BuildContext context) {
     final record = result;
     final int? ward = record?['ward'];
-    final area = ward == null ? null : wardDirectory[ward - 1];
+
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 18),
+      contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       title: Text(t('Dhindha voter slip', 'ढीण्ढा मतदाता पर्ची')),
       content: SingleChildScrollView(
         child: record == null
@@ -185,47 +189,39 @@ class _RollLookupState extends State<RollLookup> {
                     ),
                 ],
               )
-            : RepaintBoundary(
-                key: boundary,
-                child: ColoredBox(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t(
-                            'Dhindha · 7 October 2026',
-                            'ढीण्ढा · 7 अक्टूबर 2026',
-                          ),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const Divider(),
-                        Image.memory(
-                          base64Decode(record['image']),
-                          semanticLabel: name,
-                        ),
-                        Text(
-                          "${t('Ward', 'वार्ड')} $ward · ${t('Serial', 'क्रमांक')} ${record['serial']}",
-                        ),
-                        Text(
-                          "${t('Polling booth', 'मतदान केंद्र')} ${area!['booth']}",
-                        ),
-                        Text(t(area['stationEn'], area['stationHi'])),
-                        const Divider(),
-                        Text(
-                          t(
-                            'Unofficial reference. Verify your name and current polling details with Rajasthan SEC.',
-                            'केवल जानकारी हेतु। नाम और वर्तमान मतदान केंद्र की पुष्टि निर्वाचन आयोग से करें।',
-                          ),
-                          style: const TextStyle(color: rust),
-                        ),
-                      ],
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.memory(
+                    base64Decode(record['image']),
+                    semanticLabel: name,
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(
+                      t('Add or edit details', 'विवरण भरें या बदलें'),
+                    ),
+                    onPressed: () async {
+                      final updated = await editSlipFields(context, details);
+                      if (mounted && updated != null)
+                        setState(() => details = updated);
+                    },
+                  ),
+                  RepaintBoundary(
+                    key: boundary,
+                    child: Container(
+                      width: 560,
+                      color: Colors.white,
+                      padding: const EdgeInsets.all(8),
+                      child: SlipLayout(
+                        name: name,
+                        ward: ward!,
+                        serial: record['serial'],
+                        details: details,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
       ),
       actions: [

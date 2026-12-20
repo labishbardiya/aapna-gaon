@@ -116,6 +116,7 @@ class _VoterSlips extends State<VoterSlips> {
       final rows = raw == null ? <HouseholdSlip>[] : parseSlips(raw);
       if (mounted)
         setState(() {
+          extras.clear();
           saved = rows;
           failed = false;
         });
@@ -138,6 +139,7 @@ class _VoterSlips extends State<VoterSlips> {
       }
       if (mounted)
         setState(() {
+          extras.clear();
           saved = rows;
           selected = null;
           query.clear();
@@ -241,6 +243,7 @@ class _VoterSlips extends State<VoterSlips> {
     if (mounted && rows != null) await persist(rows);
   }
 
+  final extras = <String, Map<String, String>>{};
   bool family = false;
   String sort = 'serial';
   final boundary = GlobalKey();
@@ -518,43 +521,39 @@ class _VoterSlips extends State<VoterSlips> {
             value: family,
             onChanged: (v) => setState(() => family = v),
           ),
+          if (!family)
+            TextButton.icon(
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(t('Village and voter ID', 'ग्राम और मतदाता आईडी')),
+              onPressed: () async {
+                final updated = await editSlipFields(
+                  context,
+                  extras[person.id] ?? {},
+                  household: true,
+                );
+                if (mounted && updated != null)
+                  setState(() => extras[person.id] = updated);
+              },
+            ),
           RepaintBoundary(
             key: boundary,
             child: Container(
               color: Colors.white,
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(8),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    notice,
-                    style: const TextStyle(
-                      color: rust,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    '${t("Ward", "वार्ड")} ${person.ward} · ${t("Booth", "बूथ")} ${person.booth} · ${t("House", "मकान")} ${person.house}',
-                  ),
-                  Text(t(person.area['stationEn'], person.area['stationHi'])),
                   for (final e in saved.where(
                     (v) => family
-                        ? v.house == person.house &&
-                              v.ward == person.ward &&
-                              v.booth == person.booth
+                        ? v.house == person.house && v.ward == person.ward
                         : v == person,
                   )) ...[
-                    const Divider(),
-                    Text(
-                      '#${e.serial}  ${hi ? e.name : e.en}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 19,
-                      ),
+                    SlipLayout(
+                      name: hi ? e.name : e.en,
+                      ward: e.ward,
+                      serial: e.serial,
+                      details: {...e.data, ...?extras[e.id]},
                     ),
-                    Text(
-                      '${t("Relative", "रिश्तेदार")} · ${e.relative} · ${e.age} · ${e.sex}',
-                    ),
+                    if (family) const Divider(thickness: 2),
                   ],
                 ],
               ),
