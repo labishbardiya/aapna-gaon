@@ -55,3 +55,27 @@ Exit 1 indicates an alert, 2 indicates invalid inputs. Route both to the
 operator. Investigate a missing tick using the Azure timer runbook before
 retrying. Null percentages indicate absent client telemetry. The clear rate is
 for returning Flutter sessions only and does not measure native crashes.
+
+## Capacity alerts
+
+Run `python3 mobile/hosted/ops/azure-budget.py` to read the three Azure budget
+thresholds. On the INR student subscription, `--apply` configures a ₹500 monthly
+notification reference across only the app's three resource groups. At 50, 75
+and 90 percent Azure notifies the existing on-call group and subscription owner.
+It neither authorizes purchases nor shuts down the app. Cost data can lag.
+
+For personal quota alerts on macOS, run
+`bash mobile/hosted/ops/install-usage-watch.sh /absolute/vercel /absolute/linked-production-api`
+from a trusted operator checkout with the locked Node dependencies installed.
+The installed copy reads six Vercel team allowances plus production database size
+and current-month continuous uptime every six hours while logged in. It uses the
+operator's existing CLI session. No personal token goes to GitHub or Azure.
+Keep the linked directory and CLI installed. Reinstall after moving either one.
+Only threshold bands persist. Missing readings produce a separate alert.
+The compute estimate assumes 0.25 CU since the last restart or UTC month start,
+whichever is later. It misses higher CU usage and earlier runs. Check actual CU
+and egress in the Neon console before making a billing decision.
+The app and Azure budget continue while this computer is off. Desktop quota
+alerts resume on login. To disable them, run
+`launchctl bootout gui/$UID/in.aapnogaon.usage` and remove the matching plist
+from the user's Library/LaunchAgents folder.
