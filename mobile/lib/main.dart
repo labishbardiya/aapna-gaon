@@ -472,12 +472,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     try {
       configurePush();
       checkRelease();
-      if (!initialized) await fetchInfo();
+      if (!initialized && (admin || tab != 0 || search.isNotEmpty))
+        await fetchInfo();
       if (mounted && !busy && ModalRoute.of(context)?.isCurrent == true) {
         if (tab == 2) {
           await visit.serviceKey.currentState?.refreshVisible();
         } else {
+          final combined = !admin && tab == 0 && search.isEmpty;
           await load(background: true);
+          if (combined) return;
         }
       }
       await checkUpdates();
@@ -501,9 +504,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   Future<void> init() async {
     configurePush();
-    await fetchInfo();
+    if (admin) await fetchInfo();
     await load();
-    await checkUpdates();
     final id = await device.invokeMethod<String>('launchRoute');
     if (id != null) await openDestination(id);
   }
@@ -562,14 +564,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   int updateSequence = 0;
-  Future<void> checkUpdates() async {
+  Future<void> checkUpdates({RowData? snapshot, int? sequence}) async {
     if (admin ||
         !mounted ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
       return;
     try {
-      final request = ++updateSequence;
-      final res = await api.call('feed', {'mine': true, 'activity': true});
+      final request = sequence ?? ++updateSequence;
+      final res =
+          snapshot ?? await api.call('feed', {'mine': true, 'activity': true});
       if (request != updateSequence) return;
       if (!mounted || admin) return;
       syncBlood(res);
@@ -605,7 +608,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       }
       if (news.isNotEmpty && mounted) {
         message(context, alertLabel(news.first));
-        if (tab != 2 && !busy) load(background: true);
+        if (snapshot == null && tab != 2 && !busy) load(background: true);
       }
     } catch (_) {}
   }
@@ -625,8 +628,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final mode = tab;
     try {
       if (mode == 2) return;
-      if (mode == 0 && !append) summary();
+      final combined = !admin && mode == 0 && !append && search.isEmpty;
+      final sequence = combined ? ++updateSequence : null;
+      if (mode == 0 && !append && !combined) summary();
       final data = await api.call(admin && mode == 0 ? 'queue' : 'feed', {
+        if (combined) 'home': true,
         'mine': mode == 1 || mode == 3 && onlyMine,
         if (mode == 1 && !append) 'activity': true,
         if (mode == 3) ...{'ward': area, 'stage': filter},
@@ -657,9 +663,31 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           more = page.length == 30;
         }
       });
-      if (!admin && mode == 0 && !append && search.isEmpty) {
-        syncBlood(data);
-        api.save('feed', data);
+      if (combined) {
+        // Keep personalized activity, private offer updates and topic IDs off disk.
+        api.save('feed', {'items': page});
+        if (data['home'] case final RowData home) {
+          final info = home['init'] as RowData;
+          final next = <String, dynamic>{'notice': home['notice']};
+          if (!initialized ||
+              jsonEncode(info) != jsonEncode(api.read('init'))) {
+            api.save('init', info);
+          }
+          if (jsonEncode(stats) != jsonEncode(next)) api.save('summary', next);
+          setState(() {
+            initialized = true;
+            wards = info['wards'];
+            cats = info['categories'];
+            stats = next;
+          });
+          await checkUpdates(snapshot: data, sequence: sequence);
+        } else {
+          // A rolled-back backend still understands the original feed.
+          syncBlood(data);
+          if (!initialized) await fetchInfo();
+          await summary();
+          await checkUpdates(sequence: sequence);
+        }
       }
     } catch (e) {
       if (mounted && seq == stamp)

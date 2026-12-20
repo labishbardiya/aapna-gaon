@@ -141,6 +141,9 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   assert.equal((await activity(first))[0].topic, issueTopic);
   await call(boss,'approve',{ticket,version:1,publicDescription:'  '},400);
   const reviewed = 'Water pipeline broken near school';
+  const pendingHome=await call(first,'feed',{home:true,conditional:true});
+  assert.equal(pendingHome.items.length,0);
+  assert.equal(pendingHome.activity[0].event,'REPORT_CREATED');
   const approved = await call(boss, 'approve', {
     ticket, version: 1, place: 'School gate', publicDescription:reviewed,
   });
@@ -151,6 +154,10 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   assert.equal((await call(first,'feed',{mine:true})).items[0].description,reviewed);
   assert.deepEqual(approved._issueDispatch, {action:'approve', ref, topics:[issueTopic]});
   assert.equal((await activity(first))[0].event,'APPROVE');
+  const updatedHome=await call(first,'feed',{home:true,conditional:true,revision:pendingHome.revision});
+  assert.equal(updatedHome.activity[0].event,'APPROVE');
+  assert.equal(updatedHome.items[0].description,reviewed);
+  assert.doesNotMatch(JSON.stringify(updatedHome),/Callback name|9999999999|Private house|FictionalSurname/);
   assert.deepEqual(await activity(second), []);
   assert.doesNotMatch(JSON.stringify(await call(second,'feed',{activity:true})), /gi_[a-f0-9]{64}/);
   await call(second, 'before', { ticket }, 404);
@@ -268,15 +275,35 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   await call(boss,'publish',{kind:'event',title:'Hall',detail:'Test'});
   assert.equal((await call(first,'village',{kind:'event'})).items[0].date,null);
   await call(boss,'publish',{kind:'notice',title:'Supply',detail:'Monday'});
+  const homeSync=(who,revision)=>call(who,'feed',{home:true,conditional:true,revision});
+  const snapshot=await homeSync(first);
+  assert.deepEqual(snapshot.home.init,await call(first,'init'));
+  assert.equal(snapshot.home.notice.detail,'Monday');
+  const mine=await call(first,'feed',{mine:true,activity:true});
+  for(const key of ['activity','bloodRequests','offerUpdates'])
+    assert.deepEqual(snapshot[key],mine[key]);
+  assert.deepEqual(snapshot.items,(await call(first,'feed')).items);
+  assert.deepEqual(await homeSync(first,snapshot.revision),{unchanged:true,revision:snapshot.revision});
+  const otherHome=await homeSync(second,snapshot.revision);
+  assert.notEqual(otherHome.revision,snapshot.revision);
+  assert.deepEqual(otherHome.activity,(await call(second,'feed',{mine:true,activity:true})).activity);
+  const notices=await call(first,'village',{kind:'notice',conditional:true});
+  assert.equal((await call(first,'village',{kind:'notice',conditional:true,revision:notices.revision})).unchanged,true);
+  const locations=await call(first,'localities',{conditional:true});
+  assert.equal((await call(first,'localities',{conditional:true,revision:locations.revision})).unchanged,true);
   const latestNotice=async()=> (await call(first,'village',{kind:'notice'})).items[0];
   const correction={id:(await latestNotice()).id,title:'Supply',detail:'Tuesday'};
   for(const action of ['editNotice','withdrawNotice']) await call(first,action,correction,401);
   await call(boss,'editNotice',correction);
   assert.equal((await latestNotice()).id,correction.id);
   assert.equal((await latestNotice()).detail,'Tuesday');
+  const corrected=await homeSync(first,snapshot.revision);
+  assert.equal(corrected.home.notice.detail,'Tuesday');
+  assert.equal((await call(first,'village',{kind:'notice',conditional:true,revision:notices.revision})).items[0].detail,'Tuesday');
   assert.equal((await call(second,'summary')).notice.detail,'Tuesday');
   await call(boss,'withdrawNotice',correction);
   assert.equal((await latestNotice()).title,'Public hall');
+  assert.equal((await homeSync(first,corrected.revision)).home.notice.title,'Public hall');
   assert.equal((await call(second,'summary')).notice.title,'Public hall');
   const other = await call(first, 'file', { ...report, key: randomUUID(), sharePhoto: true });
   await call(second, 'before', other, 404);

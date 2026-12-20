@@ -106,7 +106,39 @@ class Client {
     if (f.existsSync()) f.deleteSync();
   }
 
+  // Bounded to this installation's client lifetime. Revalidate each read so
+  // visibility changes, expiring blood requests and notice withdrawals win.
+  final _snapshots = <String, RowData>{};
+
   Future<RowData> call(String action, [RowData fields = const {}]) async {
+    final conditional =
+        admin == null &&
+        ((action == 'feed' && fields['home'] == true) ||
+            action == 'localities' ||
+            (action == 'village' &&
+                const {'notice', 'area'}.contains(fields['kind']) &&
+                (fields['offset'] ?? 0) == 0));
+    if (!conditional) return _request(action, fields);
+    final key = jsonEncode([action, fields]);
+    final cached = _snapshots[key];
+    final result = await _request(action, {
+      ...fields,
+      'conditional': true,
+      if (cached != null) 'revision': cached['revision'],
+    });
+    if (cached != null &&
+        result['unchanged'] == true &&
+        result['revision'] == cached['revision']) {
+      return cached;
+    }
+    if (result['revision'] is String && result['items'] is List) {
+      if (_snapshots.length >= 8) _snapshots.remove(_snapshots.keys.first);
+      _snapshots[key] = result;
+    }
+    return result;
+  }
+
+  Future<RowData> _request(String action, RowData fields) async {
     final session = admin;
     const reads = {
       'init',
