@@ -23,6 +23,7 @@ const text = (n) => z.string().trim().min(1).max(n);
 const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area']);
 const protectedActions = new Set([
   'addSlip',
+  'electoral',
   'shareOffer',
   'adminHistory',
   'queue',
@@ -246,7 +247,7 @@ const citizenActions = new Set([
   'boardImage',
   'submitEntry',
   'withdrawEntry',
-  'localities','electoral',
+  'localities',
   'before',
   'summary',
   'file',

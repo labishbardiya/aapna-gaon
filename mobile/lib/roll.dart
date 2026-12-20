@@ -101,7 +101,8 @@ class _RollLookupState extends State<RollLookup> {
 
   @override
   Widget build(BuildContext context) {
-    final record = result;
+    final admin = api.admin != null;
+    final record = admin ? result : null;
     final int? ward = record?['ward'];
 
     return ListView(
@@ -123,127 +124,134 @@ class _RollLookupState extends State<RollLookup> {
           ],
         ),
         const SizedBox(height: 12),
-        record == null
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: query,
-                    maxLength: 80,
-                    onChanged: (_) => changed(),
-                    decoration: InputDecoration(
-                      labelText: t(
-                        'Name · Hindi or English',
-                        'नाम · हिंदी या अंग्रेज़ी',
-                      ),
-                      counterText: '',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: query.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: t('Clear search', 'खोज हटाएँ'),
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                query.clear();
-                                changed();
-                              },
-                            ),
-                    ),
+        if (!admin) ...[
+          Text(
+            t(
+              'Use the Rajasthan State Election Commission website to find your voter details. Individual records in Aapna Gaon are restricted to admins.',
+              'अपनी मतदाता जानकारी राजस्थान राज्य निर्वाचन आयोग की वेबसाइट पर खोजें। अपना गाँव में व्यक्तिगत रिकॉर्ड सिर्फ़ प्रशासक देख सकते हैं।',
+            ),
+            style: const TextStyle(fontSize: 16, height: 1.5),
+          ),
+        ] else if (record == null)
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: query,
+                maxLength: 80,
+                onChanged: (_) => changed(),
+                decoration: InputDecoration(
+                  labelText: t(
+                    'Name · Hindi or English',
+                    'नाम · हिंदी या अंग्रेज़ी',
                   ),
-                  Text(
-                    t(
-                      'Type your name to search the 2026 roll.',
-                      '2026 की सूची में अपना नाम खोजें।',
-                    ),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    maintainState: true,
-                    title: Text(t('Optional filters', 'वैकल्पिक फ़िल्टर')),
-                    children: [
-                      DropdownButtonFormField<int>(
-                        decoration: InputDecoration(
-                          labelText: t('Ward', 'वार्ड'),
+                  counterText: '',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: query.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: t('Clear search', 'खोज हटाएँ'),
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            query.clear();
+                            changed();
+                          },
                         ),
-                        initialValue: filter ?? 0,
-                        items: [
-                          DropdownMenuItem(
-                            value: 0,
-                            child: Text(t('All wards', 'सभी वार्ड')),
-                          ),
-                          for (final w in wardDirectory)
-                            DropdownMenuItem<int>(
-                              value: w['id'],
-                              child: Text(w['id'].toString()),
-                            ),
-                        ],
-                        onChanged: (v) {
-                          filter = v == 0 ? null : v;
-                          changed();
-                        },
-                      ),
-                      number(house, t('House number', 'मकान संख्या')),
-                      number(serial, t('Roll serial', 'मतदाता क्रमांक')),
-                    ],
-                  ),
-                  if (loading) const LinearProgressIndicator(),
-                  if (error != null) Text(error!),
-                  for (final item in items)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(item['label']),
-                      subtitle: Text("${t('Ward', 'वार्ड')} ${item['ward']}"),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: loading
-                          ? null
-                          : () {
-                              FocusScope.of(context).unfocus();
-                              name = item['label'];
-                              setState(() {
-                                loading = true;
-                                error = null;
-                              });
-                              load(++generation, {
-                                'mode': 'open',
-                                'token': item['token'],
-                              });
-                            },
-                    ),
-                  if (items.length == 8)
-                    Text(
-                      t(
-                        'Type more letters or filter to narrow results.',
-                        'और अक्षर लिखें या फ़िल्टर लगाएँ।',
-                      ),
-                    ),
-                ],
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
+                ),
+              ),
+              Text(
+                t(
+                  'Type your name to search the 2026 roll.',
+                  '2026 की सूची में अपना नाम खोजें।',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                maintainState: true,
+                title: Text(t('Optional filters', 'वैकल्पिक फ़िल्टर')),
                 children: [
-                  if (record['image'] != null)
-                    Image.memory(
-                      base64Decode(record['image']),
-                      semanticLabel: name,
-                    ),
-                  RepaintBoundary(
-                    key: boundary,
-                    child: Container(
-                      width: 560,
-                      color: Colors.white,
-                      padding: const EdgeInsets.all(8),
-                      child: SlipLayout(
-                        name: name,
-                        ward: ward!,
-                        serial: record['serial'],
-                        details: record['details'] ?? const <String, dynamic>{},
+                  DropdownButtonFormField<int>(
+                    decoration: InputDecoration(labelText: t('Ward', 'वार्ड')),
+                    initialValue: filter ?? 0,
+                    items: [
+                      DropdownMenuItem(
+                        value: 0,
+                        child: Text(t('All wards', 'सभी वार्ड')),
                       ),
-                    ),
+                      for (final w in wardDirectory)
+                        DropdownMenuItem<int>(
+                          value: w['id'],
+                          child: Text(w['id'].toString()),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      filter = v == 0 ? null : v;
+                      changed();
+                    },
                   ),
+                  number(house, t('House number', 'मकान संख्या')),
+                  number(serial, t('Roll serial', 'मतदाता क्रमांक')),
                 ],
               ),
+              if (loading) const LinearProgressIndicator(),
+              if (error != null) Text(error!),
+              for (final item in items)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(item['label']),
+                  subtitle: Text("${t('Ward', 'वार्ड')} ${item['ward']}"),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: loading
+                      ? null
+                      : () {
+                          FocusScope.of(context).unfocus();
+                          name = item['label'];
+                          setState(() {
+                            loading = true;
+                            error = null;
+                          });
+                          load(++generation, {
+                            'mode': 'open',
+                            'token': item['token'],
+                          });
+                        },
+                ),
+              if (items.length == 8)
+                Text(
+                  t(
+                    'Type more letters or filter to narrow results.',
+                    'और अक्षर लिखें या फ़िल्टर लगाएँ।',
+                  ),
+                ),
+            ],
+          )
+        else
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (record['image'] != null)
+                Image.memory(
+                  base64Decode(record['image']),
+                  semanticLabel: name,
+                ),
+              RepaintBoundary(
+                key: boundary,
+                child: Container(
+                  width: 560,
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(8),
+                  child: SlipLayout(
+                    name: name,
+                    ward: ward!,
+                    serial: record['serial'],
+                    details: record['details'] ?? const <String, dynamic>{},
+                  ),
+                ),
+              ),
+            ],
+          ),
         if (record == null) ...[
           const Divider(height: 32),
           TextButton.icon(
@@ -265,6 +273,21 @@ class _RollLookupState extends State<RollLookup> {
                 message(context, 'sec.rajasthan.gov.in → Search Voter');
             },
           ),
+          if (!admin) ...[
+            const Divider(height: 32),
+            Text(
+              t('Dhindha ward maps', 'ढींढा के वार्ड नक्शे'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            for (final w in wardDirectory)
+              ListTile(
+                leading: const Icon(Icons.map_outlined),
+                title: Text("${t('Ward', 'वार्ड')} ${w['id']}"),
+                subtitle: Text(t(w['villageEn'], w['villageHi'])),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showWardMap(context, w['id']),
+              ),
+          ],
         ] else
           Wrap(
             alignment: WrapAlignment.center,

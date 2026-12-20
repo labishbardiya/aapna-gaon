@@ -33,11 +33,29 @@ class RollClient extends Client {
 }
 
 void main() {
+  testWidgets('residents can open ward maps without individual lookup', (
+    tester,
+  ) async {
+    hi = false;
+    final client = RollClient();
+    api = client;
+    addTearDown(() => client.http.close(force: true));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RollLookup())));
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Rajasthan SEC'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+    expect(find.text('Print'), findsNothing);
+    await tester.tap(find.text('Ward 1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    expect(client.requests, isEmpty);
+  });
+
   testWidgets('name-only search debounces and opens polling details', (
     t,
   ) async {
     hi = false;
-    final client = RollClient();
+    final client = RollClient()..admin = 'test';
     api = client;
     addTearDown(() => client.http.close(force: true));
     await t.pumpWidget(MaterialApp(home: Scaffold(body: RollLookup())));
