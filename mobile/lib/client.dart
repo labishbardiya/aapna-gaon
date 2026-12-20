@@ -5,6 +5,8 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import 'read_flights.dart';
+
 typedef RowData = Map<String, dynamic>;
 const device = MethodChannel('gaon/device');
 const pilotUrl = 'https://aapno-gaon-mobile-pilot.vercel.app/api/v1';
@@ -24,7 +26,14 @@ String uuid() {
 class Client {
   final Directory directory;
   final http = HttpClient()..connectionTimeout = const Duration(seconds: 8);
-  String? admin;
+  final _reads = ReadFlights<RowData>();
+  String? _admin;
+  String? get admin => _admin;
+  set admin(String? value) {
+    if (_admin != value) _reads.invalidate();
+    _admin = value;
+  }
+
   void Function()? onSessionEnded;
 
   void endSession(String? token) {
@@ -150,18 +159,30 @@ class Client {
       'localities',
       'village',
     };
-    try {
-      return await _send(action, fields, session);
-    } catch (e) {
-      if (!reads.contains(action) ||
-          !(e is TimeoutException ||
-              e is SocketException ||
-              e is HttpException))
-        rethrow;
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (session != admin) throw 'Session changed';
-      return _send(action, fields, session);
+    if (!reads.contains(action)) {
+      _reads.invalidate();
+      try {
+        return await _send(action, fields, session);
+      } finally {
+        _reads.invalidate();
+      }
     }
+    return _reads.run(jsonEncode([action, fields]), () async {
+      try {
+        return await _send(action, fields, session);
+      } catch (e) {
+        if (!(e is TimeoutException ||
+            e is SocketException ||
+            e is HttpException))
+          rethrow;
+        // Spread retries after a shared outage across a two-second window.
+        await Future<void>.delayed(
+          Duration(milliseconds: 1000 + random.nextInt(2001)),
+        );
+        if (session != admin) throw 'Session changed';
+        return _send(action, fields, session);
+      }
+    });
   }
 
   Future<RowData> _send(String action, RowData fields, String? session) async {
