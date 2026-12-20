@@ -214,7 +214,7 @@ class SlipLayout extends StatelessWidget {
                   'father' => t('Father', 'पिता'),
                   'husband' => t('Husband', 'पति'),
                   _ => t('Father / husband', 'पिता / पति'),
-                }, slipName(text))
+                }, slipName(text)),
               if (details['relation'] case final String relation
                   when relation.isNotEmpty)
                 Padding(
@@ -244,7 +244,7 @@ class SlipLayout extends StatelessWidget {
                     ],
                   ),
                 )
-              else if (value('relationText','').isEmpty)
+              else if (value('relationText', '').isEmpty)
                 cell(
                   t('Father / husband', 'पिता / पति'),
                   t('Not listed', 'सूची में नहीं'),
