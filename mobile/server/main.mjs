@@ -46,9 +46,9 @@ const protectedActions = new Set([
 // One server instance has one verified deployment database. Only cache
 // public reference data here. Never share feeds, activity or offer records.
 let reference;
-async function homeReference(db) {
+async function homeReference(db,token) {
   const now=Date.now();
-  if (reference && reference.expires>now) return reference.value;
+  if (reference && reference.token===token && reference.expires>now) return reference.value;
   const previous=reference;
   const {rows:[row]}=await db.query(`select
     (select json_agg(w order by id) from
@@ -57,11 +57,25 @@ async function homeReference(db) {
       where kind in ('notice','power','water') order by id desc limit 1) p) notice`);
   const value={init:{wards:row.wards??[],categories},notice:row.notice};
   // Do not resurrect an older read racing with a committed edit.
-  if (reference===previous) reference={value,expires:now+15000};
+  if (reference===previous) reference={value,token,expires:now+15000};
   return value;
 }
 
-async function execute(db, b, key, user, network, durable) {
+async function homeVersion(db,b,key){
+  check(!b.mine && !b.search && !b.offset && !b.exclude && !b.ref && !b.stage && !b.ward);
+  // Writes invalidate the token. Also cover local midnight and automatic
+  // blood-request expiry, neither of which requires a write.
+  const {rows:[row]}=await db.query(`select revision,
+    (now() at time zone 'Asia/Kolkata')::date::text as day,
+    (select count(*) from mysociety.community_board where kind='need'
+      and state='active' and reviewed_by is null and ${bloodExpiry}>now()) as active
+    from mysociety.home_revision`);
+  return {token:row.revision,version:fingerprint(JSON.stringify([
+    'home-v1',key,b.popular===true,row,categories,process.env.ISSUE_TOPIC_WARMUP
+  ]))};
+}
+
+async function execute(db, b, key, user, network, durable, token) {
   switch (b.action) {
     case 'addSlip': return addSlip(db,b,user);
     case 'offerBlood':
@@ -107,7 +121,7 @@ async function execute(db, b, key, user, network, durable) {
       const result = await feed(db, b, key, user);
       if (b.home === true) {
         check(!b.mine && !b.search && !b.offset && !b.exclude && !b.ref && !b.stage && !b.ward);
-        result.home = await homeReference(db);
+        result.home = await homeReference(db,token);
       }
       if (b.home === true || (b.mine === true && b.activity === true)) {
         result.activity = await followed(db,key);
@@ -334,9 +348,15 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match, hook
     return match(b,key);
   const db = await pool.connect();
   try {
-    await db.query('begin');
+    const home=b.action==='feed' && b.home===true;
+    await db.query(home?'begin isolation level repeatable read read only':'begin');
+    const current=home?await homeVersion(db,b,key):null;
+    if (current && b.conditional===true && current.version===b.revision){
+      await db.query('commit');
+      return {unchanged:true,revision:current.version};
+    }
     const data = await execute(db, b, key, user, network,
-      !gateway || req.headers['x-gaon-outbox'] === 'v1');
+      !gateway || req.headers['x-gaon-outbox'] === 'v1',current?.token);
     if (!dispatch || req.headers['x-issue-dispatch'] !== 'v1') delete data._issueDispatch;
     if ((b.action === 'submitEntry' && b.kind === 'need') || (b.action==='board' && b.section==='blood'))
       data.issueTopic = recipientTopic(key);
@@ -371,7 +391,7 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match, hook
         (b.action==='village' && ['notice','area'].includes(b.kind)))) {
       // Hash the authorized snapshot, including installation-specific state.
       // No client token can suppress the authorization or visibility checks.
-      const revision=fingerprint(JSON.stringify([key,b.action,data]));
+      const revision=current?.version ?? fingerprint(JSON.stringify([key,b.action,data]));
       if (revision===b.revision) return {unchanged:true,revision};
       data.revision=revision;
     }
