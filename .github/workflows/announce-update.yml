@@ -1,0 +1,48 @@
+name: Send app update
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published version, for example 0.5.19'
+        required: true
+        type: string
+      send:
+        description: 'Notify all subscribed phones once for this release. Leave unchecked to validate only.'
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: gaon-app-update
+  cancel-in-progress: false
+jobs:
+  announce:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: identity
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
+        with:
+          workload_identity_provider: projects/601102324416/locations/global/workloadIdentityPools/gaon-releases/providers/github
+          service_account: gaon-alerts@aapno-gaon-push-152467ab.iam.gserviceaccount.com
+          create_credentials_file: false
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/firebase.messaging
+      - name: Check live APK and validate or send the notice
+        env:
+          UPDATE_VERSION: ${{ inputs.version }}
+          SEND_NOTICE: ${{ inputs.send }}
+          FCM_ACCESS_TOKEN: ${{ steps.identity.outputs.access_token }}
+          GH_TOKEN: ${{ github.token }}
+        run: node mobile/hosted/ops/announce-update.mjs

@@ -50,3 +50,17 @@ digest and streams the asset before writing its manifest and temporary redirect.
 Deploy those files together. Check the existing Android download URL with
 `release.mjs verify` after promotion. Roll back by promoting the prior gateway.
 Keep the repository manifest and redirect version in sync.
+
+### Notify subscribed phones
+
+After promotion, open [Send app update](https://github.com/labishbardiya/aapna-gaon/actions/workflows/announce-update.yml)
+and choose **Run workflow** on main. Enter the published version without the v prefix.
+Leave the checkbox clear for a dry run. After validation, repeat with **Notify all subscribed phones** checked.
+Repository write access is required. The workflow uses short-lived Google identity and a fixed bilingual message.
+Existing Android builds share one village subscription, including phones that already updated.
+FCM acceptance does not confirm device delivery.
+
+The workflow requires the latest release, live manifest, repository manifest, redirect and downloaded bytes to match.
+It creates the tag announced/vVERSION before the actual send. An existing tag blocks a repeat.
+If a send times out, preserve the tag and investigate the run. Do not resend on an unknown result.
+The tag records a send attempt. The workflow log records Firebase acceptance.
