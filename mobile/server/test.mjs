@@ -566,6 +566,16 @@ test('phone installation, admin, feed, merge, closure and village services', asy
         'APPROVED',now()-i*interval '1 minute' from generate_series(1,3105) i`);
     await bulk.query('analyze mysociety.reports');
     const {feed} = await import('./issues.mjs');
+    // Concentrated support previously produced one full support scan per candidate.
+    await bulk.query(`insert into mysociety.report_support(report_id,reporter_key)
+      select id,case when i=5000 then 'legacy:skip' else 'app:fixture-'||i end
+      from mysociety.reports cross join generate_series(1,5000) i
+      where description='Orchid cistern'`);
+    await bulk.query('analyze mysociety.report_support');
+    const supported = await feed(bulk,{action:'feed',search:'orchid',stage:'shared',popular:true},'app:fixture-1',null);
+    assert.equal(supported.items.length,1);
+    assert.equal(supported.items[0].affected,5000);
+    assert.equal(supported.items[0].supported,true);
     for (const args of [{action:'feed',search:'orchid cistern'},
       {action:'match',text:'orchid cistern',ward:1,category:'water'}]) {
       const measured = {query:async (sql,params)=>{
