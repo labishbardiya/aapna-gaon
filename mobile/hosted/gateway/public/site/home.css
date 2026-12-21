@@ -1,0 +1,119 @@
+/* Hallmark · shape: village download · genre: modern-minimal · theme: brand · job: download · hero: split · nav: wordmark and toggle · footer: inline · signature: Dhindha at sunset
+ * axes: warm, printed, open · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: first install, added on-page instructions */
+/* Hallmark · waive 38iii · the entire second line has one colour · The rust line leads the eye to the Android download on both translations. */
+/* Hallmark · waive 39b · deliberately enlarged primary touch controls · The download and share buttons accommodate older residents using phones. */
+/* Hallmark · waive 78 · compact feature labels in the village services strip · Village news and Report a problem are item labels beneath the download, not major sections. */
+@font-face{font-family:Hindi;src:url(devanagari.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0900-097F,U+200C-200D,U+20B9}
+@font-face{font-family:Latin;src:url(manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{
+  --paper:#faf8f3;--navy:#183047;--rust:#b74420;--muted:#56697a;
+  --line:#dfdbd1;--soft:#f4eee4;--white:#fffcf6;--deep:#943417;--focus:#1762a1;
+  --type:Hindi,Latin,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{overflow-x:clip}
+html{color:var(--navy);background:var(--paper);font:100%/1.6 var(--type)}
+body,h1,h2,p,ol{margin:0}
+html[lang=hi] :is(span,h1,h2,p,ol)[lang=en],html[lang=en] :is(span,h1,h2,p,ol)[lang=hi],[hidden]{display:none}
+.wrap{width:min(88%,1216px);margin-inline:auto}
+h1,h2{text-wrap:balance;overflow-wrap:break-word;min-width:0;line-height:1.25;font-weight:800}
+a{color:var(--rust);text-underline-offset:.22em}
+a,button,summary{touch-action:manipulation}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:5px}
+svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,nav,.brand,button,.actions,.download,.meta,footer{display:flex;align-items:center}
+header{min-height:98px;gap:clamp(28px,4vw,68px);border-bottom:1px solid var(--line)}
+.brand,nav a,.download{text-decoration:none;color:inherit}
+.brand{font-size:1.75rem;font-weight:800;gap:12px;margin-right:auto;line-height:1.2}
+.brand img{flex:none}
+nav{gap:clamp(24px,3vw,48px);font-weight:700;font-size:1.1rem}
+nav a,footer a,.mobile-guide{padding-block:12px}
+nav a:hover,summary:hover{color:var(--rust)}
+button,.download{font:inherit;line-height:1.35;cursor:pointer;justify-content:center;gap:12px;border:1px solid var(--line);color:var(--navy);background:var(--paper);border-radius:14px;padding:.85em 1.2em;font-weight:700;min-height:56px}
+button:hover{background:var(--soft);border-color:var(--muted)}
+#language{min-height:44px;padding:8px 16px;border-radius:30px;font-size:1rem;gap:8px}
+.hero{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;padding-block:clamp(64px,6vw,96px)}
+.intro{position:relative;z-index:1}
+h1{font-size:clamp(3.4rem,5.85vw,5.1rem);line-height:1.17;letter-spacing:-.025em}
+h1 span{color:var(--rust)}
+html[lang=en] h1{font-size:clamp(3rem,5vw,4.3rem);letter-spacing:-.055em;line-height:1.09}
+.intro>p:not(#feedback){max-width:28rem;color:var(--muted);font-size:clamp(1.15rem,1.65vw,1.44rem);margin-top:20px;text-wrap:pretty}
+.actions{margin-top:32px;gap:16px;flex-wrap:wrap;font-size:1.23rem}
+.download{background:var(--rust);color:var(--white);border-color:var(--rust);padding-inline:1.55em}
+.download:hover{background:var(--deep)}
+.meta{margin-top:16px;font-size:.94rem;color:var(--muted);gap:8px;font-weight:700}
+#version{border-inline:1px solid var(--line);padding-inline:12px;margin-inline:4px;line-height:1.1}
+#feedback{font-size:1rem;overflow-wrap:anywhere}
+#feedback:not(:empty){margin-top:8px}
+.mobile-guide{display:none}
+.village{display:block;width:109%;height:auto;margin-left:-3%;mix-blend-mode:multiply}
+.strip{background:var(--soft);border-block:1px solid var(--line)}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-block:44px}
+.features>div{display:flex;align-items:center;gap:20px}
+.features>div+div{padding-left:clamp(24px,3vw,48px);border-left:1px solid var(--line)}
+.features svg{color:var(--rust);width:46px;height:46px}
+.features h2{font-size:1.38rem}
+.features p{margin-top:4px;color:var(--muted);font-size:1.08rem}
+.guide{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:6%;padding-block:76px;font-size:1.2rem;border-bottom:1px solid var(--line)}
+.guide h2{font-size:clamp(2rem,3vw,2.8rem)}
+ol{padding:0;list-style:none;counter-reset:step}
+li{position:relative;counter-increment:step;padding-left:3em}
+li+li{margin-top:24px}
+li:before{content:counter(step);position:absolute;left:0;top:-3px;display:grid;place-items:center;width:2em;height:2em;border-radius:50%;color:var(--rust);background:var(--soft);font-weight:800}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:20px;font-weight:700;padding:16px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:var(--rust);font-size:1.6rem;line-height:1}
+details[open] summary:after{content:"−"}
+details p{color:var(--muted);padding-bottom:20px}
+details+details{border-top:1px solid var(--line)}
+footer{color:var(--muted);gap:24px;justify-content:space-between;padding-block:28px}
+footer a{flex:none;font-weight:700}
+@media(max-width:1050px){
+  .wrap{width:91%}
+  .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .actions{font-size:1.08rem;gap:8px}
+  .features>div{align-items:flex-start;gap:12px;padding-right:12px}
+  .features svg{width:34px;height:34px}
+  .features h2{font-size:1.2rem}
+  .features p{font-size:1rem}
+  nav{gap:16px;font-size:1rem}
+  header{gap:20px}
+  .brand{font-size:1.45rem}
+}
+@media(max-width:850px){
+  nav{display:none}
+  .actions>*{padding-inline:1em}
+  .intro>p:not(#feedback){max-width:95%}
+}
+@media(max-width:760px){
+  .wrap{width:min(89%,540px)}
+  header{min-height:78px;gap:8px}
+  .brand{gap:8px;font-size:clamp(1.1rem,5.4vw,1.45rem)}
+  .brand img{width:36px;height:36px}
+  #language{font-size:.93rem;padding:8px 12px;gap:4px}
+  .hero,.features,.guide{grid-template-columns:minmax(0,1fr)}
+  .hero{padding-block:48px 24px;gap:16px}
+  h1{font-size:clamp(2.85rem,12.6vw,4.35rem)}
+  html[lang=en] h1{font-size:clamp(2.45rem,11.6vw,4rem)}
+  .intro>p:not(#feedback){margin-top:12px;max-width:100%;font-size:1.16rem}
+  .actions{margin-top:20px}
+  .download{flex:auto}
+  .meta{margin-top:12px;font-size:.9rem}
+  .mobile-guide{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+  .village{width:106%;margin-left:-3%}
+  .features{padding-block:12px}
+  .features>div,.features>div+div{padding:20px 0;gap:20px;align-items:center;border-left:0}
+  .features>div+div{border-top:1px solid var(--line)}
+  .features p{margin-top:2px}
+  .guide{gap:24px;padding-block:44px;font-size:1.1rem}
+  footer{display:block}
+  footer a{display:inline-block}
+}
+@media(max-width:365px){
+  .actions>*{padding-inline:.7em;gap:8px}
+  .actions{font-size:1rem}
+  .brand img{width:30px;height:30px}
+}
+button:active,.download:active{box-shadow:inset 0 0 0 2px var(--navy)}
+button:disabled{cursor:wait;opacity:.75}
