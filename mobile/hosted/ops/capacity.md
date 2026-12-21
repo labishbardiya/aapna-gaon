@@ -56,13 +56,9 @@ images, writes, searches, connection overhead and other users. Measure
 provider egress before expanding. 10,000 installations at 25% daily use
 follow the 2,500 row, plus double the app distribution of 5,000 installs.
 
-The optional wake marker leaves the timer and two functions per minute in
-place. Two half-hourly checks per hour could use about 30 CU-hours in a
-completely idle month at 0.25 CU with five minutes to suspend. Daily
-activity can still use 180 or more. At 500 residents opening uniformly
-across 16 hours, nearly every five-minute interval contains traffic. Add
-night reconciliation and even the minimum compute can exceed Free.
-Verify sleep, failures and storage operations with real meters.
+The storage marker experiment was retired. A failed signal could block
+urgent requests. Keep minute SQL recovery and budget 180 CU-hours per
+30 days at 0.25 CU even before autoscaling. Free compute is insufficient.
 
 ### Alternatives and switch criteria
 

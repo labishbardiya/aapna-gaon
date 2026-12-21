@@ -379,7 +379,6 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match, hook
           [user,b.action,id]);
       }
     }
-    if (b.action==='submitEntry' && b.kind==='need') await hooks.beforeEmergencyCommit?.();
     await db.query('commit');
     if (b.photo && ['file','assist','resolve','submitEntry'].includes(b.action))
       hooks.afterPhotoCommit?.(pool);

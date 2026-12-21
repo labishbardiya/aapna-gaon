@@ -350,7 +350,10 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const need = { ...donor, kind: 'need' };
   await call(first, 'submitEntry', need, 400);
   const submission = {...need, publishGroup:true, submissionKey:randomUUID()};
+  // A retired storage credential must never block an emergency commit.
+  process.env.GAON_WAKE_URL='https://invalid.invalid/expired';
   const replies = await Promise.all(Array.from({length:3},()=>call(first,'submitEntry',submission)));
+  delete process.env.GAON_WAKE_URL;
   const request = replies.find(r=>!r.replayed);
   assert.equal(new Set(replies.map(r=>r.id)).size,1);
   const {alertFor,send} = await import('../hosted/gateway/lib/blood.mjs');
