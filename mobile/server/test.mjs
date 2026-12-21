@@ -284,6 +284,7 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     assert.deepEqual(snapshot[key],mine[key]);
   assert.deepEqual(snapshot.items,(await call(first,'feed')).items);
   assert.deepEqual(await homeSync(first,snapshot.revision),{unchanged:true,revision:snapshot.revision});
+  assert.notEqual((await call(first,'feed',{home:true,conditional:true,popular:true,revision:snapshot.revision})).revision,snapshot.revision);
   const otherHome=await homeSync(second,snapshot.revision);
   assert.notEqual(otherHome.revision,snapshot.revision);
   assert.deepEqual(otherHome.activity,(await call(second,'feed',{mine:true,activity:true})).activity);
@@ -499,7 +500,11 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     const expiring = {id:nextRequest.id,offer:(await call(second,'board',{section:'blood'})).items[0].offers[0].id};
     await call(first,'acceptOffer',{...expiring,consent:true});
     await call(boss,'shareOffer',expiring);
-    await clock.query("update mysociety.community_board set created_at=now()-interval '24 hours' where id=$1",[nextRequest.id]);
+    await clock.query("update mysociety.community_board set created_at=now()-interval '24 hours'+interval '2 seconds' where id=$1",[nextRequest.id]);
+    const expiringHome=await homeSync(first);
+    assert.equal(expiringHome.bloodRequests.length,1);
+    await clock.query('select pg_sleep(2.01)');
+    assert.deepEqual((await homeSync(first,expiringHome.revision)).bloodRequests,[]);
     assert.deepEqual((await call(second,'feed')).bloodRequests,[]);
     await call(second,'matchContact',expiring,404);
     assert.deepEqual(await offerNews(first),[]);
