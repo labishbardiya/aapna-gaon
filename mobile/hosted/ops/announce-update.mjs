@@ -8,12 +8,13 @@ const repo = 'https://api.github.com/repos/labishbardiya/aapna-gaon';
 const fcm = 'https://fcm.googleapis.com/v1/projects/aapno-gaon-push-152467ab/messages:send';
 
 export async function announce(env, expected, request = fetch) {
-  const version = env.UPDATE_VERSION;
+  const send = env.SEND_NOTICE === 'true';
+  const version = send ? env.UPDATE_VERSION : expected.version;
   assert.equal(env.GITHUB_REF, 'refs/heads/main');
   assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch');
   assert.match(version, /^\d+\.\d+\.\d+$/);
   assert.equal(version, expected.version);
-  assert.ok(env.GH_TOKEN && env.FCM_ACCESS_TOKEN, 'Missing workflow credentials');
+  assert.ok(env.GH_TOKEN && (!send || env.FCM_ACCESS_TOKEN), 'Missing workflow credentials');
   const github = {authorization: 'Bearer '+env.GH_TOKEN};
   async function json(url,headers={},body) {
     const result = await request(url,{headers:{...headers,'Content-Type':'application/json'},
@@ -25,6 +26,7 @@ export async function announce(env, expected, request = fetch) {
   const live = await json(base+'preview.json');
   requirePublished(live,release,expected);
   await checkDownload(base,live,request);
+  if (!send) return 'Verified v'+version+'. No notification sent.';
   const message = {
     // Existing releases subscribe to this one village-wide topic.
     topic:'gaon_blood_v1',
@@ -37,7 +39,6 @@ export async function announce(env, expected, request = fetch) {
   };
   const notify = validateOnly => json(fcm,{authorization:'Bearer '+env.FCM_ACCESS_TOKEN},{message,validateOnly});
   await notify(true);
-  if (env.SEND_NOTICE !== 'true') return 'Validated v'+version+'. No notification sent.';
   // Atomic, fail-closed claim. Never retry an ambiguous FCM result.
   const ref = 'refs/tags/announced/v'+version;
   await json(repo+'/git/refs',github,{ref,sha:env.GITHUB_SHA});

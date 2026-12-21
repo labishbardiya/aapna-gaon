@@ -38,8 +38,8 @@ function fixture({live=expected,bytes='fixture',timeout=false}={}) {
 
 test('default dry run validates without claiming a release',async()=>{
   const f=fixture();
-  await announce({...env,SEND_NOTICE:undefined},expected,f.request);
-  assert.deepEqual(f.events,['validate']);
+  await announce({...env,SEND_NOTICE:undefined,UPDATE_VERSION:undefined,FCM_ACCESS_TOKEN:undefined},expected,f.request);
+  assert.deepEqual(f.events,[]);
 });
 
 test('invalid branch, event, version, stale manifest or corrupt APK block sends',async()=>{
@@ -56,6 +56,7 @@ test('two operators can only claim one send, including on uncertain delivery',as
   for (const timeout of [false,true]) {
     const f=fixture({timeout});
     const results=await Promise.allSettled([1,2].map(()=>announce(env,expected,f.request)));
+    assert.equal(f.events.filter(e=>e==='validate').length,2);
     assert.equal(results.filter(r=>r.status==='fulfilled').length,timeout?0:1);
     assert.deepEqual(f.events.filter(e=>e!=='validate'),['claim','send']);
   }

@@ -54,9 +54,12 @@ Keep the repository manifest and redirect version in sync.
 ### Notify subscribed phones
 
 After promotion, open [Send app update](https://github.com/labishbardiya/aapna-gaon/actions/workflows/announce-update.yml)
-and choose **Run workflow** on main. Enter the published version without the v prefix.
-Leave the checkbox clear for a dry run. After validation, repeat with **Notify all subscribed phones** checked.
-Repository write access is required. The workflow uses short-lived Google identity and a fixed bilingual message.
+and choose **Run workflow** on main. The first job verifies the current release without sending.
+Check the version in the pending job. Choose **Review deployments** and approve
+**release-notifications** to send, or reject to stop. Repository write access is required to start a run.
+The repository owner is the initial reviewer. Manage reviewers in Settings → Environments.
+The protected job checks the release again and validates the message with Firebase before sending.
+The workflow uses short-lived Google identity and a fixed bilingual message.
 Existing Android builds share one village subscription, including phones that already updated.
 FCM acceptance does not confirm device delivery.
 
