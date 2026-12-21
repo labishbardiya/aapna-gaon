@@ -7,6 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'workflows_test.dart' show LocalClient, home;
 
 void main() {
+  test('village picker follows the ward spelling in Hindi', () {
+    for (final name in ['Kanderiyan Ki Dhani', 'Kanderiyon Ki Dhani']) {
+      hi = true;
+      expect(village(name), 'कण्डेरियों की ढाणी');
+      hi = false;
+      expect(village(name), name);
+    }
+  });
   test('ward summary totals and bilingual search', () {
     expect(wardDirectory.map((w) => w['id']), List.generate(9, (i) => i + 1));
     expect(

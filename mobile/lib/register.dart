@@ -5,7 +5,8 @@ String village(String name) => hi
             'Dhindha': 'ढींढा',
             'Bhagwatpura': 'भगवतपुरा',
             'Chandsinghpura': 'चाँदसिंहपुरा',
-            'Kanderiyan Ki Dhani': 'कांदेरियों की ढाणी',
+            'Kanderiyan Ki Dhani': 'कण्डेरियों की ढाणी',
+            'Kanderiyon Ki Dhani': 'कण्डेरियों की ढाणी',
           }[name] ??
           name
     : name;
