@@ -6,7 +6,9 @@ export async function outbox(db, {op, id = null, lease}) {
       count(*) filter(where state in ('pending','sending'))::int outstanding,
       coalesce(max(extract(epoch from now()-available_at)) filter(
         where state in ('pending','sending') and available_at<now()),0)::int overdue
-      from mysociety.alert_outbox`);
+      from mysociety.alert_outbox
+      where state in ('pending','sending') or
+        (state='failed' and updated_at>now()-interval '1 day')`);
     return health;
   }
   if (op === 'claim') {

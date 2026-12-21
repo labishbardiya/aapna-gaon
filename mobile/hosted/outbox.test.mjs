@@ -97,3 +97,12 @@ test('authenticated Azure timer reports missed deliveries and rejects missing he
   await assert.rejects(timer.tick({...env,GAON_TARGET:'other'},request,log),/configuration/);
   await assert.rejects(timer.tick({...env,GAON_WORKER_TOKEN:''},request,log),/configuration/);
 });
+
+test('failed queue reads cannot become an empty heartbeat',async()=>{
+  const calls=[];
+  await assert.rejects(recover(async({op})=>{
+    calls.push(op);
+    throw Error('SQL down');
+  },null,null,true),/SQL down/);
+  assert.deepEqual(calls,['health']);
+});
