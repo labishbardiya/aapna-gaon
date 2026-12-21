@@ -410,7 +410,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           .join()
           .timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) return;
-      final next = jsonDecode(body)['versionCode'] as int;
+      final manifest = jsonDecode(body) as Map<String, dynamic>;
+      final next = manifest['versionCode'] as int;
       if (next <= installed) {
         lastCheck = DateTime.now();
         return;
@@ -426,8 +427,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           title: Text(t('Aapna Gaon update', 'अपना गाँव का नया संस्करण')),
           content: Text(
             t(
-              'Download the new APK? Open it to confirm installation on Android.',
-              'नया ऐप डाउनलोड करें? इंस्टॉल करने के लिए डाउनलोड की गई फ़ाइल खोलें।',
+              'Update this app in place? Android may ask you to allow installation. Your saved reports will stay on this phone.',
+              'इसी ऐप को अपडेट करें? Android अनुमति माँग सकता है। आपकी सहेजी गई शिकायतें इसी फ़ोन पर रहेंगी।',
             ),
           ),
           actions: [
@@ -444,14 +445,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       );
       if (ok == true) {
         try {
-          await device.invokeMethod('downloadPreview');
+          if (mounted) message(context, t('Downloading and verifying update…', 'अपडेट डाउनलोड और जाँच रहे हैं…'));
+          await device.invokeMethod('downloadPreview', manifest);
         } catch (e) {
           if (mounted)
             message(
               context,
               t(
-                'Open the download in a browser.',
-                'डाउनलोड ब्राउज़र में खोलें।',
+                'Update failed. Check your connection and installation permission.',
+                'अपडेट नहीं हुआ। इंटरनेट और इंस्टॉल करने की अनुमति जाँचें।',
               ),
             );
         }
