@@ -12,13 +12,13 @@ const current={location:'test',identity:{type:'SystemAssigned'},properties:{stat
 }}};
 test('retain freshness and check the expected scheduled execution before reporting success',()=>{
   const {actions}=scheduledWatch(current).properties.definition;
-  assert.deepEqual(actions.Healthy,current.properties.definition.actions.Healthy);
-  assert.deepEqual(actions.Fresh.runAfter,{Scheduled:['Succeeded']});
-  assert.equal(actions.Fresh.expression,"@empty(body('Scheduled'))");
-  assert.equal(actions.Scheduled.inputs.from,"@body('Healthy')");
-  assert.match(actions.Slot.inputs,/addHours\(utcNow\(\),-3\)/);
-  assert.match(actions.Slot.inputs,/T02:15:00Z/);
-  assert.match(actions.Scheduled.inputs.where,/gaon-daily-.*600000000/);
+  assert.deepEqual(Object.keys(actions),Object.keys(current.properties.definition.actions));
+  const where=actions.Healthy.inputs.where;
+  assert.ok(where.includes(current.properties.definition.actions.Healthy.inputs.where.slice(1)));
+  assert.equal(actions.Fresh.expression,"@empty(body('Healthy'))");
+  assert.match(where,/addHours\(utcNow\(\),-3\)/);
+  assert.match(where,/T02:15:00Z/);
+  assert.match(where,/gaon-daily-.*600000000/);
   assert.throws(()=>scheduledWatch(scheduledWatch(current)),/Unexpected/);
 });
 

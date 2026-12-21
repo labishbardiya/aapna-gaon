@@ -20,7 +20,7 @@ export function scheduledWatch(current) {
   const trigger = definition.triggers.Hourly;
   if (trigger?.recurrence?.frequency !== 'Hour' || trigger.recurrence.interval !== 1 ||
       !Executions?.inputs?.uri?.includes('/jobs/gaon-daily/executions?') ||
-      Healthy?.type !== 'Query' || Fresh?.expression !== "@empty(body('Healthy'))" ||
+      Healthy?.type !== 'Query' || Healthy.inputs.where.includes('gaon-daily-') || Fresh?.expression !== "@empty(body('Healthy'))" ||
       !Healthy.inputs.where.includes('addHours(utcNow(),-25)') ||
       current.identity?.type !== 'SystemAssigned' || current.properties.state !== 'Enabled')
     throw Error('Unexpected archive monitor. Review before applying.');
@@ -28,15 +28,10 @@ export function scheduledWatch(current) {
   // At 03:00 UTC the 02:15 job has had 45 minutes to finish.
   // Scheduled executions use the scheduled Unix minute as their suffix.
   const slot = `concat(formatDateTime(addHours(utcNow(),-${graceEndHour}),'yyyy-MM-dd'),'${scheduledTime}')`;
-  const minute = "div(sub(ticks(outputs('Slot')),ticks('1970-01-01T00:00:00Z')),600000000)";
-  definition.actions.Slot = {type:'Compose',inputs:'@'+slot,runAfter:{Healthy:['Succeeded']}};
-  definition.actions.Scheduled = {
-    type:'Query',runAfter:{Slot:['Succeeded']},
-    inputs:{from:"@body('Healthy')",where:
-      `@equals(item()?['name'],concat('${job}',string(${minute})))`}
-  };
-  Fresh.runAfter = {Scheduled:['Succeeded']};
-  Fresh.expression = "@empty(body('Scheduled'))";
+  const minute = `div(sub(ticks(${slot}),ticks('1970-01-01T00:00:00Z')),600000000)`;
+  const scheduled = `equals(item()?['name'],concat('${job}',string(${minute})))`;
+  // Reuse the existing query to keep the billed action count unchanged.
+  Healthy.inputs.where = `@and(${Healthy.inputs.where.slice(1)},${scheduled})`;
   Fresh.actions.Alert.inputs.runError.message = 'Expected scheduled backup is missing, failed or stale';
   return {location:current.location,identity:{type:'SystemAssigned'},
     properties:{state:'Enabled',parameters:current.properties.parameters,definition}};
