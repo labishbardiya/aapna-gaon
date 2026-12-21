@@ -285,7 +285,7 @@ const citizenActions = new Set([
   'reopen',
 ]);
 const updates = new Set(['approve','reject','start','refer','update','resolve','confirm','reopen','merge']);
-async function handle(req, citizenOnly, sessions, dispatch, gateway, match) {
+async function handle(req, citizenOnly, sessions, dispatch, gateway, match, hooks) {
   check(req.method === 'POST' && req.url === '/v1', 'Unknown route', 404);
   check(req.headers['content-type']?.startsWith('application/json'), 'Expected JSON');
   const chunks = [];
@@ -359,7 +359,10 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match) {
           [user,b.action,id]);
       }
     }
+    if (b.action==='submitEntry' && b.kind==='need') await hooks.beforeEmergencyCommit?.();
     await db.query('commit');
+    if (b.photo && ['file','assist','resolve','submitEntry'].includes(b.action))
+      hooks.afterPhotoCommit?.(pool);
     if (['publish','editNotice','withdrawNotice'].includes(b.action))
       reference={expires:0};
     if (b.conditional===true && (
@@ -380,7 +383,7 @@ async function handle(req, citizenOnly, sessions, dispatch, gateway, match) {
     db.release();
   }
 }
-export function server({ citizenOnly = false, gateway = false, dispatch = false, sessions = { login, admin } } = {}) {
+export function server({ citizenOnly = false, gateway = false, dispatch = false, sessions = { login, admin }, ...hooks } = {}) {
   const match = createMatcher(pool);
   return createServer(async (req, res) => {
     const started = performance.now();
@@ -388,7 +391,7 @@ export function server({ citizenOnly = false, gateway = false, dispatch = false,
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
-      res.end(JSON.stringify(await handle(req, citizenOnly, sessions, dispatch, gateway, match)));
+      res.end(JSON.stringify(await handle(req, citizenOnly, sessions, dispatch, gateway, match, hooks)));
     } catch (e) {
       const invalid =
         e instanceof z.ZodError ||

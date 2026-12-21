@@ -93,3 +93,20 @@ maintenance. It attempts up to four outstanding jobs. Counts describe the
 backlog at the start of the tick, so new failures are visible on the next tick.
 An idle tick uses one gateway and one API invocation. The manual emergency
 workflow retains its original four claim attempts and HTTP 204 response.
+
+## Optional sleep between events
+
+Configure GAON_WAKE_URL on the API only. Use a private zero-byte Azure blob
+at /gaon-recovery/<target> with an expiring HTTPS read/write SAS restricted
+to that single blob. Never share the blob across targets. Seed it immediately
+before enabling. Every successful emergency submission refreshes it before
+commit. Two failed writes roll back the submission with a retryable 503.
+A storage outage can therefore block submissions. Remove the setting and
+redeploy the API to restore unconditional SQL monitoring. Rehearse first.
+
+After 30 quiet minutes, the timer continues checking the marker every minute.
+A skipped tick means no wake signal, not a database health measurement.
+Missing/invalid marker reads fall back to PostgreSQL. At :00 and :30 UTC
+always check SQL and reconcile photo copies. Rotate before the last day of
+credential validity, when unconditional polling resumes. Renewals while busy
+keep monitoring alive. Confirm deployment and idle intervals separately.
