@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel;
 public class MainActivity extends FlutterActivity {
     private MethodChannel.Result pending;
     private MethodChannel channel;
+    private PreviewUpdate update;
     private String launchRoute;
     private byte[] png;
     private void exportImage(String method, byte[] bytes) throws Exception {
@@ -79,6 +80,7 @@ public class MainActivity extends FlutterActivity {
     }
     @Override public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
+        update = new PreviewUpdate(this);
         launchRoute = intentRoute(getIntent());
         try {
             android.content.pm.ShortcutManager manager=getSystemService(android.content.pm.ShortcutManager.class);
@@ -122,8 +124,8 @@ public class MainActivity extends FlutterActivity {
                     if (call.method.equals("previewVersion")) {
                         result.success(getPackageManager().getPackageInfo(getPackageName(),0).versionCode);
                     } else {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://aapno-gaon-mobile-pilot.vercel.app/Gaon-Preview.apk")));
-                        result.success(null);
+                        update.start(call.argument("version"), call.argument("versionCode"),
+                            call.argument("sha256"), result);
                     }
                 } catch (Exception e) { result.error("update","Update unavailable",null); }
                 return;
@@ -173,6 +175,7 @@ public class MainActivity extends FlutterActivity {
     }
     @Override protected void onActivityResult(int request, int code, Intent data) {
         super.onActivityResult(request,code,data);
+        if(request==519){ update.install(false); return; }
         if(request==504 && pending!=null){
             MethodChannel.Result reply=pending;
             pending=null;
