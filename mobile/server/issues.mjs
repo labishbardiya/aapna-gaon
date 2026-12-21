@@ -219,6 +219,14 @@ export async function feed(db, b, key, actor, tickets = null) {
           .parse(b.stage)
       : null;
   const query = match ? text(2000).parse(b.text) : search;
+  // Full ranking scans visit every eligible complaint. Counting support per
+  // candidate can trigger thousands of scans when one report has most votes.
+  const groupSupport = query && !tickets;
+  const votes = groupSupport ? 'coalesce(votes.total,0)' : affected;
+  const supportJoin = groupSupport ? `left join (
+    select report_id,count(*)::int total from mysociety.report_support
+    where reporter_key like 'app:%' group by report_id
+  ) votes on votes.report_id=r.id` : '';
   const sql = `select 'AG-'||r.public_number as ref, r.public_photo as before, mysociety.public_text(r.public_place) as place,
     case when $2='admin' then r.private_name end caller,case when $2='admin' then r.private_phone end callback,
     case when $2='admin' then r.share_photo end as consent,
@@ -226,7 +234,7 @@ export async function feed(db, b, key, actor, tickets = null) {
     mysociety.public_text(r.department) department,r.ticket_code ticket,r.ward_id ward,w.name village,r.category,r.status,r.visibility,r.version,r.due_on::text due,
     r.confirmed_at is not null confirmed, r.owner_key=$1 as mine, r.created_at created,
     exists(select 1 from mysociety.report_support s where s.report_id=r.id and s.reporter_key=$1) supported,
-    ${affected}+1 affected,
+    ${votes}+1 affected,
     case when $2='admin' then r.description
       else mysociety.public_text(coalesce(r.public_description,r.description)) end description,
     case when $2='admin' then mysociety.public_text(coalesce(r.public_description,r.description)) end preview,
@@ -238,13 +246,14 @@ export async function feed(db, b, key, actor, tickets = null) {
       and event_type in ('UPDATE','REFER','RESOLVE','REJECT','START','REOPEN') order by id desc limit 1) latest
     from mysociety.reports r join mysociety.wards w on r.ward_id=w.id
     left join mysociety.reports parent on parent.id=r.merged_into
+    ${supportJoin}
     where ($8::int is null or r.ward_id=$8)
     ${tickets ? 'and r.ticket_code = any($12::text[])' : ''}
     and not (r.ticket_code = any($11::text[]))
     and ($9::text is null or (r.visibility<>'REJECTED' and r.merged_into is null and (
       r.status=$9 or ($9='late' and r.status<>'RESOLVED' and r.due_on<(now() at time zone 'Asia/Kolkata')::date)
       or ($9='referred' and r.department is not null and r.status<>'RESOLVED')
-      or ($9='shared' and ${affected}>0)
+      or ($9='shared' and ${votes}>0)
       or ($9='photos' and r.public_photo and r.status='RESOLVED' and exists(select 1 from mysociety.resolution_evidence e where e.report_id=r.id)))))
     and ($10::text is null or 'AG-'||r.public_number=$10)
     and case $2
@@ -255,7 +264,7 @@ export async function feed(db, b, key, actor, tickets = null) {
       else r.visibility='APPROVED' and r.merged_into is null end
     order by case when $2='admin' then case when r.visibility='PENDING_REVIEW' then 0 when r.status='RESOLVED' then 3
       when r.due_on<current_date then 1 else 2 end end,
-      case when $5 then ${affected} end desc, r.created_at desc,r.id desc limit $6 offset $7`;
+      case when $5 then ${votes} end desc, r.created_at desc,r.id desc limit $6 offset $7`;
   const params = [
       key,
       mode,
