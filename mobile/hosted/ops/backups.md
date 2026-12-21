@@ -127,3 +127,23 @@ restore as the table owner, then separately configure the backup login and
 run the access script. Archive restores omit grants. Rehearse these steps
 after schema changes. Keep image rollback copies until a separate object
 restore has been verified.
+
+## Verify scheduled exports
+
+The hourly Logic App should require the latest scheduled job once its 45-minute
+grace period ends at 03:00 UTC. Manual runs still provide usable archives.
+Only the scheduled run counts toward unattended coverage.
+
+Pipe the Azure job executions response into
+`node mobile/hosted/ops/backup-watch.mjs --history` to check the expected run.
+This check relies on the observed Container Apps execution name suffix (UTC
+Unix minutes). Check that convention again if the job name or schedule changes.
+An unexpected name fails the check. Continue to restore encrypted pairs
+independently since execution status alone cannot establish integrity.
+
+Before updating the watcher, save its current configuration in a private
+directory. Pipe the workflow GET response into
+`node mobile/hosted/ops/backup-watch.mjs` and validate the generated PUT
+body with the Azure Logic Apps validation endpoint. Deploy to the original
+workflow and verify a run, its managed identity and alert routing. To roll
+back, restore the previous workflow definition on the same resource.
