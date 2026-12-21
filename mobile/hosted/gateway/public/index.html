@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>अपना गाँव | Aapna Gaon</title>
+  <meta name="description" content="ढींढा की स्थानीय खबरें, शिकायतें और मदद एक जगह। अपना गाँव का नया Android ऐप डाउनलोड करें।">
+  <meta name="theme-color" content="#faf8f3">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="favicon.png" sizes="48x48">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="site/devanagari.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site/home.css">
+  <script src="site/home.js" defer></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="#home"><img src="favicon.svg" width="44" height="44" alt=""><span lang="hi">अपना गाँव</span><span lang="en">Aapna Gaon</span></a>
+    <nav>
+      <a href="#features"><span lang="hi">सुविधाएँ</span><span lang="en">Features</span></a>
+      <a href="#install"><span lang="hi">इंस्टॉल कैसे करें</span><span lang="en">How to install</span></a>
+      <a href="#help"><span lang="hi">सवाल-जवाब</span><span lang="en">Common questions</span></a>
+    </nav>
+    <button id="language" lang="en" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c6 5 6 15 0 20-6-5-6-15 0-20Z"/></svg>
+      <span>English</span>
+    </button>
+  </header>
+  <main id="home">
+    <section class="hero wrap">
+      <div class="intro">
+        <h1 lang="hi">अपना गाँव,<br><span>अपने फ़ोन पर</span></h1>
+        <h1 lang="en">Your village,<br><span>on your phone</span></h1>
+        <p lang="hi">ढींढा की खबरें पढ़ें, अपनी समस्या दर्ज करें और देखें कि काम कहाँ तक पहुँचा।</p>
+        <p lang="en">Get news from Dhindha, report local problems and follow repairs as they happen.</p>
+        <div class="actions">
+          <a class="download" href="/Gaon-Preview.apk">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>
+            <span lang="hi">ऐप डाउनलोड करें</span><span lang="en">Download app</span>
+          </a>
+          <button id="share" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="5" cy="12" r="3"/><path d="m8 11 7-4m-7 6 7 4"/></svg>
+            <span lang="hi">शेयर करें</span><span lang="en">Share</span>
+          </button>
+        </div>
+        <div class="meta">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 4v6q0 6-9 10-9-4-9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>
+          Android 9+ <span id="version" hidden></span> APK
+        </div>
+        <p id="feedback" role="status"></p>
+        <a class="mobile-guide" href="#install"><span lang="hi">इंस्टॉल कैसे करें?</span><span lang="en">How do I install it?</span></a>
+      </div>
+      <img class="village" src="site/village-1280.webp" srcset="site/village-640.webp 640w, site/village-1280.webp 1280w" sizes="(max-width: 760px) 96vw, 58vw" width="1280" height="853" fetchpriority="high" alt="">
+    </section>
+    <section class="strip" id="features">
+      <div class="wrap features">
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m5 15 2-5c6 0 12-3 18-7v22c-5-4-11-6-18-6ZM8 20l3 9h5l-3-9M28 10q4 4 0 8M8 11v7"/></svg>
+          <div><h2 lang="hi">गाँव की खबरें</h2><h2 lang="en">Village news</h2>
+            <p lang="hi">पंचायत की ज़रूरी सूचनाएँ पढ़ें।</p><p lang="en">Read local announcements.</p></div>
+        </div>
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M18 5H6q-3 0-3 3v13q0 3 3 3h2v5l7-5h9q3 0 3-3v-7M13 15 25 3l4 4-12 12-5 1Z M22 6l4 4"/></svg>
+          <div><h2 lang="hi">शिकायत दर्ज करें</h2><h2 lang="en">Report a problem</h2>
+            <p lang="hi">फ़ोटो भेजें और प्रगति देखें।</p><p lang="en">Add a photo and track progress.</p></div>
+        </div>
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16C13 13 8 11 8 7c0-5 6-6 8-2 2-4 8-3 8 2 0 4-5 6-8 9ZM2 20h6v9H2ZM8 21c6-4 8 0 12 0 3 0 3 4 0 4h-6M22 23l5-4c3-2 5 2 2 4l-8 6H13l-5-2"/></svg>
+          <div><h2 lang="hi">एक-दूसरे की मदद</h2><h2 lang="en">Help a neighbour</h2>
+            <p lang="hi">खून की ज़रूरत पर मदद के लिए आगे आएँ।</p><p lang="en">Volunteer when blood is needed.</p></div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap guide" id="install">
+      <h2 lang="hi">इंस्टॉल कैसे करें?</h2><h2 lang="en">How to install</h2>
+      <ol lang="hi">
+        <li>अपने Android फ़ोन पर ऊपर दिए गए <strong>ऐप डाउनलोड करें</strong> बटन को दबाएँ।</li>
+        <li>डाउनलोड पूरा होने पर <strong>डाउनलोड</strong> फ़ोल्डर से Aapna Gaon की APK फ़ाइल खोलें।</li>
+        <li>फ़ोन अनुमति माँगे तो सिर्फ़ इस इंस्टॉल के लिए अनुमति दें। <strong>इंस्टॉल</strong> या <strong>अपडेट</strong> दबाएँ। फिर सेटिंग में अनुमति वापस बंद कर दें।</li>
+      </ol>
+      <ol lang="en">
+        <li>Open this page on your Android phone and tap <strong>Download app</strong>.</li>
+        <li>Once the download finishes, open the Aapna Gaon APK in <strong>Downloads</strong>.</li>
+        <li>If asked, allow installation from this source for this install only. Tap <strong>Install</strong> or <strong>Update</strong>, then turn the permission off in Settings.</li>
+      </ol>
+    </section>
+    <section class="wrap guide" id="help">
+      <h2 lang="hi">सवाल-जवाब</h2><h2 lang="en">Common questions</h2>
+      <div>
+        <details><summary><span lang="hi">ऐप पहले से है। अपडेट कैसे करूँ?</span><span lang="en">I already have the app. How do I update?</span></summary>
+          <p lang="hi">नया संस्करण यहाँ से डाउनलोड करें और <strong>अपडेट</strong> दबाएँ। पुराना ऐप हटाने की ज़रूरत नहीं है।</p><p lang="en">Download the current APK here and tap <strong>Update</strong>. Keep your existing installation.</p></details>
+        <details><summary><span lang="hi">क्या मुझे खाता बनाना होगा?</span><span lang="en">Do I need an account?</span></summary>
+          <p lang="hi">नहीं। आप बिना खाता बनाए शिकायत दर्ज कर सकते हैं और उसकी प्रगति देख सकते हैं।</p><p lang="en">No. You can report problems and track progress without an account.</p></details>
+        <details><summary><span lang="hi">क्या यह iPhone पर चलेगा?</span><span lang="en">Can I install it on an iPhone?</span></summary>
+          <p lang="hi">अभी यह डाउनलोड केवल Android 9 या उसके बाद के संस्करणों के लिए है।</p><p lang="en">This download is for Android 9 and newer only.</p></details>
+        <details><summary><span lang="hi">डाउनलोड शुरू नहीं हुआ तो क्या करूँ?</span><span lang="en">What if the download doesn’t start?</span></summary>
+          <p><span lang="hi">GitHub पर सबसे नए संस्करण की APK फ़ाइल चुनें।</span><span lang="en">Select the APK file under Assets on the latest GitHub release.</span>
+            <a href="https://github.com/labishbardiya/aapna-gaon/releases/latest"><span lang="hi">GitHub पर जाएँ</span><span lang="en">View release</span></a></p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <p lang="hi">अपना गाँव एक सामुदायिक पहल है। यह सरकारी पोर्टल नहीं है।</p>
+    <p lang="en">Aapna Gaon is an independent community project. This is not a government portal.</p>
+    <a href="#home"><span lang="hi">ऊपर जाएँ</span><span lang="en">Back to top</span></a>
+  </footer>
+</body>
+</html>
