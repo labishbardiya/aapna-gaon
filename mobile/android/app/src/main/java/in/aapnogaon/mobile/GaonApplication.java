@@ -16,7 +16,9 @@ public final class GaonApplication extends Application {
         super.onCreate();
         // Restore the default app even when Play Services starts only a receiver.
         var prefs = getSharedPreferences("bloodPush", Context.MODE_PRIVATE);
-        configure(prefs.getString("appId",""), prefs.getString("apiKey",""));
+        if (configure(prefs.getString("appId",""), prefs.getString("apiKey",""))) {
+            finishPushTest(); // Recover a test interrupted by process death.
+        }
     }
 
     boolean configure(String appId, String apiKey) {
@@ -58,6 +60,44 @@ public final class GaonApplication extends Application {
                 android.util.Log.i("GaonPush",task.isSuccessful() ? "Issue subscribed" : "Issue subscription failed");
             });
         }
+    }
+
+    private static final String TEST_TOPIC = "temporaryTestTopic";
+    private final android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable expireTest = this::finishPushTest;
+
+    void startPushTest(io.flutter.plugin.common.MethodChannel.Result result) {
+        var prefs = getSharedPreferences("bloodPush", Context.MODE_PRIVATE);
+        if (FirebaseApp.getApps(this).isEmpty() || prefs.contains(TEST_TOPIC) ||
+            !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
+            result.success(null);
+            return;
+        }
+        byte[] bytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(bytes);
+        String topic = "gi_" + String.format(java.util.Locale.ROOT, "%064x", new java.math.BigInteger(1, bytes));
+        prefs.edit().putString(TEST_TOPIC, topic).apply();
+        timer.postDelayed(expireTest, 300_000);
+        FirebaseMessaging.getInstance().subscribeToTopic(topic).addOnCompleteListener(task -> {
+            boolean current = topic.equals(prefs.getString(TEST_TOPIC, null));
+            if (task.isSuccessful() && current) {
+                result.success(topic);
+            } else {
+                if (current) finishPushTest();
+                result.success(null);
+            }
+        });
+    }
+
+    void finishPushTest() {
+        timer.removeCallbacks(expireTest);
+        var prefs = getSharedPreferences("bloodPush", Context.MODE_PRIVATE);
+        String topic = prefs.getString(TEST_TOPIC, null);
+        if (topic == null || !topic.matches("gi_[0-9a-f]{64}")) return;
+        // Keep the marker until FCM confirms cleanup, even across restarts.
+        FirebaseMessaging.getInstance().unsubscribeFromTopic(topic).addOnSuccessListener(unused -> {
+            if (topic.equals(prefs.getString(TEST_TOPIC, null))) prefs.edit().remove(TEST_TOPIC).apply();
+        });
     }
 
     void subscribe() {

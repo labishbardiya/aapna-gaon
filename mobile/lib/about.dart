@@ -167,7 +167,97 @@ class _About extends StatelessWidget {
               ],
             ),
           ),
+        if (Platform.isAndroid) const NotificationTestVersion(),
       ],
     );
   }
+}
+
+class NotificationTestVersion extends StatefulWidget {
+  const NotificationTestVersion({super.key});
+  @override
+  State<NotificationTestVersion> createState() =>
+      _NotificationTestVersionState();
+}
+
+class _NotificationTestVersionState extends State<NotificationTestVersion> {
+  final version = device.invokeMethod<String>('appVersion');
+  int taps = 0;
+
+  Future<void> tap() async {
+    if (++taps < 7) return;
+    taps = 0;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('Test notifications?', 'सूचनाएँ जाँचें?')),
+        content: Text(
+          t(
+            'Allow a private test on this phone for up to five minutes. This sends no village alert.',
+            'इस फ़ोन पर पाँच मिनट तक निजी जाँच की अनुमति दें। गाँव में कोई सूचना नहीं जाएगी।',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t('Cancel', 'रद्द करें')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t('Start test', 'जाँच शुरू करें')),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    final topic = device.invokeMethod<String>('startPushTest');
+    Timer? timeout;
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) {
+          timeout ??= Timer(const Duration(minutes: 5), () {
+            if (ctx.mounted && ModalRoute.of(ctx)?.isCurrent == true)
+              Navigator.pop(ctx);
+          });
+          return AlertDialog(
+            title: Text(t('Notification test', 'सूचना की जाँच')),
+            content: SingleChildScrollView(
+              child: FutureBuilder<String?>(
+                future: topic,
+                builder: (_, snap) {
+                  if (snap.connectionState != ConnectionState.done)
+                    return const LinearProgressIndicator();
+                  return Text(
+                    snap.data ??
+                        t(
+                          'Check internet and notification permissions, then try again.',
+                          'इंटरनेट और सूचना की अनुमति जाँचकर दोबारा प्रयास करें।',
+                        ),
+                  );
+                },
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(t('Finish', 'समाप्त करें')),
+              ),
+            ],
+          );
+        },
+      );
+    } finally {
+      timeout?.cancel();
+      await device.invokeMethod<void>('finishPushTest');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String?>(
+    future: version,
+    builder: (_, snap) => snap.hasData
+        ? TextButton(onPressed: tap, child: Text('Aapna Gaon v${snap.data}'))
+        : const SizedBox.shrink(),
+  );
 }

@@ -97,6 +97,23 @@ public class MainActivity extends FlutterActivity {
         } catch(IllegalStateException ignored) { /* Locked device */ }
         channel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "gaon/device");
         channel.setMethodCallHandler((call, result) -> {
+            if (call.method.equals("appVersion")) {
+                try {
+                    result.success(getPackageManager().getPackageInfo(getPackageName(),0).versionName);
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                    result.success(null);
+                }
+                return;
+            }
+            if (call.method.equals("startPushTest")) {
+                ((GaonApplication)getApplication()).startPushTest(result);
+                return;
+            }
+            if (call.method.equals("finishPushTest")) {
+                ((GaonApplication)getApplication()).finishPushTest();
+                result.success(null);
+                return;
+            }
             if (call.method.equals("followIssues")) {
                 ((GaonApplication)getApplication()).follow(call.arguments());
                 result.success(null);
