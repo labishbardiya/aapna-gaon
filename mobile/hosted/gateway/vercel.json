@@ -1,5 +1,6 @@
 {
   "framework": null,
+  "buildCommand": "node build-push.mjs",
   "regions": ["sin1"],
   "outputDirectory": "public",
   "functions": {"api/v1.mjs":{"maxDuration":60},"api/drain.mjs":{"maxDuration":60}},
