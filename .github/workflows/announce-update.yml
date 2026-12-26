@@ -14,6 +14,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.release.outputs.version }}
+      ready: ${{ steps.release.outputs.ready }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -33,7 +34,7 @@ jobs:
     name: Notify subscribed phones of v${{ needs.verify.outputs.version }}
     needs: verify
     environment: release-notifications
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
