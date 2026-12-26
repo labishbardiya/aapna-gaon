@@ -64,6 +64,6 @@ Existing Android builds share one village subscription, including phones that al
 FCM acceptance does not confirm device delivery.
 
 The workflow requires the latest release, live manifest, repository manifest, redirect and downloaded bytes to match.
-It creates the tag announced/vVERSION before the actual send. An existing tag blocks a repeat.
+It creates the tag announced/vVERSION before the actual send. An existing tag skips approval and sending. The run summary shows “Already announced or attempted”.
 If a send times out, preserve the tag and investigate the run. Do not resend on an unknown result.
 The tag records a send attempt. The workflow log records Firebase acceptance.

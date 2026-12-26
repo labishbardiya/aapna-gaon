@@ -7,22 +7,25 @@ import {assetURL} from './ops/delivery.mjs';
 const expected = {version:'1.2.3',versionCode:42,sha256:createHash('sha256').update('fixture').digest('hex')};
 const env = {GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_SHA:'a'.repeat(40),
   UPDATE_VERSION:expected.version,GH_TOKEN:'fixture',FCM_ACCESS_TOKEN:'fixture',SEND_NOTICE:'true'};
-function fixture({live=expected,bytes='fixture',timeout=false}={}) {
+function fixture({live=expected,bytes='fixture',timeout=false,claimed=false,refError=false}={}) {
   const events=[];
-  let claimed=false;
+
   function request(url,options) {
     if (options.redirect==='manual') return Response.redirect(assetURL(expected.version),307);
     if (options.redirect==='follow') return new Response(bytes);
     if (url.endsWith('/preview.json')) return Response.json(live);
     if (url.endsWith('/releases/latest')) return Response.json({tag_name:'v1.2.3',draft:false,
       assets:[{name:'Aapna-Gaon-1.2.3.apk',digest:'sha256:'+expected.sha256,state:'uploaded'}]});
+    if (url.endsWith('/git/ref/tags/announced/v1.2.3')) {
+      return claimed ? Response.json({ref:'refs/tags/announced/v1.2.3'}) : new Response(null,{status:404});
+    }
     const body=JSON.parse(options.body);
     if (url.endsWith('/git/refs')) {
       assert.equal(body.ref,'refs/tags/announced/v1.2.3');
-      if (claimed) return new Response(null,{status:422});
+      if (claimed || refError) return new Response(null,{status:422});
       claimed=true;
       events.push('claim');
-      return Response.json({});
+      return Response.json({},{status:201});
     }
     assert.ok(url.endsWith('/messages:send'));
     assert.equal(body.message.topic,'gaon_blood_v1');
@@ -57,7 +60,22 @@ test('two operators can only claim one send, including on uncertain delivery',as
     const f=fixture({timeout});
     const results=await Promise.allSettled([1,2].map(()=>announce(env,expected,f.request)));
     assert.equal(f.events.filter(e=>e==='validate').length,2);
-    assert.equal(results.filter(r=>r.status==='fulfilled').length,timeout?0:1);
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,timeout?1:2);
     assert.deepEqual(f.events.filter(e=>e!=='validate'),['claim','send']);
   }
+});
+
+test('existing attempt skips approval and Firebase without claiming delivery', async()=>{
+  const f=fixture({claimed:true});
+  for (const flag of ['false','true']) {
+    const result=await announce({...env,SEND_NOTICE:flag},expected,f.request);
+    assert.match(result,/Already announced or attempted/);
+  }
+  assert.deepEqual(f.events,[]);
+});
+
+test('unexpected 422 still fails when no matching claim exists',async()=>{
+  const f=fixture({refError:true});
+  await assert.rejects(announce(env,expected,f.request),/HTTP 422/);
+  assert.deepEqual(f.events,['validate']);
 });
