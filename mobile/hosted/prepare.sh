@@ -35,3 +35,4 @@ sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200004_privat
 cat "$root/mobile/hosted/ops/backup-access.sql" >>private-access.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612200005_slip_transcript.sql" >>electoral.sql
 sed 's/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612210001_home_revision.sql" >home.sql
+sed -E '/^(begin|commit);/d;s/mysociety/gaon_trial_01/g' "$root/supabase/migrations/202612260001_completed_work.sql" >work.sql

@@ -20,7 +20,16 @@ const pool = new Pool({
 });
 pool.on('error', () => console.error('Idle database connection lost'));
 const text = (n) => z.string().trim().min(1).max(n);
-const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area']);
+const postKind = z.enum(['notice', 'scheme', 'facility', 'contact', 'event', 'lost', 'office', 'area', 'work']);
+function postDate(kind, date) {
+  if (date == null || !['event','work'].includes(kind)) return null;
+  const day = z.iso.date().parse(date);
+  if (kind === 'work') {
+    const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0,10);
+    check(day <= today, 'Completion date cannot be in the future', 400);
+  }
+  return day;
+}
 const protectedActions = new Set([
   'addSlip',
   'changePassword',
@@ -212,6 +221,29 @@ async function execute(db, b, key, user, network, durable, token) {
       return place;
     }
     case 'village':
+      // Derive completions from current public state so reopening never leaves a stale copy.
+      if (b.kind === 'work') {
+        const offset = z.number().int().nonnegative().parse(b.offset ?? 0);
+        const result = await db.query(`select id,kind,title,detail,ref,category,village,
+          (finished at time zone 'Asia/Kolkata')::date::text as date
+        from (
+          select p.id::text as id,'work' as kind,p.title,p.detail,
+            null::text as ref,null::text as category,null::text as village,
+            case when p.scheduled_for is null then p.created_at
+              else (p.scheduled_for + (p.created_at at time zone 'Asia/Kolkata')::time)
+                at time zone 'Asia/Kolkata' end as finished
+          from mysociety.village_posts p where p.kind='work'
+          union all
+          select 'report:'||r.public_number,'resolution',
+            mysociety.public_text(r.public_description),
+            coalesce((select mysociety.public_text(e.note) from mysociety.report_events e
+              where e.report_id=r.id and e.event_type='RESOLVE' order by e.id desc limit 1),''),
+            'AG-'||r.public_number,r.category::text,w.name,r.resolved_at
+          from mysociety.reports r join mysociety.wards w on w.id=r.ward_id
+          where r.visibility='APPROVED' and r.status='RESOLVED' and r.merged_into is null
+        ) completed order by finished desc nulls last,id desc limit 30 offset $1`, [offset]);
+        return {items: result.rows};
+      }
       return {
         items: (
           await db.query(
@@ -232,7 +264,7 @@ async function execute(db, b, key, user, network, durable, token) {
     case 'withdrawNotice': {
       const id=z.string().regex(/^[1-9][0-9]{0,17}$/).parse(b.id);
       // Older clients send only the announcement id.
-      const kind=z.enum(['notice','contact','area','scheme','office','event']).default('notice').parse(b.kind);
+      const kind=z.enum(['notice','contact','area','scheme','office','event','work']).default('notice').parse(b.kind);
       const kinds=kind==='notice'?['notice','water','power']:[kind];
       const where='where id=$1 and kind::text=any($2::text[])';
       if (b.action==='editNotice' && kind==='contact')
@@ -241,7 +273,7 @@ async function execute(db, b, key, user, network, durable, token) {
         ? await db.query(`delete from mysociety.village_posts ${where}`,[id,kinds])
         : await db.query(`update mysociety.village_posts set title=$3,detail=$4,scheduled_for=$5 ${where}`,
           [id,kinds,text(120).parse(b.title),text(1500).parse(b.detail),
-           kind==='event' && b.date!=null ? z.iso.date().parse(b.date) : null]);
+           postDate(kind, b.date)]);
       check(result.rowCount,'Entry unavailable',404);
       return {};
     }
@@ -258,7 +290,7 @@ async function execute(db, b, key, user, network, durable, token) {
           kind,
           text(120).parse(b.title),
           text(1500).parse(b.detail),
-          kind==='event' && b.date != null ? z.iso.date().parse(b.date) : null,
+          postDate(kind, b.date),
           kind === 'facility' ? z.number().int().positive().parse(b.ward) : null,
           user,
         ],

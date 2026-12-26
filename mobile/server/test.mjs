@@ -219,6 +219,8 @@ test('phone installation, admin, feed, merge, closure and village services', asy
   const started = await call(boss, 'start', { ticket, version: 3, note: 'Repair scheduled' });
   assert.deepEqual(started._issueDispatch.topics,[issueTopic,copy.issueTopic]);
   for (const who of [first,second]) assert.equal((await activity(who)).find(i=>i.ref===ref).event,'START');
+  const completed = async () => (await call(second, 'village', {kind:'work'})).items;
+  assert.deepEqual(await completed(), []);
   await call(boss, 'resolve', { ticket, version: 4, note: 'Fixed', photo }, 400);
   await call(boss, 'resolve', {
     ticket,
@@ -227,12 +229,33 @@ test('phone installation, admin, feed, merge, closure and village services', asy
     photo,
     publish: true,
   });
+  const [repair] = await completed();
+  assert.equal(repair.ref, ref);
+  assert.equal(repair.title, reviewed);
+  assert.equal(repair.detail, 'Fixed');
+  assert.equal(repair.kind, 'resolution');
+  assert.ok(!JSON.stringify(repair).includes('FictionalSurname'));
+  assert.ok(!JSON.stringify(repair).includes(ticket));
   assert.ok((await call(second, 'evidence', { ticket })).image);
   await call(second, 'confirm', { ticket, version: 5 }, 403);
   await call(first, 'reopen', { ticket, version: 5 });
+  assert.deepEqual(await completed(), []);
   await call(second, 'evidence', { ticket }, 404);
   await call(boss, 'resolve', { ticket, version: 6, note: 'Repaired again' }, 400);
   await call(boss, 'resolve', { ticket, version: 6, note: 'Repaired again', photo, publish: true });
+  assert.deepEqual((await completed()).map(x => x.detail), ['Repaired again']);
+  const work = {kind:'work', title:'Park', detail:'New benches', date:'2025-01-01'};
+  await call(first, 'publish', work, 401);
+  await call(boss, 'publish', {...work, date:'2999-01-01'}, 400);
+  await call(boss, 'publish', work);
+  const entries = await completed();
+  assert.deepEqual(entries.map(x => x.kind), ['resolution','work']);
+  const workId = entries[1].id;
+  assert.equal(entries[1].date, work.date);
+  await call(boss, 'editNotice', {...work,id:workId,title:'Village park'});
+  assert.equal((await completed())[1].title,'Village park');
+  await call(boss,'withdrawNotice',{kind:'work',id:workId});
+  assert.deepEqual((await completed()).map(x => x.ref), [ref]);
   await call(first, 'confirm', { ticket, version: 7 });
   assert.equal((await call(second, 'feed')).items[0].confirmed, true);
   const assisted = await call(boss, 'assist', { ...report, key: randomUUID() });
