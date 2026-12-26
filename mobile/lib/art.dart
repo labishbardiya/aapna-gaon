@@ -70,14 +70,14 @@ class BannerArt extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             FractionallySizedBox(
-              widthFactor: .68,
+              widthFactor: admin ? .68 : .76,
               child: Text(
                 admin
                     ? t('Panchayat desk', 'पंचायत डेस्क')
-                    : t('Dhindha, Jaipur', 'ढींढा, जयपुर'),
-                style: const TextStyle(
+                    : t('Gram Panchayat Dhindha', 'ग्राम पंचायत ढीण्ढा'),
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 23,
+                  fontSize: admin ? 23 : 18,
                   color: navy,
                 ),
               ),
