@@ -48,6 +48,7 @@ try {
   await db.query('select mobile_key from gaon_trial_01.reports limit 0');
   await db.query(readFileSync('electoral.sql','utf8'));
   await db.query(readFileSync('home.sql','utf8'));
+  await db.query(readFileSync('work.sql','utf8'));
   await db.query(readFileSync('private-access.sql','utf8'));
   await db.query('commit');
 } catch (e) {

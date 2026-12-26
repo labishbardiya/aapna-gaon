@@ -61,6 +61,7 @@ Future<RowData?> fields(
   String title,
   Map<String, String> names, {
   bool photo = false,
+  bool completed = false,
   String? reviewPhoto,
   RowData initial = const {},
 }) async {
@@ -98,9 +99,11 @@ Future<RowData?> fields(
                           final now = DateTime.now();
                           final chosen = await showDatePicker(
                             context: c,
-                            initialDate: now,
+                            initialDate: completed
+                                ? DateTime.tryParse(data[k] ?? '') ?? now
+                                : now,
                             firstDate: now,
-                            lastDate: DateTime(now.year + 5, 12, 31),
+                            lastDate: completed ? now : DateTime(now.year + 5, 12, 31),
                           );
                           if (chosen != null && c.mounted)
                             update(
@@ -286,6 +289,7 @@ class _Services extends State<Services> {
     'queue': Icons.assignment_outlined,
     'assist': Icons.add_circle_outline,
     'addSlip': Icons.person_add_alt_1_outlined,
+    'work': Icons.task_alt,
     'notice': Icons.campaign_outlined,
     'voter': Icons.how_to_vote_outlined,
     'blood': Icons.bloodtype_outlined,
@@ -297,6 +301,7 @@ class _Services extends State<Services> {
     'scheme': Icons.account_balance_outlined,
   };
   String title(String k) => switch (k) {
+    'work' => t('Completed work', 'पूरे हुए काम'),
     'about' => t('About Aapna Gaon', 'अपना गाँव के बारे में'),
     'queue' => t('Review complaints', 'शिकायतों की जाँच'),
     'assist' => t('Report for a resident', 'किसी की ओर से शिकायत'),
@@ -385,6 +390,8 @@ class _Services extends State<Services> {
             title(k),
             {
               'title': t('Title', 'शीर्षक'),
+              if (k == 'work')
+                'date': t('Completion date', 'काम पूरा होने की तारीख'),
               if (k == 'event')
                 'date': t(
                   'Event date (optional)',
@@ -394,12 +401,13 @@ class _Services extends State<Services> {
                   ? t('Phone number, digits only', 'फ़ोन नंबर, केवल अंक')
                   : t('Public details', 'सार्वजनिक जानकारी'),
             },
+            completed: k == 'work',
             initial: post == null
-                ? {}
+                ? {if (k == 'work') 'date': DateTime.now().toIso8601String().substring(0, 10)}
                 : {
                     'title': post['title'],
                     'detail': post['detail'],
-                    if (k == 'event' && post['date'] != null)
+                    if ((k == 'event' || k == 'work') && post['date'] != null)
                       'date': post['date'],
                   },
           );
@@ -479,6 +487,7 @@ class _Services extends State<Services> {
                         (
                           t('Publish & update', 'प्रकाशित करें और बदलें'),
                           [
+                            'work',
                             'notice',
                             'event',
                             'scheme',
@@ -503,7 +512,7 @@ class _Services extends State<Services> {
                         ),
                         (
                           t('Village life', 'गाँव की जानकारी'),
-                          ['notice', 'event', 'area', 'office', 'about'],
+                          ['notice', 'work', 'event', 'area', 'office', 'about'],
                         ),
                         (
                           t('Services & documents', 'सेवाएँ और दस्तावेज़'),
@@ -621,10 +630,27 @@ class _Services extends State<Services> {
                 'गाँव की खबरें, जल आपूर्ति और बिजली की सूचनाएँ',
               ),
             ),
+          if (k == 'work')
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                widget.admin
+                    ? t(
+                        'Resolved reports appear automatically. Add only work without a report.',
+                        'हल की गई शिकायतें अपने आप दिखती हैं। सिर्फ़ वही काम जोड़ें जिसकी शिकायत दर्ज नहीं हुई थी।',
+                      )
+                    : t(
+                        'Completed Panchayat work and resolved public reports, newest first.',
+                        'पंचायत के पूरे हुए काम और हल की गई सार्वजनिक शिकायतें। सबसे नए काम पहले दिखते हैं।',
+                      ),
+              ),
+            ),
           if (widget.admin && k != 'area')
             FilledButton(
               onPressed: () => edit(k),
-              child: Text(t('Publish', 'प्रकाशित करें')),
+              child: Text(k == 'work'
+                  ? t('Add completed work', 'पूरा हुआ काम जोड़ें')
+                  : t('Publish', 'प्रकाशित करें')),
             ),
           if (k == 'contact')
             for (final line in [
@@ -753,7 +779,9 @@ class _Services extends State<Services> {
             Padding(
               padding: const EdgeInsets.all(30),
               child: Text(
-                t('No entries yet', 'अभी कोई जानकारी नहीं'),
+                k == 'work'
+                    ? t('No completed work yet', 'अभी कोई काम पूरा नहीं हुआ है')
+                    : t('No entries yet', 'अभी कोई जानकारी नहीं'),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -766,8 +794,18 @@ class _Services extends State<Services> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (k == 'work')
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          x['kind'] == 'resolution'
+                              ? "${t('Resolved', 'हल हुई')} · ${x['ref']} · ${village(x['village'])}"
+                              : t('Panchayat work', 'पंचायत का काम'),
+                          style: const TextStyle(color: pine, fontWeight: FontWeight.bold),
+                        ),
+                      ),
                     PublishedText(
-                      x['title'] ?? x['kind'],
+                      x['title'] ?? label(x['category'] ?? x['kind']),
                       hindi: hi,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
@@ -798,7 +836,7 @@ class _Services extends State<Services> {
                         allowOriginal: true,
                       ),
                     if (x['date'] != null) Text(x['date']),
-                    if (widget.admin)
+                    if (widget.admin && x['kind'] != 'resolution')
                       Wrap(
                         children: [
                           TextButton(

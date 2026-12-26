@@ -17,6 +17,7 @@ class LocalClient extends Client {
   final files = <RowData>[];
   final calls = <String>[];
   RowData lastFeed = {};
+  List<RowData> completedWork = [];
   bool offline = false;
   bool recovered = false;
   int count = 0;
@@ -30,6 +31,9 @@ class LocalClient extends Client {
     if(action=='changePassword')return {'changed':true};
     if (action == 'queue' && pendingQueue != null) return pendingQueue!.future;
     if (offline) throw const SocketException('offline');
+    if (action == 'village' && fields['kind'] == 'work') {
+      return {'items': completedWork};
+    }
     if (action == 'summary') {
       return {
         'total': 1234,
@@ -95,6 +99,27 @@ void main() {
   }
 
   for (final hindi in [false, true]) {
+    testWidgets('Completed work refreshes in Village services (Hindi $hindi)', (t) async {
+      hi = hindi;
+      await home(t);
+      await tap(t, hindi ? 'गाँव' : 'Village');
+      await tap(t, hindi ? 'पूरे हुए काम' : 'Completed work');
+      expect(find.text(hindi ? 'अभी कोई काम पूरा नहीं हुआ है' : 'No completed work yet'), findsOneWidget);
+      client.completedWork = [
+        {'id':'report:42','kind':'resolution','ref':'AG-42','village':'Village A',
+         'title':'Road','detail':'Fixed','date':'2026-01-01'},
+      ];
+      final dynamic services = t.state(find.byType(Services).last);
+      await services.refreshVisible();
+      await t.pumpAndSettle();
+      expect(find.textContaining('AG-42'), findsOneWidget);
+      expect(find.text(hindi ? 'बदलें' : 'Edit'), findsNothing);
+      client.completedWork = [];
+      await services.refreshVisible();
+      await t.pumpAndSettle();
+      expect(find.textContaining('AG-42'), findsNothing);
+    });
+
     testWidgets(
       'system Back unwinds form, service, menu, register and home (Hindi $hindi)',
       (t) async {
