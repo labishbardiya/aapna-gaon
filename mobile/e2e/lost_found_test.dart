@@ -21,7 +21,6 @@ class TestInstallation extends Client {
       try {
         result.complete(await super.call(action, fields));
       } catch (e, stack) {
-        if (action == 'inspectImage') print('Admin image request failed: $e');
         result.completeError(e, stack);
       }
     });
@@ -151,10 +150,10 @@ void main() {
           }))['token'];
         });
         await board(admin, true);
-        expect(find.text(phone), findsWidgets);
         final target = find.byWidgetPredicate((w) => w is BoardImage && w.id == id);
         expect(target, findsOneWidget);
         final card = find.ancestor(of: target, matching: find.byType(Card)).first;
+        expect(find.descendant(of: card, matching: find.text(phone)), findsOneWidget);
         final approve = find.descendant(of: card, matching:
             find.widgetWithText(TextButton, t('Approve', 'मंज़ूर करें')));
         expect(approve, findsOneWidget);
@@ -163,7 +162,7 @@ void main() {
         await tester.pumpAndSettle();
         await tap(find.text(t('Confirm', 'पुष्टि करें')));
         await waitFor(() => find.text(t('Confirm', 'पुष्टि करें')).evaluate().isEmpty &&
-            find.widgetWithText(TextButton, t('Approve', 'मंज़ूर करें')).evaluate().isEmpty &&
+            approve.evaluate().isEmpty &&
             find.byType(LinearProgressIndicator).evaluate().isEmpty, 'approval');
         expect(stored('active'), id);
         await tester.runAsync(() async {
