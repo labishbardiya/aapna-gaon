@@ -43,7 +43,7 @@ jobs:
 
 
   flutter-android:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test/lost-found-roundtrip-232'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -65,7 +65,6 @@ jobs:
         with:
           node-version: 24
       - name: Verify Lost and Found through Flutter, HTTP and PostgreSQL
-        if: hashFiles('mobile/e2e/lost_found_test.dart') != ''
         run: |
           export PATH="$(pg_config --bindir):$PATH"
           bash pilot.sh lost-found-test
