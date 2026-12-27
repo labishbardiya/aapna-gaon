@@ -490,11 +490,118 @@ class _Board extends State<Board> {
     );
   }
 
-  Widget bloodAction(String kind) {
-    final need = kind == 'need';
+  Widget parcelIcon(double size, Color color) => SizedBox.square(
+    dimension: size,
+    child: Stack(
+      children: [
+        Icon(Icons.inventory_2_outlined, color: color, size: size * .82),
+        Align(
+          alignment: Alignment.bottomRight,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            child: Icon(Icons.search, color: color, size: size * .56),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget itemSummary() {
+    String count(String kind) {
+      final total = items.where((row) => row['kind'] == kind).length;
+      return more ? '$total+' : '$total';
+    }
+
+    return LayoutBuilder(builder: (context, box) {
+      final stack = box.maxWidth < 280 || MediaQuery.textScalerOf(context).scale(14) > 20;
+      final width = stack ? box.maxWidth : (box.maxWidth - 10) / 2;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          SizedBox(
+            width: width,
+            child: summary(Icons.search, rust, count('lost'), t('Lost Items', 'खोई वस्तुएँ')),
+          ),
+          SizedBox(
+            width: width,
+            child: summary(Icons.inventory, green, count('found'), t('Found Items', 'मिली वस्तुएँ')),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget itemRow(RowData x) {
+    final lost = x['kind'] == 'lost';
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: 76,
+            height: 64,
+            child: x['photo'] == true
+                ? BoardImage(x['id'], widget.admin, thumbnail: true,
+                    key: ValueKey(x['id']))
+                : ColoredBox(
+                    color: paper,
+                    child: Icon(Icons.inventory_2_outlined, color: lost ? rust : green),
+                  ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: lost ? const Color(0xffffe1de) : const Color(0xffe0f3df),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(boardLabel(x['kind']), style: TextStyle(
+                      color: lost ? red : green, fontWeight: FontWeight.bold,
+                    )),
+                  ),
+                  Text(whenPosted(x['created']), style: const TextStyle(fontSize: 12)),
+                ],
+              ),
+              PublishedText(x['title'], hindi: hi, style: heading),
+              if ((x['place'] ?? '') != '')
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 16),
+                    const SizedBox(width: 3),
+                    Expanded(child: PublishedText(x['place'], hindi: hi)),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget boardAction(String kind) {
+    final (icon, title, subtitle) = switch (kind) {
+      'lost' => (Icons.search, boardLabel(kind),
+          t('Tell us what went missing', 'क्या खोया है, हमें बताएं')),
+      'found' => (Icons.volunteer_activism, boardLabel(kind),
+          t('Help return it to its owner', 'मालिक तक पहुँचाने में मदद करें')),
+      'need' => (Icons.bloodtype, t('Request Blood', 'रक्त का अनुरोध करें'),
+          t('Raise a blood requirement', 'खून की ज़रूरत बताएं')),
+      _ => (Icons.person_add, t('Become a Donor', 'रक्तदाता बनें'),
+          t('Register yourself as a blood donor', 'रक्तदाता के रूप में पंजीकरण करें')),
+    };
     return FilledButton(
       style: FilledButton.styleFrom(
-        backgroundColor: need ? red : green,
+        backgroundColor: (kind == 'lost' || kind == 'need') ? red : green,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -502,16 +609,14 @@ class _Board extends State<Board> {
       onPressed: () => add(kind),
       child: Row(
         children: [
-          Icon(need ? Icons.bloodtype : Icons.person_add, size: 28),
+          Icon(icon, size: 28),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(need ? t('Request Blood', 'रक्त का अनुरोध करें')
-                    : t('Become a Donor', 'रक्तदाता बनें'), style: heading),
-                Text(need ? t('Raise a blood requirement', 'खून की ज़रूरत बताएं')
-                    : t('Register yourself as a blood donor', 'रक्तदाता के रूप में पंजीकरण करें'),
+                Text(title, style: heading),
+                Text(subtitle,
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400)),
               ],
             ),
@@ -522,14 +627,14 @@ class _Board extends State<Board> {
     );
   }
 
-  Widget bloodTabs() => Container(
+  Widget boardTabs(List<String> choices) => Container(
     padding: const EdgeInsets.all(3),
     decoration: BoxDecoration(
       color: const Color(0xfff5f3f1), borderRadius: BorderRadius.circular(24),
     ),
     child: Row(
       children: [
-        for (final kind in ['all', 'need', 'donor'])
+        for (final kind in ['all', ...choices])
           Expanded(
             flex: kind == 'need' ? 3 : 2,
             child: Semantics(
@@ -544,7 +649,7 @@ class _Board extends State<Board> {
                 child: Text(switch (kind) {
                   'need' => t('Blood Requests', 'रक्त अनुरोध'),
                   'donor' => t('Donors', 'रक्तदाता'),
-                  _ => boardLabel('all'),
+                  _ => boardLabel(kind),
                 }, textAlign: TextAlign.center),
               ),
             ),
@@ -558,54 +663,38 @@ class _Board extends State<Board> {
     final visible = items.where((x) =>
         (filter == 'all' || x['kind'] == filter) &&
         (selectedGroup == null || x['title'] == selectedGroup));
-    const choices = ['lost', 'found'];
+    final choices = blood ? ['need', 'donor'] : ['lost', 'found'];
     return RefreshIndicator(
       onRefresh: () => load(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          if (blood) ...[
-            Row(
-              children: [
-                BackButton(onPressed: widget.back),
-                Expanded(child: Text(t('Gram Panchayat Dhindha', 'ग्राम पंचायत ढीण्ढा'))),
-                ClipRect(
-                  child: CustomPaint(size: const Size(90, 50), painter: VillagePainter()),
+          Row(
+            children: [
+              BackButton(onPressed: widget.back),
+              Expanded(child: Text(t('Gram Panchayat Dhindha', 'ग्राम पंचायत ढीण्ढा'))),
+              ClipRect(
+                child: CustomPaint(size: const Size(90, 50), painter: VillagePainter()),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xffffe5d7), borderRadius: BorderRadius.circular(16),
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xffffe5d7), borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(Icons.water_drop, color: red, size: 32),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(t('Blood Donors', 'रक्तदाता'),
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24))),
-              ],
-            ),
-            const SizedBox(height: 18),
-          ] else
-            Row(
-              children: [
-                BackButton(onPressed: widget.back),
-                Expanded(
-                  child: Text(
-                    t('Lost & found', 'खोया पाया'),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+                child: blood ? const Icon(Icons.water_drop, color: red, size: 32) : parcelIcon(32, rust),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(blood ? t('Blood Donors', 'रक्तदाता') : t('Lost & Found', 'खोया पाया'),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24))),
+            ],
+          ),
+          const SizedBox(height: 18),
           if (failedAppend != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -625,46 +714,15 @@ class _Board extends State<Board> {
                 child: Text(t('Retry', 'फिर कोशिश करें')),
               ),
             ),
-          if (blood) ...[
-            if (loaded) bloodSummary(),
-            if (!widget.admin) ...[
-              const SizedBox(height: 14),
-              bloodAction('need'),
-              const SizedBox(height: 10),
-              bloodAction('donor'),
-            ],
-            const SizedBox(height: 16),
-            bloodTabs(),
-          ] else ...[
-            Text(t(
-              'Contact the Panchayat to claim an item. Only the admin sees contact numbers.',
-              'वस्तु के लिए पंचायत से संपर्क करें। फ़ोन नंबर सिर्फ़ व्यवस्थापक देखेंगे।',
-            )),
-            const SizedBox(height: 12),
-            if (!widget.admin)
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final c in choices)
-                    FilledButton.icon(
-                      icon: const Icon(Icons.add),
-                      label: Text(boardLabel(c)),
-                      onPressed: () => add(c),
-                    ),
-                ],
-              ),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final c in ['all', ...choices])
-                  ChoiceChip(
-                    label: Text(boardLabel(c)),
-                    selected: filter == c,
-                    onSelected: (_) => setState(() => filter = c),
-                  ),
-              ],
-            ),
+          if (loaded) blood ? bloodSummary() : itemSummary(),
+          if (!widget.admin) ...[
+            const SizedBox(height: 14),
+            boardAction(choices.first),
+            const SizedBox(height: 10),
+            boardAction(choices.last),
           ],
+          const SizedBox(height: 16),
+          boardTabs(choices),
           if (busy && items.isEmpty) const LinearProgressIndicator(),
           if (!busy && failedAppend == null && visible.isEmpty)
             if (filter != 'all')
@@ -701,32 +759,48 @@ class _Board extends State<Board> {
                 ),
               )
             else if (legacy.isEmpty)
-              Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 64),
+                decoration: BoxDecoration(
+                  color: Colors.white, borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    parcelIcon(80, const Color(0xffdb967e)),
+                    const SizedBox(height: 12),
+                    Text(t('No items yet', 'अभी कोई वस्तु नहीं है'), style: heading),
+                  ],
+                ),
+              ),
           for (final x in visible)
             Card(
               color: Colors.white,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(blood ? 16 : 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    PublishedText(
-                      x["title"],
-                      prefix: '${boardLabel(x["kind"])} · ',
-                      hindi: hi,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                    if (!blood)
+                      itemRow(x)
+                    else ...[
+                      PublishedText(
+                        x["title"],
+                        prefix: '${boardLabel(x["kind"])} · ',
+                        hindi: hi,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    if ((x['place'] ?? '') != '')
-                      PublishedText(x['place'], hindi: hi),
-                    Text(
-                      [
-                        whenPosted(x['created']),
-                        if (x['expires'] != null) expiryLabel(x),
-                      ].join(' · '),
-                    ),
+                      if ((x['place'] ?? '') != '')
+                        PublishedText(x['place'], hindi: hi),
+                      Text(
+                        [
+                          whenPosted(x['created']),
+                          if (x['expires'] != null) expiryLabel(x),
+                        ].join(' · '),
+                      ),
+                    ],
                     if (x['detail'] != '')
                       PublishedText(
                         x['detail'],
@@ -735,7 +809,7 @@ class _Board extends State<Board> {
                       ),
                     if (x['state'] == 'pending')
                       Text(t('Under review', 'समीक्षाधीन')),
-                    if (x['photo'] == true)
+                    if (blood && x['photo'] == true)
                       BoardImage(x['id'], widget.admin, key: ValueKey(x['id'])),
                     if (widget.admin) ...[
                       Text(x['person']),
@@ -798,7 +872,8 @@ class _Board extends State<Board> {
 class BoardImage extends StatefulWidget {
   final String id;
   final bool admin;
-  const BoardImage(this.id, this.admin, {super.key});
+  final bool thumbnail;
+  const BoardImage(this.id, this.admin, {this.thumbnail = false, super.key});
   @override
   State<BoardImage> createState() => _BoardImage();
 }
@@ -810,7 +885,25 @@ class _BoardImage extends State<BoardImage> {
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: future,
-    builder: (_, s) => s.hasData
+    builder: (context, s) {
+      if (widget.thumbnail) {
+        if (!s.hasData) {
+          return Icon(s.hasError ? Icons.broken_image_outlined : Icons.image_outlined,
+              semanticLabel: s.hasError
+                  ? t('Photo pending or unavailable', 'फ़ोटो समीक्षा में या अनुपलब्ध')
+                  : null);
+        }
+        final bytes = base64Decode(s.data!['image']);
+        return InkWell(
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (_) => Dialog(child: InteractiveViewer(child: Image.memory(bytes))),
+          ),
+          child: Image.memory(bytes, fit: BoxFit.cover,
+              semanticLabel: t('View photo', 'फ़ोटो देखें')),
+        );
+      }
+      return s.hasData
         ? Image.memory(base64Decode(s.data!['image']), height: 180)
         : Text(
             s.hasError
@@ -819,7 +912,8 @@ class _BoardImage extends State<BoardImage> {
                     'फ़ोटो समीक्षा में या अनुपलब्ध',
                   )
                 : '…',
-          ),
+          );
+    },
   );
 }
 
