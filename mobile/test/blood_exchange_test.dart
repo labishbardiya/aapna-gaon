@@ -52,6 +52,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     Future<void> tap(String text) async {
+      // The request card can start below the dashboard on short screens.
+      if (text == 'I can donate' || text == 'View phone number') {
+        await tester.scrollUntilVisible(
+          find.text(text), 160, scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+      }
       await tester.ensureVisible(find.text(text));
       await tester.tap(find.text(text));
       await tester.pumpAndSettle();
