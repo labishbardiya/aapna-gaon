@@ -17,6 +17,8 @@ class LocalClient extends Client {
   final files = <RowData>[];
   final calls = <String>[];
   RowData lastFeed = {};
+  List<RowData> boardCounts = [];
+  List<RowData> boardItems = [];
   List<RowData> completedWork = [];
   bool offline = false;
   bool recovered = false;
@@ -31,6 +33,7 @@ class LocalClient extends Client {
     if(action=='changePassword')return {'changed':true};
     if (action == 'queue' && pendingQueue != null) return pendingQueue!.future;
     if (offline) throw const SocketException('offline');
+    if (action == 'board') return {'items': boardItems, 'counts': boardCounts};
     if (action == 'village' && fields['kind'] == 'work') {
       return {'items': completedWork};
     }
@@ -99,6 +102,56 @@ void main() {
   }
 
   for (final hindi in [false, true]) {
+    testWidgets('Blood dashboard filters and registration (Hindi $hindi)', (t) async {
+      hi = hindi;
+      t.view.physicalSize = const Size(360, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: Board('blood', false, () {}))),
+      );
+      await t.pumpAndSettle();
+      expect(find.text(hindi ? 'अभी कोई प्रविष्टि नहीं' : 'No entries yet'), findsOneWidget);
+      client.boardCounts = [
+        {'name': 'A+', 'total': 4},
+        {'name': 'B-', 'total': 3},
+      ];
+      client.boardItems = [
+        for (final kind in ['need', 'donor'])
+          {
+            'kind': kind, 'id': kind, 'title': 'A+', 'state': 'active',
+            'place': '', 'detail': '', 'offers': [], 'mine': true,
+            'created': DateTime.now().toIso8601String(),
+          },
+      ];
+      final dynamic board = t.state(find.byType(Board));
+      await board.refreshVisible();
+      await t.pumpAndSettle();
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+      for (final group in groups) {
+        expect(find.text(group), findsOneWidget);
+      }
+      await t.tap(find.text('A+'));
+      await t.pumpAndSettle();
+      expect(board.filter, 'donor');
+      expect(board.selectedGroup, 'A+');
+      await t.tap(find.text('B-'));
+      await t.pumpAndSettle();
+      expect(find.text(hindi ? 'सभी दिखाएँ' : 'Show all'), findsOneWidget);
+      await t.tap(find.text(hindi ? 'सभी' : 'All'));
+      await t.pumpAndSettle();
+      expect(board.selectedGroup, isNull);
+      final register = find.widgetWithText(
+        FilledButton, hindi ? 'रक्तदाता बनें' : 'Become a Donor',
+      );
+      await t.ensureVisible(register);
+      await t.tap(register);
+      await t.pumpAndSettle();
+      expect(t.widget<EntryForm>(find.byType(EntryForm)).kind, 'donor');
+      await t.pumpWidget(const SizedBox());
+    });
+
     testWidgets('Completed work refreshes in Village services (Hindi $hindi)', (t) async {
       hi = hindi;
       await home(t);
@@ -130,16 +183,11 @@ void main() {
         await tap(t, hindi ? 'काम जारी' : 'In progress');
         await tap(t, hindi ? 'गाँव' : 'Village');
         await tap(t, hindi ? 'रक्तदाता और ज़रूरत' : 'Blood donors & requests');
-        await t.tap(
-          find
-              .widgetWithText(
-                FilledButton,
-                hindi ? 'खून की ज़रूरत' : 'Request blood',
-              )
-              .first,
-        );
+        final request = find.text(hindi ? 'रक्त का अनुरोध करें' : 'Request Blood');
+        await t.ensureVisible(request);
+        await t.tap(request);
         await t.pumpAndSettle();
-        expect(find.byType(EntryForm), findsOneWidget);
+        expect(t.widget<EntryForm>(find.byType(EntryForm)).kind, 'need');
         await back(t);
         expect(find.byType(Board), findsOneWidget);
         await back(t);
