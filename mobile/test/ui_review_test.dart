@@ -12,6 +12,7 @@ class ReviewClient extends LocalClient {
   ReviewClient(super.directory);
   Completer<RowData>? pending;
   String? supported;
+  bool useBoardFixtures = false;
 
   @override
   Future<RowData> call(String action, [RowData fields = const {}]) async {
@@ -30,7 +31,7 @@ class ReviewClient extends LocalClient {
         ],
       };
     }
-    if (action == 'board') {
+    if (action == 'board' && !useBoardFixtures) {
       return {
         'counts': [],
         'items': [
@@ -142,12 +143,59 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final hindi in [false, true]) {
+    testWidgets('Lost and found board and both actions (Hindi $hindi)', (tester) async {
+      hi = hindi;
+      client.useBoardFixtures = true;
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: Board('lost', false, () {}))),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(hindi ? 'अभी कोई वस्तु नहीं है' : 'No items yet'), findsOneWidget);
+      expect(find.text('0'), findsNWidgets(2));
+      final dynamic board = tester.state(find.byType(Board));
+      client.boardItems = [
+        for (final kind in ['lost', 'found'])
+          {
+            'id': kind, 'kind': kind, 'place': 'School', 'detail': '',
+            'title': kind == 'lost' ? 'Wallet' : 'Keys',
+            'created': DateTime.now().toIso8601String(), 'phone': 'private',
+          },
+      ];
+      await board.refreshVisible();
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsNWidgets(2));
+      expect(find.text('private'), findsNothing);
+      for (final kind in ['lost', 'found']) {
+        final label = kind == 'lost'
+            ? (hindi ? 'खोया' : 'Lost')
+            : (hindi ? 'मिला' : 'Found');
+        await tester.tap(find.widgetWithText(TextButton, label));
+        await tester.pumpAndSettle();
+        expect(board.filter, kind);
+        if (!hindi) {
+          expect(find.text('Wallet'), kind == 'lost' ? findsOneWidget : findsNothing);
+          expect(find.text('Keys'), kind == 'found' ? findsOneWidget : findsNothing);
+        }
+        await tester.tap(find.widgetWithText(FilledButton, label));
+        await tester.pumpAndSettle();
+        expect(tester.widget<EntryForm>(find.byType(EntryForm)).kind, kind);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('empty filtered board offers a return to all', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: Board('lost', false, () {}))),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Found'));
+    await tester.tap(find.widgetWithText(TextButton, 'Found'));
     await tester.pumpAndSettle();
     await tap(tester, 'Show all');
     expect(find.textContaining('Bag'), findsOneWidget);
