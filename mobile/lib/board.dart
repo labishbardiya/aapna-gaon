@@ -349,32 +349,263 @@ class _Board extends State<Board> {
     }
   }
 
+  String? selectedGroup;
+  static const green = Color(0xff175744);
+  static const red = Color(0xffae3035);
+  static const heading = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
+
+  void selectTab(String kind) => setState(() {
+    filter = kind;
+    selectedGroup = null;
+  });
+
+  Widget summary(IconData icon, Color color, String value, String label) =>
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xffdedad7)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(value, style: heading),
+                  Text(label, style: const TextStyle(fontSize: 13)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget groupButton(String group, int count) {
+    final selected = selectedGroup == group;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? const Color(0xffffeeee) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: selected ? red : const Color(0xffece7e4)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            if (selected) {
+              selectTab('all');
+            } else {
+              setState(() {
+                selectedGroup = group;
+                filter = 'donor';
+              });
+            }
+          },
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(4),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: selected ? red : const Color(0xfffbe4e2),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(group, style: TextStyle(
+                    color: selected ? Colors.white : const Color(0xff811525),
+                    fontSize: 14, fontWeight: FontWeight.bold,
+                  )),
+                ),
+                Text('$count'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget bloodSummary() {
+    final totals = {
+      for (final row in counts) row['name'] as String: row['total'] as int,
+    };
+    final donors = totals.values.fold<int>(0, (a, b) => a + b);
+    final requests = items.where((x) =>
+        x['kind'] == 'need' && x['state'] != 'pending').length;
+    return Column(
+      children: [
+        LayoutBuilder(builder: (context, box) {
+          final stacked = box.maxWidth < 280 || MediaQuery.textScalerOf(context).scale(14) > 20;
+          final width = stacked ? box.maxWidth : (box.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10, runSpacing: 8,
+            children: [
+              SizedBox(width: width, child: summary(Icons.groups, green,
+                  '$donors', t('Total Donors', 'कुल रक्तदाता'))),
+              // Requests are paginated. Never present a partial count as final.
+              SizedBox(width: width, child: summary(Icons.water_drop_outlined, red,
+                  more ? '$requests+' : '$requests', t('Active Requests', 'सक्रिय अनुरोध'))),
+            ],
+          );
+        }),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.white, borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t('Donors by Blood Group', 'ब्लड ग्रुप के अनुसार रक्तदाता'), style: heading),
+              const SizedBox(height: 10),
+              LayoutBuilder(builder: (context, box) {
+                final columns = box.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 16 ? 2 : 4;
+                return Wrap(
+                  spacing: 8, runSpacing: 8,
+                  children: [
+                    for (final group in groups)
+                      SizedBox(
+                        width: (box.maxWidth - 8 * (columns - 1)) / columns,
+                        child: groupButton(group, totals[group] ?? 0),
+                      ),
+                  ],
+                );
+              }),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget bloodAction(String kind) {
+    final need = kind == 'need';
+    return FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: need ? red : green,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      onPressed: () => add(kind),
+      child: Row(
+        children: [
+          Icon(need ? Icons.bloodtype : Icons.person_add, size: 28),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(need ? t('Request Blood', 'रक्त का अनुरोध करें')
+                    : t('Become a Donor', 'रक्तदाता बनें'), style: heading),
+                Text(need ? t('Raise a blood requirement', 'खून की ज़रूरत बताएं')
+                    : t('Register yourself as a blood donor', 'रक्तदाता के रूप में पंजीकरण करें'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400)),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right),
+        ],
+      ),
+    );
+  }
+
+  Widget bloodTabs() => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: const Color(0xfff5f3f1), borderRadius: BorderRadius.circular(24),
+    ),
+    child: Row(
+      children: [
+        for (final kind in ['all', 'need', 'donor'])
+          Expanded(
+            flex: kind == 'need' ? 3 : 2,
+            child: Semantics(
+              selected: filter == kind,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  backgroundColor: filter == kind ? green : Colors.transparent,
+                  foregroundColor: filter == kind ? Colors.white : navy,
+                ),
+                onPressed: () => selectTab(kind),
+                child: Text(switch (kind) {
+                  'need' => t('Blood Requests', 'रक्त अनुरोध'),
+                  'donor' => t('Donors', 'रक्तदाता'),
+                  _ => boardLabel('all'),
+                }, textAlign: TextAlign.center),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final visible = items.where((x) => filter == 'all' || x['kind'] == filter);
-    final choices = blood ? ['need', 'donor'] : ['lost', 'found'];
+    final visible = items.where((x) =>
+        (filter == 'all' || x['kind'] == filter) &&
+        (selectedGroup == null || x['title'] == selectedGroup));
+    const choices = ['lost', 'found'];
     return RefreshIndicator(
       onRefresh: () => load(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          Row(
-            children: [
-              BackButton(onPressed: widget.back),
-              Expanded(
-                child: Text(
-                  blood
-                      ? t('Blood donors', 'रक्तदाता')
-                      : t('Lost & found', 'खोया पाया'),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+          if (blood) ...[
+            Row(
+              children: [
+                BackButton(onPressed: widget.back),
+                Expanded(child: Text(t('Gram Panchayat Dhindha', 'ग्राम पंचायत ढीण्ढा'))),
+                ClipRect(
+                  child: CustomPaint(size: const Size(90, 50), painter: VillagePainter()),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xffffe5d7), borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Icon(Icons.water_drop, color: red, size: 32),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(t('Blood Donors', 'रक्तदाता'),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24))),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ] else
+            Row(
+              children: [
+                BackButton(onPressed: widget.back),
+                Expanded(
+                  child: Text(
+                    t('Lost & found', 'खोया पाया'),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           if (failedAppend != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -394,53 +625,46 @@ class _Board extends State<Board> {
                 child: Text(t('Retry', 'फिर कोशिश करें')),
               ),
             ),
-          if (blood && loaded)
+          if (blood) ...[
+            if (loaded) bloodSummary(),
+            if (!widget.admin) ...[
+              const SizedBox(height: 14),
+              bloodAction('need'),
+              const SizedBox(height: 10),
+              bloodAction('donor'),
+            ],
+            const SizedBox(height: 16),
+            bloodTabs(),
+          ] else ...[
+            Text(t(
+              'Contact the Panchayat to claim an item. Only the admin sees contact numbers.',
+              'वस्तु के लिए पंचायत से संपर्क करें। फ़ोन नंबर सिर्फ़ व्यवस्थापक देखेंगे।',
+            )),
+            const SizedBox(height: 12),
+            if (!widget.admin)
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final c in choices)
+                    FilledButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: Text(boardLabel(c)),
+                      onPressed: () => add(c),
+                    ),
+                ],
+              ),
             Wrap(
               spacing: 6,
               children: [
-                for (final g in groups)
-                  Chip(
-                    label: Text(
-                      '$g  ·  ${counts.where((x) => x["name"] == g).firstOrNull?["total"] ?? 0}',
-                    ),
-                  ),
-              ],
-            ),
-          Text(
-            blood
-                ? t(
-                    'Blood requests appear immediately. Register as a donor so the Panchayat can contact you.',
-                    'खून की ज़रूरत तुरंत दिखाई जाती है। मदद के लिए रक्तदाता बनें ताकि पंचायत आपसे संपर्क कर सके।',
-                  )
-                : t(
-                    'Contact the Panchayat to claim an item. Only the admin sees contact numbers.',
-                    'वस्तु के लिए पंचायत से संपर्क करें। फ़ोन नंबर सिर्फ़ व्यवस्थापक देखेंगे।',
-                  ),
-          ),
-          const SizedBox(height: 12),
-          if (!widget.admin)
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final c in choices)
-                  FilledButton.icon(
-                    icon: const Icon(Icons.add),
+                for (final c in ['all', ...choices])
+                  ChoiceChip(
                     label: Text(boardLabel(c)),
-                    onPressed: () => add(c),
+                    selected: filter == c,
+                    onSelected: (_) => setState(() => filter = c),
                   ),
               ],
             ),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final c in ['all', ...choices])
-                ChoiceChip(
-                  label: Text(boardLabel(c)),
-                  selected: filter == c,
-                  onSelected: (_) => setState(() => filter = c),
-                ),
-            ],
-          ),
+          ],
           if (busy && items.isEmpty) const LinearProgressIndicator(),
           if (!busy && failedAppend == null && visible.isEmpty)
             if (filter != 'all')
@@ -458,11 +682,24 @@ class _Board extends State<Board> {
                           ),
                   ),
                   TextButton(
-                    onPressed: () => setState(() => filter = 'all'),
+                    onPressed: () => selectTab('all'),
                     child: Text(t('Show all', 'सभी दिखाएँ')),
                   ),
                 ],
               )
+            else if (blood)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 36),
+                decoration: BoxDecoration(
+                  color: Colors.white, borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(Icons.bloodtype, size: 52, color: Color(0xffda9696)),
+                    Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं'), style: heading),
+                  ],
+                ),
+              ),
             else if (legacy.isEmpty)
               Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
           for (final x in visible)
