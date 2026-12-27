@@ -699,7 +699,7 @@ class _Board extends State<Board> {
                     Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं'), style: heading),
                   ],
                 ),
-              ),
+              )
             else if (legacy.isEmpty)
               Text(t('No entries yet', 'अभी कोई प्रविष्टि नहीं')),
           for (final x in visible)
