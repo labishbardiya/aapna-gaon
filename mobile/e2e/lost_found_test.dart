@@ -21,6 +21,7 @@ class TestInstallation extends Client {
       try {
         result.complete(await super.call(action, fields));
       } catch (e, stack) {
+        if (action == 'inspectImage') print('Admin image request failed: $e');
         result.completeError(e, stack);
       }
     });
@@ -151,13 +152,18 @@ void main() {
         });
         await board(admin, true);
         expect(find.text(phone), findsWidgets);
-        final approve = find.widgetWithText(TextButton, t('Approve', 'मंज़ूर करें'));
+        final target = find.byWidgetPredicate((w) => w is BoardImage && w.id == id);
+        expect(target, findsOneWidget);
+        final card = find.ancestor(of: target, matching: find.byType(Card)).first;
+        final approve = find.descendant(of: card, matching:
+            find.widgetWithText(TextButton, t('Approve', 'मंज़ूर करें')));
         expect(approve, findsOneWidget);
-        await waitFor(() => find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(Image)).evaluate().isNotEmpty, 'admin photo');
+        await waitFor(() => find.descendant(of: target, matching: find.byType(Image)).evaluate().isNotEmpty, 'admin photo');
         await tap(approve);
         await tester.pumpAndSettle();
         await tap(find.text(t('Confirm', 'पुष्टि करें')));
-        await waitFor(() => approve.evaluate().isEmpty &&
+        await waitFor(() => find.text(t('Confirm', 'पुष्टि करें')).evaluate().isEmpty &&
+            find.widgetWithText(TextButton, t('Approve', 'मंज़ूर करें')).evaluate().isEmpty &&
             find.byType(LinearProgressIndicator).evaluate().isEmpty, 'approval');
         expect(stored('active'), id);
         await tester.runAsync(() async {
@@ -172,7 +178,7 @@ void main() {
           expect(public['image'], inspected['image']);
         });
         await board(visitor, false);
-        await waitFor(() => find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(Image)).evaluate().isNotEmpty, 'public photo');
+        await waitFor(() => find.descendant(of: target, matching: find.byType(Image)).evaluate().isNotEmpty, 'public photo');
         expect(find.text(phone), findsNothing);
         expect(find.text(person), findsNothing);
         await tester.pumpWidget(const SizedBox());
