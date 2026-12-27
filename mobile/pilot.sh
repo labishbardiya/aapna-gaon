@@ -17,7 +17,7 @@ shutdown_pilot(){
 }
 trap shutdown_pilot EXIT
 trap 'exit 0' INT TERM
-if [[ "$mode" == test ]]; then PGDATABASE=gaon_mobile_test; fi
+if [[ "$mode" == test || "$mode" == lost-found-test ]]; then PGDATABASE=gaon_mobile_test; fi
 initdb -D "$PGDATA" -U postgres -A trust -E UTF8 --locale=C >/dev/null
 pg_ctl -D "$PGDATA" -l "$PGHOST/database.log" -o "-k $PGHOST -h '' -p $PGPORT" start
 createdb "$PGDATABASE"
@@ -26,6 +26,20 @@ export DATABASE_URL="postgresql://postgres@localhost:$PGPORT/$PGDATABASE?host=$P
 export RECEIPT_SECRET=$(openssl rand -hex 32)
 if [[ "$mode" == load ]]; then node mobile/server/load.mjs; exit; fi
 if [[ "$mode" == test ]]; then node --test mobile/server/test.mjs; exit; fi
+if [[ "$mode" == lost-found-test ]]; then
+  export SUPABASE_URL=http://127.0.0.1:39990 SUPABASE_PUBLISHABLE_KEY=local-only
+  export PILOT_PASSWORD=$(openssl rand -hex 16)
+  export HOST=127.0.0.1 PORT=3280
+  node mobile/server/pilot-auth.mjs &
+  auth_pid=$!
+  node mobile/server/main.mjs &
+  api_pid=$!
+  node --input-type=module -e "import sharp from 'sharp'; await sharp({create:{width:64,height:48,channels:3,background:'#177e56'}}).png().toFile(process.env.PGHOST+'/item.png')"
+  sleep 1
+  kill -0 "$auth_pid" "$api_pid"
+  (cd mobile && flutter test --no-pub -r expanded --dart-define=API_URL=http://127.0.0.1:3280/v1 e2e/lost_found_test.dart)
+  exit
+fi
 psql -Xq -v ON_ERROR_STOP=1 -f mobile/server/fixtures/sample-reports.sql
 psql -Xq -v ON_ERROR_STOP=1 -f mobile/server/preview.sql
 export SUPABASE_URL=http://127.0.0.1:39990 SUPABASE_PUBLISHABLE_KEY=local-only HOST=127.0.0.1 PORT=3280
