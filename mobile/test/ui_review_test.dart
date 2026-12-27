@@ -222,7 +222,10 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'My issues');
     expect(find.byTooltip('Report a problem'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    await tap(tester, 'Home');
     await tap(tester, 'हिन्दी');
+    await tap(tester, 'मेरी रिपोर्ट');
     expect(find.byTooltip('समस्या दर्ज करें'), findsOneWidget);
     expect(
       Localizations.localeOf(tester.element(find.byType(Home))).languageCode,

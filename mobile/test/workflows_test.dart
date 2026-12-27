@@ -102,6 +102,40 @@ void main() {
   }
 
   for (final hindi in [false, true]) {
+    for (final width in [360.0, 800.0]) {
+      testWidgets('Resident header only on Home (Hindi $hindi, width $width)', (t) async {
+        t.view.physicalSize = Size(width, 820);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        hi = hindi;
+        await home(t);
+        void checkHeader(bool visible) {
+          final expected = visible ? findsOneWidget : findsNothing;
+          expect(find.byType(AppBar), expected);
+          expect(find.byIcon(Icons.holiday_village_rounded), expected);
+          expect(find.byIcon(Icons.notifications_outlined), expected);
+          expect(find.text(hindi ? 'EN' : 'हिन्दी'), expected);
+          expect(find.byTooltip(hindi ? 'खोजें' : 'Search'), expected);
+        }
+
+        checkHeader(true);
+        await tap(t, hindi ? 'रजिस्टर' : 'Register');
+        checkHeader(false);
+        await tap(t, hindi ? 'मेरी रिपोर्ट' : 'My issues');
+        checkHeader(false);
+        await tap(t, hindi ? 'गाँव' : 'Village');
+        checkHeader(false);
+        await tap(t, hindi ? 'खोया पाया' : 'Lost & found');
+        checkHeader(false);
+        expect(find.byType(BackButton), findsOneWidget);
+        await back(t);
+        checkHeader(false);
+        await tap(t, hindi ? 'होम' : 'Home');
+        checkHeader(true);
+        await t.pumpWidget(const SizedBox());
+      });
+    }
+
     testWidgets('Blood dashboard filters and registration (Hindi $hindi)', (t) async {
       hi = hindi;
       t.view.physicalSize = const Size(360, 800);
@@ -264,8 +298,10 @@ void main() {
       await t.enterText(find.byType(TextFormField), 'school');
       await tap(t, 'Continue');
       expect(state.search, 'school');
+      expect(find.byType(AppBar), findsNothing);
       await back(t);
       expect(state.search, isEmpty);
+      expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
       expect(state.history, isEmpty);
       await t.pumpWidget(const SizedBox());
     },
@@ -303,9 +339,18 @@ void main() {
     await tap(t,'About Aapna Gaon');
     expect(find.text('Dhindha Gram Panchayat'),findsOneWidget);
     expect(find.textContaining('Rajasthan Sampark'),findsWidgets);
-    await tap(t,'हिन्दी');
-    expect(find.text('ग्राम पंचायत ढींढा'),findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
     expect(client.calls.length,before);
+    await back(t);
+    client.offline = false;
+    await tap(t, 'Home');
+    await tap(t, 'हिन्दी');
+    await tap(t, 'गाँव');
+    client.offline = true;
+    final beforeHindi = client.calls.length;
+    await tap(t, 'अपना गाँव के बारे में');
+    expect(find.text('ग्राम पंचायत ढींढा'),findsOneWidget);
+    expect(client.calls.length, beforeHindi);
     await back(t);
     expect(find.text('गाँव की सेवाएँ'),findsOneWidget);
     await t.pumpWidget(const SizedBox());
@@ -515,7 +560,8 @@ void main() {
       await tap(t, 'Register');
       final dynamic state = t.state(find.byType(Home));
       Future<void> open() async {
-        await t.tap(find.byIcon(Icons.notifications_outlined));
+        expect(find.byIcon(Icons.notifications_outlined), findsNothing);
+        await t.dragFrom(const Offset(358, 300), const Offset(-320, 0));
         await t.pumpAndSettle();
         expect(t.getRect(find.byType(Drawer)).right, 360);
       }

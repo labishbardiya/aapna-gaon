@@ -1408,6 +1408,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     List<String> names,
     List<IconData> icons,
   ) {
+    final residentHome = !admin && tab == 0 && search.isEmpty;
     return Scaffold(
       key: scaffoldKey,
       endDrawer: admin ? null : notificationDrawer(),
@@ -1426,9 +1427,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               label: Text(t('Show updates', 'नई जानकारी देखें')),
             )
           : null,
-      appBar: AppBar(
+      appBar: !residentHome && !admin ? null : AppBar(
         titleSpacing: 16,
-        title: Row(
+        title: admin ? Text(t('Admin', 'प्रशासक')) : Row(
           children: [
             const Icon(Icons.holiday_village_rounded, color: rust, size: 27),
             const SizedBox(width: 8),
@@ -1444,7 +1445,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          if ((tab == 0 || tab == 3) && !admin)
+          if (residentHome)
             IconButton(
               icon: const Icon(Icons.search),
               tooltip: t('Search', 'खोजें'),
